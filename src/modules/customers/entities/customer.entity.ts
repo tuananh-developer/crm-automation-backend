@@ -72,10 +72,10 @@ export class Customer {
   updatedBy!: string | null;
 
   @Column({ name: 'strategic_marked_by', type: 'uuid', nullable: true })
-  strategicMarkedBy!: string | null;
+  strategicMarkedBy?: string | null;
 
   @Column({ name: 'strategic_marked_at', type: 'timestamptz', nullable: true })
-  strategicMarkedAt!: Date | null;
+  strategicMarkedAt?: Date | null;
 
   @Column({ name: 'notes', type: 'text', nullable: true })
   notes!: string | null;

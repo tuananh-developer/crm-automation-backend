@@ -8,6 +8,8 @@ describe('CustomersController actor forwarding', () => {
     findAll: jest.fn(),
     findOne: jest.fn(),
     findChurnAssessments: jest.fn(),
+    findHealthAssessments: jest.fn(),
+    updateStrategicStatus: jest.fn(),
   };
   const controller = new CustomersController(
     service as unknown as CustomersService,
@@ -40,6 +42,26 @@ describe('CustomersController actor forwarding', () => {
 
     expect(service.findChurnAssessments).toHaveBeenCalledWith(
       'customer-1',
+      actor,
+    );
+  });
+
+  it('passes the authenticated actor to account health history reads', async () => {
+    await controller.findHealthAssessments('customer-1', actor);
+
+    expect(service.findHealthAssessments).toHaveBeenCalledWith(
+      'customer-1',
+      actor,
+    );
+  });
+
+  it('forwards strategic status updates with the authenticated actor', async () => {
+    const dto = { isStrategic: true };
+    await controller.updateStrategicStatus('customer-1', dto, actor);
+
+    expect(service.updateStrategicStatus).toHaveBeenCalledWith(
+      'customer-1',
+      true,
       actor,
     );
   });
