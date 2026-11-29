@@ -15,6 +15,7 @@ import { Customer } from './entities/customer.entity.js';
 import { CustomerSegment } from './entities/customer-segment.entity.js';
 import { Segment } from './entities/segment.entity.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
+import { AccountHealthSnapshot } from './entities/account-health-snapshot.entity.js';
 import { CustomerTask } from './entities/customer-task.entity.js';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Interaction } from '../leads/entities/interaction.entity.js';
@@ -121,6 +122,10 @@ export class CustomersService {
     @Optional()
     @InjectRepository(CustomerFeedback)
     private readonly feedbackRepository?: Repository<CustomerFeedback>,
+
+    @Optional()
+    @InjectRepository(AccountHealthSnapshot)
+    private readonly healthSnapshotsRepository?: Repository<AccountHealthSnapshot>,
   ) {}
 
   async findAll(
@@ -1525,6 +1530,47 @@ export class CustomersService {
       where: { customerId },
       order: { assessedAt: 'DESC' },
     });
+  }
+
+  async findHealthAssessments(
+    customerId: string,
+    actor: AuthenticatedUser,
+  ): Promise<AccountHealthSnapshot[]> {
+    await this.assertCustomerAccess(customerId, actor);
+    if (!this.healthSnapshotsRepository) {
+      throw new InternalServerErrorException(
+        'Account health snapshot repository is not configured',
+      );
+    }
+    return this.healthSnapshotsRepository.find({
+      where: { customerId },
+      order: { assessedAt: 'DESC' },
+    });
+  }
+
+  async updateStrategicStatus(
+    customerId: string,
+    isStrategic: boolean,
+    actor: AuthenticatedUser,
+  ): Promise<{ id: string; isStrategic: boolean; markedBy: string }> {
+    if (actor.role !== UserRole.ADMIN && actor.role !== UserRole.SALES) {
+      throw new ForbiddenException(
+        'Only Admin or Sales users may mark strategic accounts',
+      );
+    }
+    await this.assertCustomerAccess(customerId, actor);
+    const customer = await this.customersRepository.findOne({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID '${customerId}' not found`);
+    }
+    customer.isStrategic = isStrategic;
+    customer.updatedBy = actor.id;
+    customer.strategicMarkedBy = actor.id;
+    customer.strategicMarkedAt = new Date();
+    const saved = await this.customersRepository.save(customer);
+    return { id: saved.id, isStrategic: saved.isStrategic, markedBy: actor.id };
   }
 
   async findChurnCustomerCohort(

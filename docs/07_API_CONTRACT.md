@@ -110,9 +110,9 @@ CustomerTask supports retention tasks from WF06, feedback escalation from WF14 a
 | `GET /api/v1/internal/n8n/customers/:customerId/churn-context`                         | N8N-authenticated sourced interaction/follow-up signals and explicit unavailable-source coverage.         |
 | `POST /api/v1/internal/n8n/customers/:customerId/churn-assessments`                    | N8N-authenticated backend validation/persistence; insufficient evidence yields `INSUFFICIENT_DATA`.      |
 | `GET/POST /api/v1/internal/n8n/customer-tasks`                                          | N8N-authenticated, idempotent retention task list/create.                                                 |
-| `GET /api/v1/customers/:customerId/health-assessments`                                  | Health history.                                                                                          |
+| `GET /api/v1/customers/:customerId/health-assessments`                                  | JWT-scoped health history; Sales can read only owned customers.                                          |
 | `POST /api/v1/customers/:customerId/health-assessments`                                 | Request/run health assessment.                                                                           |
-| `PATCH /api/v1/customers/:customerId/strategic-status`                                  | Admin/Sales-authorized explicit v1 strategic flag; persist marker identity.                              |
+| `PATCH /api/v1/customers/:customerId/strategic-status`                                  | Admin/Sales-authorized explicit v1 flag; persist marker identity and timestamp in dedicated columns.      |
 | `GET/POST /api/v1/segments`                                                             | Authenticated users list/read and create shared segments; creator is derived from JWT.                   |
 | `GET/PATCH /api/v1/segments/:segmentId`                                                 | Read/update shared segment; updater is derived from JWT.                                                 |
 | `DELETE /api/v1/segments/:segmentId`                                                    | Admin-only; removes the segment and its workspace membership rows.                                       |
@@ -153,6 +153,7 @@ Apply DTO cannot force safety/approval; the backend reloads each target and enfo
 - `POST /api/v1/quotes/:quoteId/submit-for-approval`; `POST /api/v1/quotes/:quoteId/approve`; `POST /api/v1/quotes/:quoteId/reject`.
 - `GET/POST /api/v1/customer-contracts`; `GET/PATCH /api/v1/customer-contracts/:contractId`.
 - `GET /api/v1/customer-contracts/due-for-renewal`.
+- Renewal approval requires a human attestation plus a non-empty `consentEvidenceReference` pointing to the consent record/source. Contactability (valid email and no opt-out) is checked separately and is not treated as consent.
 - `POST /api/v1/internal/n8n/quotes/claim-and-entity-context` — machine-authenticated WF12 request; validates entity/run scope and atomically claims the run before returning context. A competing execution receives HTTP 409. The catalog context request renews the lease for the same execution. Entity context is minimized to business/company attributes. Quote price-preview, draft-save and approval-submission payloads carry `n8nExecutionId` so the backend can verify the current lease owner.
 - `GET/POST /api/v1/customer-contracts/:contractId/renewal-attempts`; `GET /api/v1/renewal-attempts/:attemptId`.
 

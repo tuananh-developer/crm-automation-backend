@@ -430,13 +430,21 @@ export class RenewalService {
         `Cannot approve renewal draft for non-ACTIVE contract (${contract.status})`,
       );
     }
-    if (!dto.consentGranted || !dto.templateApproved || !dto.policyApproved) {
+    const consentEvidenceReference = dto.consentEvidenceReference?.trim();
+    if (
+      !dto.consentGranted ||
+      !consentEvidenceReference ||
+      !dto.templateApproved ||
+      !dto.policyApproved
+    ) {
       throw new BadRequestException(
-        'consentGranted, templateApproved, and policyApproved must all be verified true to approve a renewal draft',
+        'Explicit consent evidence reference, template approval, and policy approval are all required',
       );
     }
 
-    // 1. Independently verify customer consent & contactability from persisted Customer record
+    // 1. Verify contactability from the persisted Customer record. Consent is
+    // a human attestation tied to the evidence reference; a valid email and
+    // absence of opt-out markers are not consent by themselves.
     const customerEmail = customer.email?.trim() ?? '';
     const customerStatus = (customer.status ?? 'ACTIVE').toUpperCase();
     const customerNotes = (customer.notes ?? '').toUpperCase();
@@ -501,6 +509,10 @@ export class RenewalService {
       consentVerifiedFromCustomerId: customer.id,
       consentVerifiedEmail: customerEmail,
       consentCustomerStatus: customerStatus,
+      consentVerificationMethod: 'HUMAN_ATTESTATION_WITH_EVIDENCE_REFERENCE',
+      consentEvidenceReference,
+      consentAttestedByUserId: actor.id,
+      consentAttestedAt: approvedAt,
       templateVerifiedContractNumber: contract.contractNumber,
       templateContentHash,
       policyVersion: 'wf13-v1',
@@ -1374,7 +1386,10 @@ export class RenewalService {
     const meta = (draft.validationResult as Record<string, unknown>) ?? {};
     const existingClaim = meta.deliveryClaim as
       RenewalDeliveryClaim | undefined;
-    const backendConsent = meta.consentGranted === true;
+    const backendConsent =
+      meta.consentGranted === true &&
+      typeof meta.consentEvidenceReference === 'string' &&
+      meta.consentEvidenceReference.trim().length > 0;
     const backendTemplate = meta.templateApproved === true;
     const backendPolicy = meta.policyApproved === true;
     const hasApprover =

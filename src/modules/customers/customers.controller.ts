@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Patch,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -38,6 +39,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
+import { UpdateStrategicStatusDto } from './dto/update-strategic-status.dto.js';
 
 @ApiTags('Customers')
 @Controller('customers')
@@ -320,5 +322,34 @@ export class CustomersController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<CustomerChurnAssessment[]> {
     return this.customersService.findChurnAssessments(customerId, actor);
+  }
+
+  @Get(':customerId/health-assessments')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Get account health assessment history for an authorized customer',
+  })
+  findHealthAssessments(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.customersService.findHealthAssessments(customerId, actor);
+  }
+
+  @Patch(':customerId/strategic-status')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Set the strategic-account flag (Admin or owning Sales user)',
+  })
+  updateStrategicStatus(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() dto: UpdateStrategicStatusDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.customersService.updateStrategicStatus(
+      customerId,
+      dto.isStrategic,
+      actor,
+    );
   }
 }

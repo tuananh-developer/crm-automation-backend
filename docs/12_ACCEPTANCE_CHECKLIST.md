@@ -24,13 +24,13 @@ Use this checklist to judge whether the implementation meets the completed-syste
 - [ ] Qualification confidence `0.80` routes to exactly one ReviewTask; repeat callbacks do not duplicate it.
 - [ ] Lead score is 0–100 and labels follow `HOT >=75`, `WARM >=40 and <75`, `COLD <40`.
 - [ ] Churn boundary tests cover 39/40 and 69/70; insufficient evidence returns `INSUFFICIENT_DATA`.
-- [ ] Health weights are 30/25/25/20; normalization requires at least two meaningful components.
+- [ ] Health weights are 30/25/25/20; normalize available component weights when at least two components are meaningful; return INSUFFICIENT_DATA only when fewer than two remain.
 - [ ] Strategic status can be set only by authorized Sales/Admin and records who marked it.
 - [ ] ReviewTask and CustomerTask have separate semantics/lifecycle and source/idempotency validation.
 - [ ] Lead-to-Customer conversion is transactional, preserves relationships and prevents duplicate conversion.
 - [ ] Data Cleaning rejects unsafe, non-allowlisted, stale, unauthorized or unapproved corrections; all applied changes are audited.
 - [ ] Quote line/pricing/tax/discount/totals are calculated by backend and require configured approval before final offer.
-- [ ] Renewal sends obey consent/policy/approval; renewal attempts are idempotent and auditable.
+- [ ] Renewal sends obey consent/policy/approval; human consent attestation references explicit evidence, contactability is checked separately, and attempts are idempotent/auditable.
 
 ## D. APIs and event contracts
 

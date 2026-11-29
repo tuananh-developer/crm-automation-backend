@@ -71,6 +71,12 @@ export class Customer {
   @Column({ name: 'updated_by', type: 'uuid', nullable: true })
   updatedBy!: string | null;
 
+  @Column({ name: 'strategic_marked_by', type: 'uuid', nullable: true })
+  strategicMarkedBy!: string | null;
+
+  @Column({ name: 'strategic_marked_at', type: 'timestamptz', nullable: true })
+  strategicMarkedAt!: Date | null;
+
   @Column({ name: 'notes', type: 'text', nullable: true })
   notes!: string | null;
 
@@ -87,6 +93,10 @@ export class Customer {
   @ManyToOne('User', { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'updated_by' })
   updater?: User | null;
+
+  @ManyToOne('User', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'strategic_marked_by' })
+  strategicMarker?: User | null;
 
   @OneToMany('Lead', 'convertedCustomer')
   convertedLeads?: Lead[];
