@@ -76,8 +76,8 @@ describe('AccountHealthController', () => {
         customerId: mockCustomer.id,
         engagement: 80,
         feedback: null,
-        openIssues: 80,
-        followUpCompletion: 80,
+        openIssues: null,
+        followUpCompletion: null,
       });
 
       expect(result.status).toBe('INSUFFICIENT_DATA');

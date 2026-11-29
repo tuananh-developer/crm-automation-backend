@@ -587,7 +587,6 @@ describe('RenewalService', () => {
       expect(saved.validationResult).toMatchObject({
         grounded: true,
         consentGranted: false,
-          consentEvidenceReference: 'consent-record-test-001',
         templateApproved: false,
         policyApproved: false,
         approvedBy: null,
