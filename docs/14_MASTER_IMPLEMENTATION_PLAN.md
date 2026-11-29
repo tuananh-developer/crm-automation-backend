@@ -1,6 +1,8 @@
-# 14 — Master Implementation Plan and Current Gap Inventory
+# 14 — Historical Master Implementation Plan and Gap Inventory
 
-This plan is based on the repositories and documentation inspected on 2026-10-31. It is a working inventory, not an acceptance sign-off. Items are complete only when the linked implementation and verification evidence exist.
+> **Historical snapshot — 2026-10-31.** This document records the repository state inspected on 31 October 2026. It is not a description of current main and must not be used as a current implementation/acceptance status report. For current requirements use SRS/API documents `01`–`13`; for current evidence use `12_ACCEPTANCE_CHECKLIST.md`, `N8N_RUNTIME_ACCEPTANCE.md`, the current workflow traceability matrix, and the source at current main.
+
+This plan was based on the repositories and documentation inspected on 2026-10-31. It is a working historical inventory, not an acceptance sign-off. Items are complete only when the linked implementation and verification evidence exist.
 
 ## Repository baseline
 

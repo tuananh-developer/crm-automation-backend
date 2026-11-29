@@ -26,7 +26,9 @@
 - **Workflow & AI Engine**: [n8n](https://n8n.io/) tích hợp Google Gemini AI 1.5 Pro.
 - **Bảo mật & Phân quyền**: JWT Token, Passport JWT Strategy, Bcrypt Password Hashing, RBAC Role Guards (`ADMIN`, `SALES`).
 - **Tài liệu API**: [Swagger OpenAPI](https://swagger.io/) (`/api/docs`).
-- **Kiểm thử**: Jest (Node ESM VM modules); unit specs nằm trong `src/`, E2E specs dùng cấu hình `test/jest-e2e.json`. Trạng thái pass phải được xác nhận bằng lần chạy hiện tại, không suy ra từ số lượng test cũ.
+- **Kiểm thử**: Jest (Node ESM VM modules); unit specs nằm trong `src/`, E2E specs dùng cấu hình `test/jest-e2e.json`. Trạng thái pass phải được xác nhận bằng CI của commit đang xét, không suy ra từ số lượng test cũ.
+
+- **Scope và API contract**: SRS/UC/API/workflow contract trong `docs/01`–`docs/13` là nguồn đặc tả. README mô tả tổng quan và không thay thế acceptance checklist.
 
 - **APM & Observability**: [NestJS Observe](https://github.com/nestjs/observe) (`@nestjs/observe`) cho distributed traces, lỗi và runtime telemetry.
 
@@ -40,20 +42,46 @@ User management routes are protected by JWT and Admin role checks. Sales assignm
 
 ---
 
-## 🎯 3. Danh mục 10 Use Cases nghiệp vụ (UC01 - UC10)
+## 🎯 3. Application Use Cases (UC01–UC12)
 
-| Mã Use Case | Tên chức năng | Module Backend | Mô tả tóm tắt |
+Phạm vi sản phẩm được định nghĩa trong [SRS](docs/01_SRS_REQUIREMENTS_BASELINE.md) và [Use Case catalogue](docs/02_USE_CASES_UC01_UC12.md). UC là các chức năng ứng dụng; T12-WF01–T12-WF15 là các workflow automation riêng.
+
+| Mã | Chức năng | Module Backend | Ranh giới nghiệp vụ |
 | :--- | :--- | :--- | :--- |
-| **UC01** | **Create & Manage Lead** | `leads` | Tiếp nhận và quản lý Lead đa nguồn (Website Form, Referral, Event...), quản lý trạng thái vòng đời Lead. |
-| **UC02** | **AI Lead Qualification** | `lead-intelligence` | Đánh giá sơ bộ chất lượng Lead tự động bằng Google Gemini theo tiêu chuẩn BANT/CHAMP qua n8n. Tự duyệt nếu điểm $\ge 0.8$, chuyển Review nếu $< 0.8$. |
-| **UC03** | **AI Lead Enrichment** | `lead-intelligence` | Tự động làm giàu hồ sơ doanh nghiệp (quy mô, website, ngành nghề) và người liên hệ qua external providers. |
-| **UC04** | **AI Lead Scoring** | `lead-intelligence` | Chấm điểm tiềm năng Lead theo thang 0 - 100, phân loại nhãn `HOT`, `WARM`, `COLD` dựa trên dữ liệu nhân khẩu học và lịch sử tương tác. |
-| **UC05** | **Enroll Follow-up Cadence** | `follow-up` | Định nghĩa chuỗi chăm sóc nhiều bước; phiên bản hiện tại chỉ kích hoạt được `EMAIL / SEND_EMAIL` cho đến khi có adapter cho các kênh khác. |
-| **UC06** | **Execute Follow-up** | `follow-up` | Cron job & Webhook thực thi tự động các bước chăm sóc đến hạn, quản lý lịch sử gửi, cơ chế Retry lũy tiến khi gặp sự cố. |
-| **UC07** | **Human-in-the-Loop Review** | `review`, `notifications` | Hộp thư cho nhân viên kinh doanh xét duyệt quyết định AI (`APPROVE`, `REJECT`, `MODIFY`) và gửi thông báo Notification. |
-| **UC08** | **Convert Lead to Customer** | `leads`, `customers` | Chuyển đổi Lead đủ điều kiện sang Khách hàng, tự động chống trùng lặp theo Email/SĐT và ghi Audit Log. |
-| **UC09** | **Customer Segmentation** | `customers` | Phân khúc khách hàng tự động dựa theo bộ lọc quy tắc JSON linh hoạt (`RULE`) hoặc gắn thủ công (`MANUAL`). |
-| **UC10** | **AI CRM Data Cleaning Agent**| `data-cleaning` | Agent AI quét và phát hiện các bất thường (email sai cú pháp, SĐT sai mã vùng, tên dính ký tự lạ) và áp dụng chuẩn hóa hàng loạt. |
+| **UC01** | Lead Management | `leads` | Backend quản lý Lead CRUD, nguồn, ownership và audit. |
+| **UC02** | AI Lead Qualification | `lead-intelligence`, `review` | Backend lưu kết quả và quyết định tạo/reuse ReviewTask theo ngưỡng confidence. |
+| **UC03** | AI Lead Enrichment | `lead-intelligence` | Lưu enrichment history và provenance. Mock adapter hiện chỉ dành cho development/test; chưa phải provider production. |
+| **UC04** | AI Lead Scoring | `lead-intelligence` | Backend sở hữu điểm 0–100 và nhãn HOT/WARM/COLD. |
+| **UC05** | Follow-up Enrollment | `follow-up` | Quản lý sequence, steps, enrollment và lịch thực thi; không trực tiếp gửi email. |
+| **UC06** | Follow-up Execution | `follow-up`, `communication` | Backend sở hữu payload, SMTP delivery, idempotency, retry và trạng thái UNKNOWN. |
+| **UC07** | Human-in-the-Loop Review | `review`, `notifications` | Quản lý ReviewTask, phân công, quyết định và audit. |
+| **UC08** | Lead-to-Customer Conversion | `leads`, `customers` | Chuyển đổi transactionally, giữ liên kết nguồn và audit. |
+| **UC09** | Customer Segmentation | `customers` | Backend Rule Engine là nguồn membership chính thức. |
+| **UC10** | AI CRM Data Cleaning | `data-cleaning` | n8n đề xuất; backend revalidate và thực hiện các thay đổi được phép/duyệt. |
+| **UC11** | Dashboard | dashboard/read models | Giao diện có dashboard cơ bản; canonical dashboard read-model APIs trong SRS/API contract vẫn cần được hoàn thiện trước khi coi toàn bộ UC11 đã nghiệm thu. |
+| **UC12** | User Management | `users`, `auth` | API quản trị Admin có RBAC; Sales chỉ truy cập danh sách assignee tối thiểu. |
+
+### 15 Topic 12 automation workflows
+
+| Workflow | Chức năng |
+| :--- | :--- |
+| WF01 | Lead Qualification |
+| WF02 | Lead Enrichment |
+| WF03 | Lead Scoring |
+| WF04 | Follow-up Execution |
+| WF05 | Customer 360 |
+| WF06 | Churn Monitoring |
+| WF07 | Customer Segmentation |
+| WF08 | Data Cleaning |
+| WF09 | Conversation Summarizer |
+| WF10 | Next Best Action |
+| WF11 | Sales Meeting |
+| WF12 | Quote & Proposal |
+| WF13 | Renewal Management |
+| WF14 | Customer Feedback |
+| WF15 | Account Management / Health |
+
+Workflow ownership, trigger, input/output và API boundary được quản lý tại [Workflow Catalog](docs/04_WORKFLOW_CATALOG_AND_BOUNDARIES.md). Một file JSON hoặc unit test cấu trúc không chứng minh n8n import/execute thành công; trạng thái nghiệm thu phải theo [N8N Runtime Acceptance](docs/N8N_RUNTIME_ACCEPTANCE.md) và [Acceptance Checklist](docs/12_ACCEPTANCE_CHECKLIST.md).
 
 ---
 
@@ -61,32 +89,37 @@ User management routes are protected by JWT and Admin role checks. Sales assignm
 
 ```text
 crm-automation-backend/
-├── docs/                      # Sơ đồ thiết kế kiến trúc (ERD V3, Sequence, Class diagrams)
-│   └── diagrams/erd/erd.puml  # Thiết kế cơ sở dữ liệu chuẩn hóa 18 thực thể
-├── docker/                    # Script khởi tạo hạ tầng Docker
+├── docs/                      # SRS, use cases, API/event contracts, workflow specs and acceptance
+│   └── diagrams/              # PlantUML domain, ERD, activity and sequence diagrams
+├── integrations/n8n/
+│   ├── workflows/             # Exported business workflows and shared error handler
+│   └── fixtures/              # Synthetic request/event fixtures for disposable tests
+├── deploy/                    # EC2/Compose/Caddy/SSM/Tailscale deployment assets
 ├── src/
-│   ├── common/                # Tiện ích chung: Guards, Pipes, Interceptors, Filters, Base DTOs
-│   ├── config/                # Cấu hình TypeORM, RabbitMQ, Swagger
+│   ├── common/                # Guards, pipes, decorators, filters and shared DTOs
+│   ├── config/                # Environment, PostgreSQL TLS and application configuration
 │   ├── database/
-│   │   ├── migrations/        # TypeORM DDL Migrations (InitialSchema 18 bảng)
-│   │   └── seeds/             # Seed Script nạp dữ liệu mẫu 18 bảng chuẩn hóa
-│   ├── modules/               # Các Feature Modules
-│   │   ├── audit/             # Ghi nhận nhật ký kiểm toán (Audit Logs)
-│   │   ├── auth/              # Xác thực JWT, đăng nhập, bảo mật mật khẩu
-│   │   ├── customers/         # Khách hàng & Phân khúc (Segments)
-│   │   ├── data-cleaning/     # UC10 AI CRM Data Cleaning Agent
-│   │   ├── follow-up/         # UC05 & UC06 Chuỗi kịch bản & Thực thi tự động
-│   │   ├── lead-intelligence/ # UC02, UC03, UC04 AI Qualification, Enrichment & Scoring
-│   │   ├── leads/             # UC01 Quản lý Lead, Nguồn Lead, Tương tác
-│   │   ├── notifications/     # Hệ thống thông báo người dùng nội bộ
-│   │   ├── review/            # UC07 Duyệt xét tác vụ con người (Human Review)
-│   │   ├── users/             # Quản lý tài khoản người dùng & phân quyền
-│   │   └── workflow/          # Tracing các phiên thực thi n8n Workflow Runs
+│   │   ├── migrations/        # Versioned, reversible TypeORM schema migrations
+│   │   └── seeds/             # Development/demo seed data
+│   ├── infrastructure/rabbitmq/ # Broker, queues, outbox and dispatch support
+│   ├── modules/
+│   │   ├── audit/             # AuditLog
+│   │   ├── auth/, users/      # JWT authentication, RBAC and user administration
+│   │   ├── leads/             # Leads, sources and interactions
+│   │   ├── lead-intelligence/ # Qualification, enrichment and scoring
+│   │   ├── follow-up/, communication/ # Cadences, execution and backend-owned email delivery
+│   │   ├── customers/         # Customer 360 context, churn, health and segmentation
+│   │   ├── review/, notifications/ # Human review and notification inbox
+│   │   ├── data-cleaning/     # UC10 scan, findings and safe apply
+│   │   ├── feedback/          # Customer feedback classification and escalation
+│   │   ├── renewal/           # Contracts, renewal drafts, approval and delivery policy
+│   │   ├── t12-workflows/     # WF05, WF09–WF14 workflow domain services
+│   │   └── workflow/          # WorkflowRun correlation and execution state
 │   ├── app.module.ts
-│   ├── data-source.ts         # TypeORM CLI DataSource configuration
-│   └── main.ts                # Bootstrap ứng dụng, Swagger & Global Validation Pipes
-├── test/                      # Bộ kiểm thử tích hợp tự động E2E (UC01-UC09 Pipeline)
-├── docker-compose.yml         # Container PostgreSQL 18, RabbitMQ 4.3, n8n
+│   ├── data-source.ts         # Canonical TypeORM migration DataSource
+│   └── main.ts                # Bootstrap, Swagger and global validation
+├── test/                      # Disposable-database E2E and migration tests
+├── docker-compose.yml         # Local PostgreSQL, RabbitMQ and n8n
 ├── package.json
 └── tsconfig.json
 ```
@@ -175,10 +208,10 @@ pnpm start:dev
 ## 🧪 6. Kiểm thử & Đảm bảo chất lượng
 
 ```bash
-# 1. Chạy toàn bộ 243 Unit Tests
+# 1. Chạy toàn bộ unit tests (số lượng thay đổi theo từng commit)
 pnpm test
 
-# 2. Chạy bộ 15 End-to-End Integration Tests (Toàn bộ luồng UC01 - UC09)
+# 2. Chạy bộ E2E với PostgreSQL test database riêng
 pnpm test:e2e
 
 # 3. Kiểm tra và tự động sửa định dạng code (ESLint)
