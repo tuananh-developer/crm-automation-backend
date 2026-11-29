@@ -16,6 +16,7 @@ import { AddCustomerChurnAndTasks1794300000000 } from './database/migrations/179
 import { AddAccountHealthSnapshot1800000000000 } from './database/migrations/1800000000000-AddAccountHealthSnapshot.js';
 import { AddCustomerIsStrategic1801000000000 } from './database/migrations/1801000000000-AddCustomerIsStrategic.js';
 import { AddRenewalTables1810000000000 } from './database/migrations/1810000000000-AddRenewalTables.js';
+import { AddStrategicAccountMarker1820000000000 } from './database/migrations/1820000000000-AddStrategicAccountMarker.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const useLocalDb = process.env.USE_LOCAL_DB === 'true';
@@ -78,6 +79,7 @@ export const AppDataSource = new DataSource({
     AddAccountHealthSnapshot1800000000000,
     AddCustomerIsStrategic1801000000000,
     AddRenewalTables1810000000000,
+    AddStrategicAccountMarker1820000000000,
   ],
   migrationsTableName: 'typeorm_migrations',
 });
