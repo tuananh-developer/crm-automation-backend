@@ -527,6 +527,7 @@ export class RenewalService {
       ...existingMeta,
       grounded: true,
       consentGranted: true,
+      consentEvidenceReference,
       templateApproved: true,
       policyApproved: true,
       approvedBy: actor.id,
