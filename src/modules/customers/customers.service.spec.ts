@@ -267,7 +267,7 @@ describe('CustomersService', () => {
         .mockResolvedValueOnce({ id: 'customer-1', createdBy: 'sales-1' })
         .mockResolvedValueOnce(customer);
       (customersRepository.save as jest.Mock).mockImplementation(
-        async (value: Customer) => value,
+        (value: Customer) => Promise.resolve(value),
       );
 
       const result = await service.updateStrategicStatus(
