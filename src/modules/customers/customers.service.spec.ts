@@ -301,7 +301,7 @@ describe('CustomersService', () => {
     it('rejects roles other than Admin and Sales for strategic marking', async () => {
       const unauthorized = {
         ...mockAdminUser,
-        role: 'VIEWER' as UserRole,
+        role: 'VIEWER' as unknown as UserRole,
       };
       await expect(
         service.updateStrategicStatus('customer-1', true, unauthorized),
