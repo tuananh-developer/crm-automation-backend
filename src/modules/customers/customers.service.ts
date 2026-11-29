@@ -29,19 +29,6 @@ import { FollowUpExecution } from '../follow-up/entities/follow-up-execution.ent
 import { UserRole } from '../users/enums/user.enum.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 
-interface ChurnEvidenceInput {
-  source?: string;
-  signal?: string;
-  field?: string;
-  value?: unknown;
-  observedAt?: string;
-  note?: string;
-  customerId?: string;
-  leadId?: string;
-  interactionId?: string;
-  enrollmentId?: string;
-  executionId?: string;
-}
 import {
   hasSamePayload,
   isPostgresUniqueViolation,
@@ -63,6 +50,20 @@ import { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-dispat
 import { WorkflowExecutionClaimsService } from '../t12-workflows/workflow-execution-claims.service.js';
 import { CustomerFeedback } from '../feedback/entities/customer-feedback.entity.js';
 import type { ClaimCustomer360ProfileDto } from './dto/claim-customer-360-profile.dto.js';
+
+interface ChurnEvidenceInput {
+  source?: string;
+  signal?: string;
+  field?: string;
+  value?: unknown;
+  observedAt?: string;
+  note?: string;
+  customerId?: string;
+  leadId?: string;
+  interactionId?: string;
+  enrollmentId?: string;
+  executionId?: string;
+}
 
 export type SupportedChurnRiskLevel =
   'LOW' | 'MEDIUM' | 'HIGH' | 'INSUFFICIENT_DATA';
