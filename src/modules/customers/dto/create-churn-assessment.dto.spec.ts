@@ -32,6 +32,8 @@ describe('CreateChurnAssessmentDto evidence whitelist', () => {
       forbidNonWhitelisted: true,
     });
     expect(errors).toHaveLength(1);
-    expect(errors[0]?.children?.[0]?.property).toBe('arbitraryField');
+    expect(errors[0]?.children?.[0]?.children?.[0]?.property).toBe(
+      'arbitraryField',
+    );
   });
 });
