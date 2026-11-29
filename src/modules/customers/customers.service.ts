@@ -28,6 +28,20 @@ import { LeadFollowUpEnrollment } from '../follow-up/entities/lead-follow-up-enr
 import { FollowUpExecution } from '../follow-up/entities/follow-up-execution.entity.js';
 import { UserRole } from '../users/enums/user.enum.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
+
+interface ChurnEvidenceInput {
+  source?: string;
+  signal?: string;
+  field?: string;
+  value?: unknown;
+  observedAt?: string;
+  note?: string;
+  customerId?: string;
+  leadId?: string;
+  interactionId?: string;
+  enrollmentId?: string;
+  executionId?: string;
+}
 import {
   hasSamePayload,
   isPostgresUniqueViolation,
@@ -1341,7 +1355,7 @@ export class CustomersService {
 
   private validateSubmittedChurnEvidenceScope(
     customerId: string,
-    submittedEvidence: Array<Record<string, unknown>>,
+    submittedEvidence: ChurnEvidenceInput[],
     canonical: {
       leadIds: Set<string>;
       interactionIds: Set<string>;
@@ -1398,7 +1412,7 @@ export class CustomersService {
     input: {
       score?: number | null;
       riskLevel?: string;
-      evidence?: Array<Record<string, unknown>>;
+      evidence?: ChurnEvidenceInput[];
       coverage?: Record<string, unknown>;
       metadata?: Record<string, unknown>;
       asOfDate?: string;
@@ -1447,7 +1461,9 @@ export class CustomersService {
       }
     }
 
-    const submittedEvidence = Array.isArray(input.evidence)
+    const submittedEvidence: ChurnEvidenceInput[] = Array.isArray(
+      input.evidence,
+    )
       ? input.evidence.filter(
           (item) =>
             item !== null && typeof item === 'object' && !Array.isArray(item),
