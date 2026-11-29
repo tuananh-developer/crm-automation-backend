@@ -112,6 +112,7 @@ describe('CustomerContractsController', () => {
     } as RenewalDraft & { canAutoSend: boolean; eligibilityReason: string });
     const dto = {
       consentGranted: true,
+      consentEvidenceReference: 'consent-record-test-001',
       templateApproved: true,
       policyApproved: true,
       comment: 'Reviewed and approved',
