@@ -15,6 +15,7 @@ import { Customer } from './entities/customer.entity.js';
 import { CustomerSegment } from './entities/customer-segment.entity.js';
 import { Segment } from './entities/segment.entity.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
+import { AccountHealthSnapshot } from './entities/account-health-snapshot.entity.js';
 import { CustomerTask } from './entities/customer-task.entity.js';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Interaction } from '../leads/entities/interaction.entity.js';
@@ -27,6 +28,7 @@ import { LeadFollowUpEnrollment } from '../follow-up/entities/lead-follow-up-enr
 import { FollowUpExecution } from '../follow-up/entities/follow-up-execution.entity.js';
 import { UserRole } from '../users/enums/user.enum.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
+
 import {
   hasSamePayload,
   isPostgresUniqueViolation,
@@ -48,6 +50,20 @@ import { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-dispat
 import { WorkflowExecutionClaimsService } from '../t12-workflows/workflow-execution-claims.service.js';
 import { CustomerFeedback } from '../feedback/entities/customer-feedback.entity.js';
 import type { ClaimCustomer360ProfileDto } from './dto/claim-customer-360-profile.dto.js';
+
+interface ChurnEvidenceInput {
+  source?: string;
+  signal?: string;
+  field?: string;
+  value?: unknown;
+  observedAt?: string;
+  note?: string;
+  customerId?: string;
+  leadId?: string;
+  interactionId?: string;
+  enrollmentId?: string;
+  executionId?: string;
+}
 
 export type SupportedChurnRiskLevel =
   'LOW' | 'MEDIUM' | 'HIGH' | 'INSUFFICIENT_DATA';
@@ -121,6 +137,10 @@ export class CustomersService {
     @Optional()
     @InjectRepository(CustomerFeedback)
     private readonly feedbackRepository?: Repository<CustomerFeedback>,
+
+    @Optional()
+    @InjectRepository(AccountHealthSnapshot)
+    private readonly healthSnapshotsRepository?: Repository<AccountHealthSnapshot>,
   ) {}
 
   async findAll(
@@ -1336,7 +1356,7 @@ export class CustomersService {
 
   private validateSubmittedChurnEvidenceScope(
     customerId: string,
-    submittedEvidence: Array<Record<string, unknown>>,
+    submittedEvidence: ChurnEvidenceInput[],
     canonical: {
       leadIds: Set<string>;
       interactionIds: Set<string>;
@@ -1393,7 +1413,7 @@ export class CustomersService {
     input: {
       score?: number | null;
       riskLevel?: string;
-      evidence?: Array<Record<string, unknown>>;
+      evidence?: ChurnEvidenceInput[];
       coverage?: Record<string, unknown>;
       metadata?: Record<string, unknown>;
       asOfDate?: string;
@@ -1442,7 +1462,9 @@ export class CustomersService {
       }
     }
 
-    const submittedEvidence = Array.isArray(input.evidence)
+    const submittedEvidence: ChurnEvidenceInput[] = Array.isArray(
+      input.evidence,
+    )
       ? input.evidence.filter(
           (item) =>
             item !== null && typeof item === 'object' && !Array.isArray(item),
@@ -1525,6 +1547,47 @@ export class CustomersService {
       where: { customerId },
       order: { assessedAt: 'DESC' },
     });
+  }
+
+  async findHealthAssessments(
+    customerId: string,
+    actor: AuthenticatedUser,
+  ): Promise<AccountHealthSnapshot[]> {
+    await this.assertCustomerAccess(customerId, actor);
+    if (!this.healthSnapshotsRepository) {
+      throw new InternalServerErrorException(
+        'Account health snapshot repository is not configured',
+      );
+    }
+    return this.healthSnapshotsRepository.find({
+      where: { customerId },
+      order: { assessedAt: 'DESC' },
+    });
+  }
+
+  async updateStrategicStatus(
+    customerId: string,
+    isStrategic: boolean,
+    actor: AuthenticatedUser,
+  ): Promise<{ id: string; isStrategic: boolean; markedBy: string }> {
+    if (actor.role !== UserRole.ADMIN && actor.role !== UserRole.SALES) {
+      throw new ForbiddenException(
+        'Only Admin or Sales users may mark strategic accounts',
+      );
+    }
+    await this.assertCustomerAccess(customerId, actor);
+    const customer = await this.customersRepository.findOne({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID '${customerId}' not found`);
+    }
+    customer.isStrategic = isStrategic;
+    customer.updatedBy = actor.id;
+    customer.strategicMarkedBy = actor.id;
+    customer.strategicMarkedAt = new Date();
+    const saved = await this.customersRepository.save(customer);
+    return { id: saved.id, isStrategic: saved.isStrategic, markedBy: actor.id };
   }
 
   async findChurnCustomerCohort(

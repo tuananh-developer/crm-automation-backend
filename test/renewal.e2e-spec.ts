@@ -237,6 +237,7 @@ describe('Renewal Management Module (e2e)', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .send({
           consentGranted: true,
+          consentEvidenceReference: 'crm-consent-record:customer-1:renewal-2026-01',
           templateApproved: true,
           policyApproved: true,
           comment: 'Approved in E2E verification',

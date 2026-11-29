@@ -14,16 +14,18 @@ import {
 } from 'class-validator';
 
 /**
- * Evidence item submitted by the n8n workflow. The index signature lets the
- * global forbidNonWhitelisted ValidationPipe accept arbitrary keys while the
- * declared fields stay the contract for downstream consumers.
+ * Evidence items built from canonical CRM records. Each accepted key carries
+ * validation metadata because the global ValidationPipe uses whitelist and
+ * forbidNonWhitelisted.
  */
 export class ChurnEvidenceDto {
-  [key: string]: unknown;
-
   @IsOptional()
   @IsString()
   source?: string;
+
+  @IsOptional()
+  @IsString()
+  signal?: string;
 
   @IsOptional()
   @IsString()
@@ -33,8 +35,32 @@ export class ChurnEvidenceDto {
   value?: unknown;
 
   @IsOptional()
+  @IsDateString()
+  observedAt?: string;
+
+  @IsOptional()
   @IsString()
   note?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  customerId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  leadId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  interactionId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  enrollmentId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  executionId?: string;
 }
 
 export class CreateChurnAssessmentDto {

@@ -2,6 +2,7 @@ export * from './create-segment.dto.js';
 export * from './update-segment.dto.js';
 export * from './query-segment.dto.js';
 export * from './query-customer.dto.js';
+export * from './update-strategic-status.dto.js';
 export * from './query-customer-task.dto.js';
 export * from './create-customer-task.dto.js';
 export * from './create-churn-assessment.dto.js';

@@ -66,18 +66,38 @@ describe('AccountHealthService', () => {
     expect(result.status).toBe('CRITICAL');
   });
 
-  it('returns INSUFFICIENT_DATA when any metric is null or missing', () => {
+  it('normalizes configured weights when at least two metrics are meaningful', () => {
+    const result = service.calculate({
+      engagement: 80,
+      feedback: 60,
+      openIssues: null,
+      followUpCompletion: null,
+    });
+
+    // (80 * 0.30 + 60 * 0.25) / (0.30 + 0.25) = 70.91 -> 71
+    expect(result.status).toBe('GOOD');
+    expect(result.score).toBe(71);
+    expect(result.missingData).toEqual(['openIssues', 'followUpCompletion']);
+    expect(result.breakdown.weights.engagement).toBeCloseTo(0.3 / 0.55);
+    expect(result.breakdown.weights.feedback).toBeCloseTo(0.25 / 0.55);
+    expect(result.breakdown.weights.openIssues).toBe(0);
+  });
+
+  it('returns INSUFFICIENT_DATA when fewer than two metrics are meaningful', () => {
     const result = service.calculate({
       engagement: 80,
       feedback: null,
-      openIssues: 90,
-      followUpCompletion: 85,
+      openIssues: null,
+      followUpCompletion: null,
     });
 
     expect(result.status).toBe('INSUFFICIENT_DATA');
     expect(result.score).toBe(0);
-    expect(result.missingData).toContain('feedback');
-    expect(result.missingData).not.toContain('engagement');
+    expect(result.missingData).toEqual([
+      'feedback',
+      'openIssues',
+      'followUpCompletion',
+    ]);
   });
 
   it('returns all missing metrics in missingData array', () => {

@@ -195,10 +195,21 @@ export class SaveRenewalDraftDto {
 
 export class ApproveRenewalDraftDto {
   @ApiProperty({
-    description: 'Verified customer consent for renewal outreach',
+    description:
+      'Human attestation that explicit customer consent was verified using the referenced evidence source. A valid email/no opt-out is not consent by itself.',
   })
   @IsBoolean()
   consentGranted!: boolean;
+
+  @ApiProperty({
+    description:
+      'Auditable reference to the consent evidence (e.g. CRM note, signed form or consent record ID)',
+    maxLength: 200,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  consentEvidenceReference!: string;
 
   @ApiProperty({ description: 'Verified approved communication template' })
   @IsBoolean()

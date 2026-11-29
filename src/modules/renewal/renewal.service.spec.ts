@@ -365,6 +365,7 @@ describe('RenewalService', () => {
         customerId: 'cust-1',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: false, // Authoritative missing
           policyApproved: true,
           approvedBy: 'admin-1',
@@ -393,6 +394,7 @@ describe('RenewalService', () => {
         customerId: 'cust-1',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: false, // Authoritative missing
           approvedBy: 'admin-1',
@@ -422,6 +424,7 @@ describe('RenewalService', () => {
         status: 'DRAFT',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: undefined, // Authoritative missing
@@ -542,6 +545,7 @@ describe('RenewalService', () => {
         status: 'APPROVED',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'admin-uuid',
@@ -610,6 +614,7 @@ describe('RenewalService', () => {
         validationResult: {
           grounded: true,
           consentGranted: false,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: false,
           policyApproved: false,
         },
@@ -634,6 +639,7 @@ describe('RenewalService', () => {
         'd-1',
         {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           comment: 'Legal and customer consent verified',
@@ -646,6 +652,7 @@ describe('RenewalService', () => {
       expect(approved.eligibilityReason).toBe('OK');
       expect(approved.validationResult).toMatchObject({
         consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
         templateApproved: true,
         policyApproved: true,
         approvedBy: 'sales-owner-1',
@@ -694,6 +701,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },
@@ -722,6 +730,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },
@@ -841,6 +850,7 @@ describe('RenewalService', () => {
         draftContent: 'Dear customer, your renewal proposal is ready.',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'sales-owner-1',
@@ -894,6 +904,7 @@ describe('RenewalService', () => {
           'Dear customer, your contract CTR-2026-777 renewal proposal is ready.',
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'sales-owner-1',
@@ -924,6 +935,7 @@ describe('RenewalService', () => {
         communicationId: null,
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'sales-owner-1',
@@ -984,6 +996,7 @@ describe('RenewalService', () => {
         communicationId: null,
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'sales-owner-1',
@@ -1065,6 +1078,7 @@ describe('RenewalService', () => {
         communicationId: null,
         validationResult: {
           consentGranted: true,
+          consentEvidenceReference: 'consent-record-test-001',
           templateApproved: true,
           policyApproved: true,
           approvedBy: 'sales-owner-1',

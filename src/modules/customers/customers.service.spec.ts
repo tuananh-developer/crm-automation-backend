@@ -16,6 +16,7 @@ import type { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-d
 import type { CustomerSegment } from './entities/customer-segment.entity.js';
 import type { Segment } from './entities/segment.entity.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
+import { AccountHealthSnapshot } from './entities/account-health-snapshot.entity.js';
 import { CustomerTask } from './entities/customer-task.entity.js';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Interaction } from '../leads/entities/interaction.entity.js';
@@ -39,6 +40,9 @@ describe('CustomersService', () => {
   let segmentsRepository: jest.Mocked<Partial<Repository<Segment>>>;
   let churnAssessmentsRepository: jest.Mocked<
     Partial<Repository<CustomerChurnAssessment>>
+  >;
+  let healthSnapshotsRepository: jest.Mocked<
+    Partial<Repository<AccountHealthSnapshot>>
   >;
   let customerTasksRepository: jest.Mocked<Partial<Repository<CustomerTask>>>;
   let leadsRepository: jest.Mocked<Partial<Repository<Lead>>>;
@@ -127,6 +131,7 @@ describe('CustomersService', () => {
       findOne: jest.fn(),
       findAndCount: jest.fn(),
       query: jest.fn(),
+      save: jest.fn(),
     };
     customerSegmentsRepository = {};
     segmentsRepository = {};
@@ -134,6 +139,9 @@ describe('CustomersService', () => {
       create: jest.fn(),
       save: jest.fn(),
       findOne: jest.fn(),
+      find: jest.fn(),
+    };
+    healthSnapshotsRepository = {
       find: jest.fn(),
     };
     customerTasksRepository = {
@@ -217,7 +225,89 @@ describe('CustomersService', () => {
       configService as ConfigService,
       dataSourceMock as DataSource,
       dispatcherMock,
+      undefined,
+      undefined,
+      healthSnapshotsRepository as Repository<AccountHealthSnapshot>,
     );
+  });
+
+  describe('Account Health history and Strategic Account markers', () => {
+    it('returns health history only after checking customer access', async () => {
+      const snapshots = [{ id: 'snapshot-1', customerId: 'customer-1' }];
+      (customersRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'customer-1',
+        createdBy: 'sales-1',
+      });
+      (healthSnapshotsRepository.find as jest.Mock).mockResolvedValue(snapshots);
+
+      await expect(
+        service.findHealthAssessments('customer-1', salesActor),
+      ).resolves.toEqual(snapshots);
+      expect(healthSnapshotsRepository.find).toHaveBeenCalledWith({
+        where: { customerId: 'customer-1' },
+        order: { assessedAt: 'DESC' },
+      });
+    });
+
+    it('does not expose health history to another Sales owner', async () => {
+      (customersRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'customer-1',
+        createdBy: 'sales-other',
+      });
+
+      await expect(
+        service.findHealthAssessments('customer-1', salesActor),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(healthSnapshotsRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('records the actor and timestamp when marking a strategic account', async () => {
+      const customer = { ...mockCustomer };
+      (customersRepository.findOne as jest.Mock)
+        .mockResolvedValueOnce({ id: 'customer-1', createdBy: 'sales-1' })
+        .mockResolvedValueOnce(customer);
+      (customersRepository.save as jest.Mock).mockImplementation(
+        (value: Customer) => Promise.resolve(value),
+      );
+
+      const result = await service.updateStrategicStatus(
+        'customer-1',
+        true,
+        salesActor,
+      );
+
+      expect(result).toMatchObject({
+        id: 'customer-1',
+        isStrategic: true,
+        markedBy: 'sales-1',
+      });
+      expect(customer.updatedBy).toBe('sales-1');
+      expect(customer.strategicMarkedBy).toBe('sales-1');
+      expect(customer.strategicMarkedAt).toBeInstanceOf(Date);
+    });
+
+    it('does not let a Sales user mark another owner strategic', async () => {
+      (customersRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'customer-1',
+        createdBy: 'sales-other',
+      });
+
+      await expect(
+        service.updateStrategicStatus('customer-1', true, salesActor),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(customersRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects roles other than Admin and Sales for strategic marking', async () => {
+      const unauthorized = {
+        ...mockAdminUser,
+        role: 'VIEWER' as unknown as UserRole,
+      };
+      await expect(
+        service.updateStrategicStatus('customer-1', true, unauthorized),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(customersRepository.findOne).not.toHaveBeenCalled();
+    });
   });
 
   describe('findAll', () => {

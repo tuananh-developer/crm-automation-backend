@@ -232,9 +232,9 @@ describe('WF15 Account Health & Strategic Customers (E2E)', () => {
         .send({
           customerId: strategicCustomer.id,
           engagement: 80,
-          feedback: null, // missing feedback
-          openIssues: 90,
-          followUpCompletion: 85,
+          feedback: null,
+          openIssues: null,
+          followUpCompletion: null,
         })
         .expect(201);
 
