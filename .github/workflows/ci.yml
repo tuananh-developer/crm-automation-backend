@@ -75,6 +75,8 @@ jobs:
             ${{ runner.os }}-pnpm-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Validate n8n workflow sync script
+        run: node --check scripts/sync-n8n-workflows.mjs
       - name: Lint
         run: pnpm lint
       - name: Build
