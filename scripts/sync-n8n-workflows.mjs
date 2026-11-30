@@ -354,9 +354,16 @@ async function main() {
         repositoryWorkflowNames,
       );
 
+      // n8n versions may expose publication state as activeVersionId;
+      // older instances use active or activeVersion. Check all supported shapes
+      // before deciding whether an unresolved credential can be tolerated.
       const isPublished =
         existing?.active === true ||
-        Boolean(existing?.activeVersion?.versionId || existing?.activeVersion);
+        Boolean(
+          existing?.activeVersionId ||
+            existing?.activeVersion?.versionId ||
+            existing?.activeVersion,
+        );
       if (isPublished && unresolvedCredentials.length > 0) {
         console.error(
           `[SKIP] ${source.name}: published workflow has credential references that could not be resolved; refusing to replace its live version without those credentials.`,
