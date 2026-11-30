@@ -303,10 +303,15 @@ async function main() {
 
   for (const listed of listedWorkflows) {
     knownIds.add(String(listed.id));
-    workflowIdByName.set(listed.name, String(listed.id));
     const matches = workflowsByName.get(listed.name) || [];
     matches.push(listed);
     workflowsByName.set(listed.name, matches);
+  }
+  // Only names that are unique in the target instance are safe references.
+  for (const [name, matches] of workflowsByName) {
+    if (matches.length === 1) {
+      workflowIdByName.set(name, String(matches[0].id));
+    }
   }
 
   console.log(
