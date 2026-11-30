@@ -174,7 +174,14 @@ function findCredentialForNode(node, currentNode, availableCredentials) {
   return { resolved, unresolved };
 }
 
-function prepareWorkflow(source, existing, credentials, workflowIdByName, knownIds) {
+function prepareWorkflow(
+  source,
+  existing,
+  credentials,
+  workflowIdByName,
+  knownIds,
+  repositoryWorkflowNames,
+) {
   const existingNodes = new Map(
     (existing?.nodes || []).map((node) => [node.name, node]),
   );
@@ -208,9 +215,14 @@ function prepareWorkflow(source, existing, credentials, workflowIdByName, knownI
     if (resolvedId) {
       settings.errorWorkflow = resolvedId;
     } else if (!knownIds.has(reference)) {
-      throw new Error(
-        `Referenced Error Workflow "${reference}" has not been synchronized yet.`,
-      );
+      if (DRY_RUN && repositoryWorkflowNames.has(reference)) {
+        // The dependency may be created earlier in the apply pass. A dry-run
+        // cannot know the instance ID that n8n will assign to it.
+      } else {
+        throw new Error(
+          `Referenced Error Workflow "${reference}" has not been synchronized yet.`,
+        );
+      }
     }
   }
 
@@ -281,6 +293,9 @@ async function main() {
       listAll('workflows'),
       listAll('credentials'),
     ]);
+  const repositoryWorkflowNames = new Set(
+    repositoryWorkflows.map(({ source }) => source.name),
+  );
 
   const workflowsByName = new Map();
   const workflowIdByName = new Map();
@@ -331,6 +346,7 @@ async function main() {
         credentials,
         workflowIdByName,
         knownIds,
+        repositoryWorkflowNames,
       );
 
       const isPublished =
