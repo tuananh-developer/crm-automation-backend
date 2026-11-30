@@ -9,7 +9,7 @@ const LOCAL_DATABASE_HOSTS = new Set([
 ]);
 
 function getDatabaseHost(environment: SeedEnvironment): string | undefined {
-  const databaseUrl = environment.DATABASE_URL;
+  const databaseUrl = environment.DATABASE_URL?.trim();
   if (databaseUrl) {
     try {
       return new URL(databaseUrl).hostname.toLowerCase();
@@ -18,7 +18,7 @@ function getDatabaseHost(environment: SeedEnvironment): string | undefined {
     }
   }
 
-  return environment.DB_HOST?.toLowerCase();
+  return environment.DB_HOST?.trim().toLowerCase() || undefined;
 }
 
 export function assertSeedSafety(
@@ -27,6 +27,14 @@ export function assertSeedSafety(
 ): void {
   if (environment.NODE_ENV?.toLowerCase() === 'production') {
     throw new Error('Database seeding is disabled in production environments.');
+  }
+
+  // Keep this selection rule aligned with src/data-source.ts:
+  // USE_LOCAL_DB=true makes TypeORM use LOCAL_DB_* even when DATABASE_URL
+  // still contains a remote Neon URL.
+  const useLocalDatabase = environment.USE_LOCAL_DB?.toLowerCase() === 'true';
+  if (useLocalDatabase) {
+    return;
   }
 
   const databaseHost = getDatabaseHost(environment);
