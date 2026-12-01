@@ -25,27 +25,52 @@ The n8n Public API uses the `X-N8N-API-KEY` request header. It is available on
 self-hosted n8n instances. See the official
 [n8n API authentication guide](https://docs.n8n.io/api/authentication/).
 
-## 2. Configure the local backend .env
+## 2. Configure the local environment files
 
-Add the key to the backend's local `.env`:
+Keep backend-facing values in `.env`:
 
 ```dotenv
 N8N_BASE_URL=http://localhost:5678
-N8N_PUBLIC_API_KEY=<your-n8n-public-api-key>
+N8N_API_KEY=<shared-backend-n8n-secret>
 ```
 
-Do not reuse `N8N_API_KEY`. That existing variable is the shared secret used
-by n8n workflows to authenticate requests to/from the CRM backend; the public
-API key has a different purpose and should remain separate.
+Put n8n-only values in `.env.n8n`:
 
-## 3. Preview and apply
+```dotenv
+N8N_VERSION=2.39.8
+N8N_ENCRYPTION_KEY=<existing-instance-encryption-key>
+N8N_RUNNERS_AUTH_TOKEN=<fresh-32-byte-random-token>
+N8N_PUBLIC_API_KEY=<your-n8n-public-api-key>
+BACKEND_INTERNAL_URL=http://host.docker.internal:3000
+GEMINI_API_KEY=<your-gemini-api-key>
+GEMINI_MODEL=gemini-1.5-pro
+```
 
-From the backend repository root:
+Copy `.env.n8n.example` to `.env.n8n` if needed. Preserve the exact
+`N8N_ENCRYPTION_KEY` already used by an existing n8n data volume; changing it
+can make stored credentials unreadable. Generate a fresh
+`N8N_RUNNERS_AUTH_TOKEN` with `openssl rand -hex 32` and do not reuse a token
+that has been exposed.
+
+The root `.env` template sets
+`COMPOSE_ENV_FILES=.env,.env.n8n`, so ordinary Docker Compose commands load
+both files (the second file overrides duplicate values). Add that line to an
+existing local `.env` if it was created before this setup. The package scripts
+load both files explicitly, with `.env.n8n` taking precedence:
 
 ```bash
 pnpm n8n:sync:check
 pnpm n8n:sync
 ```
+
+Do not put `N8N_PUBLIC_API_KEY` in the backend `.env`; it is only used by the
+local sync script. Do not reuse `N8N_API_KEY`: that is the shared secret used
+by n8n workflows to authenticate requests to/from the CRM backend.
+
+## 3. Preview and apply
+
+From the backend repository root, use the commands above. Both scripts read
+`.env` followed by `.env.n8n`.
 
 - `n8n:sync:check` is read-only and previews the create/update actions.
 - `n8n:sync` applies the synchronization.
