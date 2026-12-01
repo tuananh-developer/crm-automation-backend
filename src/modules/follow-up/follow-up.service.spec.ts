@@ -294,6 +294,50 @@ describe('FollowUpService', () => {
       );
     });
 
+    it('should skip the scheduled PENDING row even when a newer duplicate row is FAILED', async () => {
+      const scheduledExecution = {
+        id: 'execution-pending',
+        enrollmentId: 'enrollment-1',
+        stepId: 'step-1',
+        status: ExecutionStatus.PENDING,
+        retryCount: 0,
+        scheduledAt: new Date(),
+        startedAt: null,
+        completedAt: null,
+      } as FollowUpExecution;
+      persistedExecution = scheduledExecution;
+
+      // This is what a lookup by enrollment/step would return in the broken
+      // implementation: a newer terminal row created by the seed.
+      (executionsRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'execution-seeded-failed',
+        enrollmentId: 'enrollment-1',
+        stepId: 'step-1',
+        status: ExecutionStatus.FAILED,
+      });
+
+      const unsupportedStep = buildStep({
+        channel: 'PHONE',
+        actionType: 'SCHEDULE_CALL',
+      });
+      (stepsRepository.findOne as jest.Mock)
+        .mockReset()
+        .mockResolvedValueOnce(unsupportedStep)
+        .mockResolvedValueOnce(null);
+
+      const result = await service.execute(
+        dto,
+        undefined,
+        scheduledExecution.id,
+      );
+
+      expect(result.status).toBe(ExecutionStatus.SKIPPED);
+      expect(result.execution.id).toBe(scheduledExecution.id);
+      expect(persistedExecution?.status).toBe(ExecutionStatus.SKIPPED);
+      expect(executionsRepository.findOne).not.toHaveBeenCalled();
+      expect(n8nClientService.triggerWebhook).not.toHaveBeenCalled();
+    });
+
     it('should execute the follow-up successfully and return execution, status, retryCount and message', async () => {
       // No further step in the sequence
       (stepsRepository.findOne as jest.Mock).mockResolvedValueOnce(null);
@@ -807,10 +851,14 @@ describe('FollowUpService', () => {
 
       await service.processPendingExecutions();
 
-      expect(executeSpy).toHaveBeenCalledWith({
-        enrollmentId: 'enrollment-1',
-        stepId: 'step-1',
-      });
+      expect(executeSpy).toHaveBeenCalledWith(
+        {
+          enrollmentId: 'enrollment-1',
+          stepId: 'step-1',
+        },
+        undefined,
+        'exec-1',
+      );
       executeSpy.mockRestore();
     });
   });
