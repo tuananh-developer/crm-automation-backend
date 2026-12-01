@@ -1103,9 +1103,24 @@ export async function runSeed(options?: { fresh?: boolean }): Promise<void> {
   // ─────────────────────────────────────────────────────────────────────────
   console.log('\n⚡ Seeding 10 Follow-up Executions...');
   for (let i = 0; i < 10; i++) {
+    const enrollmentId = seededEnrollments[i].id;
+    const stepId = seededSteps[i].id;
+    const existingExecution = await executionRepository.findOne({
+      where: { enrollmentId, stepId },
+    });
+
+    // Re-running seed must not append a second execution for the same
+    // enrollment/step pair. Preserve the existing runtime or audit state.
+    if (existingExecution) {
+      console.log(
+        `  • Follow-up Execution already exists for Enrollment ${i + 1} [${existingExecution.status}]`,
+      );
+      continue;
+    }
+
     const exec = executionRepository.create({
-      enrollmentId: seededEnrollments[i].id,
-      stepId: seededSteps[i].id,
+      enrollmentId,
+      stepId,
       // Seed rows must be terminal: workers must never send messages to
       // placeholder/demo lead addresses during startup or after a fresh seed.
       status:
