@@ -142,7 +142,7 @@ cp .env.n8n.example .env.n8n
 
 - `.env` chứa cấu hình backend và các giá trị được backend sử dụng, bao gồm `N8N_BASE_URL` và `N8N_API_KEY`.
 - `.env.n8n` chứa cấu hình riêng của n8n, task runner, Gemini trong các workflow và Public API key dùng để sync.
-- Giữ `COMPOSE_ENV_FILES=.env,.env.n8n` trong `.env`. Docker Compose V2 sẽ tự đọc cả hai file khi chạy lệnh `docker compose` thông thường.
+- Dùng `./scripts/compose.sh` thay cho `docker compose` trực tiếp. Wrapper truyền tường minh cả `.env` và `.env.n8n` cho Docker Compose.
 - Tạo `N8N_RUNNERS_AUTH_TOKEN` bằng `openssl rand -hex 32`. Với instance n8n đã có dữ liệu, giữ nguyên `N8N_ENCRYPTION_KEY` đang dùng; không thay bằng key mới.
 
 > [!IMPORTANT]
@@ -151,8 +151,8 @@ cp .env.n8n.example .env.n8n
 ### Bước 2: Khởi động Hạ tầng Docker (Local Stack)
 ```bash
 # Khởi động cụm PostgreSQL, RabbitMQ và n8n
-# COMPOSE_ENV_FILES in .env loads .env and .env.n8n automatically.
-docker compose up -d
+# Wrapper automatically loads .env and .env.n8n.
+./scripts/compose.sh up -d
 ```
 Trạng thái các container sau khi khởi động:
 - **PostgreSQL 18**: `localhost:5432` (`crm_postgres`)

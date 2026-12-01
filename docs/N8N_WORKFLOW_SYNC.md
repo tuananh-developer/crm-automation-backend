@@ -52,11 +52,11 @@ can make stored credentials unreadable. Generate a fresh
 `N8N_RUNNERS_AUTH_TOKEN` with `openssl rand -hex 32` and do not reuse a token
 that has been exposed.
 
-The root `.env` template sets
-`COMPOSE_ENV_FILES=.env,.env.n8n`, so ordinary Docker Compose commands load
-both files (the second file overrides duplicate values). Add that line to an
-existing local `.env` if it was created before this setup. The package scripts
-load both files explicitly, with `.env.n8n` taking precedence:
+Use `./scripts/compose.sh` for local Docker Compose operations. The wrapper
+passes `--env-file .env --env-file .env.n8n` explicitly, so the second file
+overrides duplicate values without relying on implicit Compose discovery.
+The package scripts also load both files explicitly, with `.env.n8n` taking
+precedence:
 
 ```bash
 pnpm n8n:sync:check

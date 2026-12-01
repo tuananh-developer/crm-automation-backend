@@ -1,7 +1,7 @@
 name: crm-automation
 
-# The repository .env sets COMPOSE_ENV_FILES=.env,.env.n8n so plain
-# `docker compose ...` commands load local n8n-only settings as well.
+# Use ./scripts/compose.sh for local commands; it passes both ignored
+# environment files explicitly so Compose interpolation sees n8n-only values.
 services:
   postgres:
     image: postgres:18.6

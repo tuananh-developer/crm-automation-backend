@@ -128,7 +128,8 @@ jobs:
           cp .env.n8n.example .env.n8n
           token="$(openssl rand -hex 32)"
           sed -i "s#^N8N_RUNNERS_AUTH_TOKEN=.*#N8N_RUNNERS_AUTH_TOKEN=${token}#" .env.n8n
-          docker compose config --quiet
+          bash -n scripts/compose.sh
+          ./scripts/compose.sh config --quiet
       - name: Validate shell scripts and production environment
         run: |
           bash -n deploy/check-env.sh
