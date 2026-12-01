@@ -1,5 +1,7 @@
 name: crm-automation
 
+# Use ./scripts/compose.sh for local commands; it passes both ignored
+# environment files explicitly so Compose interpolation sees n8n-only values.
 services:
   postgres:
     image: postgres:18.6
@@ -77,7 +79,7 @@ services:
       # Use an isolated sidecar for JavaScript and native Python Code nodes.
       - N8N_RUNNERS_MODE=external
       - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
-      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env}
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env.n8n}
       - N8N_NATIVE_PYTHON_RUNNER=true
       - N8N_RUNNERS_GRANT_TOKEN_TTL=300
       - N8N_RUNNERS_TASK_TIMEOUT=300
@@ -111,7 +113,7 @@ services:
     restart: unless-stopped
     environment:
       - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
-      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env}
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env.n8n}
       - N8N_RUNNERS_LAUNCHER_LOG_LEVEL=info
       - N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT=15
       - N8N_RUNNERS_MAX_CONCURRENCY=1

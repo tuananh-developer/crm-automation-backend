@@ -102,12 +102,12 @@ Before running `pnpm migration:run`, back up the target database and confirm the
 
 ## Environment variables
 
-- `BACKEND_INTERNAL_URL` — n8n URL used by HTTP Request nodes, e.g. `http://host.docker.internal:3000` when n8n runs in Docker and backend runs on host; choose a reachable URL for your deployment.
-- `N8N_API_KEY` (or `N8N_WEBHOOK_SECRET`) — shared secret. Internal HTTP Request nodes send `X-N8N-API-KEY`; dispatch sends same header to protected n8n webhook.
+- `BACKEND_INTERNAL_URL` — n8n URL used by HTTP Request nodes, e.g. `http://host.docker.internal:3000` when n8n runs in Docker and backend runs on host. Keep this n8n-container setting in local `.env.n8n`; use the deployment environment for production.
+- `N8N_API_KEY` (or `N8N_WEBHOOK_SECRET`) — shared secret. Internal HTTP Request nodes send `X-N8N-API-KEY`; dispatch sends same header to protected n8n webhook. It stays in the shared backend `.env` because both backend and n8n need it.
 - `N8N_BASE_URL` or per-flow `N8N_WF10_WEBHOOK_URL`, `N8N_WF11_WEBHOOK_URL`, `N8N_WF12_WEBHOOK_URL` — n8n webhook dispatch destination. Production requires HTTPS for these URLs and `N8N_WEBHOOK_BASE_URL`.
 - `TRANSCRIPT_EXTERNAL_PROCESSING_ENABLED` — defaults to `false`; set to `true` only after the WF11 transcript-to-AI data-processing policy is approved. Production requests are rejected with HTTP 503 while disabled, and transcript-bearing outbox deliveries are blocked.
 - Production requires `DATABASE_URL` with `USE_LOCAL_DB=false` and `RABBITMQ_URL` using `amqps://`; startup fails closed instead of falling back to local DB/broker defaults.
-- `GEMINI_API_KEY`, optional `GEMINI_MODEL` — configured in n8n for Gemini nodes.
+- `GEMINI_API_KEY`, optional `GEMINI_MODEL` — configured in n8n for Gemini nodes; store these in local `.env.n8n` for the Compose stack and in the production n8n environment for deployment.
 - `QUOTE_APPROVAL_THRESHOLD` — monetary approval threshold; `0`/unset means all quotes require approval.
 - `N8N_WORKFLOW_CLAIM_LEASE_SECONDS` — execution claim lease duration, default `1200`, minimum `60`, maximum `3600`.
 

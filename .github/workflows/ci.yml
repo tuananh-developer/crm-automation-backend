@@ -122,6 +122,14 @@ jobs:
             -e 's#REPLACE_WITH_DATABASE_PASSWORD#ci-database-password#g' \
             deploy/.env.production
           chmod 600 deploy/.env.production
+      - name: Validate local Compose and split environment loading
+        run: |
+          cp .env.example .env
+          cp .env.n8n.example .env.n8n
+          token="$(openssl rand -hex 32)"
+          sed -i "s#^N8N_RUNNERS_AUTH_TOKEN=.*#N8N_RUNNERS_AUTH_TOKEN=${token}#" .env.n8n
+          bash -n scripts/compose.sh
+          ./scripts/compose.sh config --quiet
       - name: Validate shell scripts and production environment
         run: |
           bash -n deploy/check-env.sh

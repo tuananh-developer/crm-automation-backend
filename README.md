@@ -133,10 +133,26 @@ crm-automation-backend/
 - **Package Manager**: `pnpm` (khuyên dùng `>= 9.x`)
 - **Docker & Docker Compose**: Để chạy cụm PostgreSQL, RabbitMQ và n8n cục bộ
 
-### Bước 1: Khởi động Hạ tầng Docker (Local Stack)
+### Bước 1: Cấu hình các file môi trường local
+Tạo hai file môi trường từ template:
+```bash
+cp .env.example .env
+cp .env.n8n.example .env.n8n
+```
+
+- `.env` chứa cấu hình backend và các giá trị được backend sử dụng, bao gồm `N8N_BASE_URL` và `N8N_API_KEY`.
+- `.env.n8n` chứa cấu hình riêng của n8n, task runner, Gemini trong các workflow và Public API key dùng để sync.
+- Dùng `./scripts/compose.sh` thay cho `docker compose` trực tiếp. Wrapper truyền tường minh cả `.env` và `.env.n8n` cho Docker Compose.
+- Tạo `N8N_RUNNERS_AUTH_TOKEN` bằng `openssl rand -hex 32`. Với instance n8n đã có dữ liệu, giữ nguyên `N8N_ENCRYPTION_KEY` đang dùng; không thay bằng key mới.
+
+> [!IMPORTANT]
+> `.env.n8n` đã được Git ignore. Không commit hoặc gửi nội dung file này. `N8N_API_KEY` là secret dùng chung giữa backend và n8n nên vẫn nằm trong `.env`.
+
+### Bước 2: Khởi động Hạ tầng Docker (Local Stack)
 ```bash
 # Khởi động cụm PostgreSQL, RabbitMQ và n8n
-docker compose up -d
+# Wrapper automatically loads .env and .env.n8n.
+./scripts/compose.sh up -d
 ```
 Trạng thái các container sau khi khởi động:
 - **PostgreSQL 18**: `localhost:5432` (`crm_postgres`)
@@ -144,18 +160,10 @@ Trạng thái các container sau khi khởi động:
 - **RabbitMQ AMQP**: `amqp://localhost:5672`
 - **n8n Workflow Automation**: `http://localhost:5678`
 
-### Bước 2: Cài đặt Dependencies
+### Bước 3: Cài đặt Dependencies
 ```bash
 pnpm install
 ```
-
-### Bước 3: Cấu hình Biến môi trường (`.env`)
-Sao chép cấu hình từ file mẫu `.env.example`:
-```bash
-cp .env.example .env
-```
-> [!NOTE]
-> Mở file `.env` và tùy chỉnh các tham số cần thiết (các giá trị mặc định trong `.env.example` đã được cấu hình sẵn sàng để kết nối trực tiếp với cụm Docker local).
 
 #### PostgreSQL TLS configuration
 
