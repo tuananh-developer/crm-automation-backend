@@ -53,7 +53,7 @@ services:
       retries: 10
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.39.8}
     container_name: crm_n8n
     restart: unless-stopped
 
@@ -73,12 +73,18 @@ services:
       - N8N_BASIC_AUTH_ACTIVE=false
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-crm-automation-n8n-encryption-key-2026}
-      - N8N_RUNNERS_MODE=internal
+
+      # Use an isolated sidecar for JavaScript and native Python Code nodes.
+      - N8N_RUNNERS_MODE=external
+      - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env}
+      - N8N_NATIVE_PYTHON_RUNNER=true
       - N8N_RUNNERS_GRANT_TOKEN_TTL=300
       - N8N_RUNNERS_TASK_TIMEOUT=300
-      - N8N_RUNNERS_MAX_CONCURRENCY=1
-      - N8N_RUNNERS_MAX_OLD_SPACE_SIZE=96
-      - NODE_OPTIONS=--max-old-space-size=280
+
+      # Main n8n process heap. Keep this within the host/container memory budget.
+      - NODE_OPTIONS=--max-old-space-size=768
+
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=24
       - EXECUTIONS_DATA_PRUNE_MAX_COUNT=500
@@ -98,6 +104,21 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  task-runners:
+    image: n8nio/runners:${N8N_VERSION:-2.39.8}
+    container_name: crm_n8n_runners
+    restart: unless-stopped
+    environment:
+      - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?Set N8N_RUNNERS_AUTH_TOKEN in .env}
+      - N8N_RUNNERS_LAUNCHER_LOG_LEVEL=info
+      - N8N_RUNNERS_AUTO_SHUTDOWN_TIMEOUT=15
+      - N8N_RUNNERS_MAX_CONCURRENCY=1
+      - N8N_RUNNERS_MAX_OLD_SPACE_SIZE=128
+    depends_on:
+      n8n:
+        condition: service_started
 
 volumes:
   pgdata:
