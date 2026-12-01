@@ -165,10 +165,20 @@ describe('FollowUpService', () => {
 
     const executionTransactionRepository = {
       ...executionsRepository,
-      findOne: jest.fn((options: { lock?: unknown }) =>
-        options?.lock
-          ? Promise.resolve(persistedExecution)
-          : (executionsRepository.findOne as jest.Mock)(),
+      findOne: jest.fn(
+        (options: { lock?: unknown; where?: unknown }) => {
+          const requestedId = (
+            options?.where as { id?: string } | undefined
+          )?.id;
+          if (
+            options?.lock &&
+            requestedId &&
+            requestedId === persistedExecution?.id
+          ) {
+            return Promise.resolve(persistedExecution);
+          }
+          return (executionsRepository.findOne as jest.Mock)(options);
+        },
       ),
       save: jest.fn(async (execution: FollowUpExecution) => {
         const saved = await (executionsRepository.save as jest.Mock)(execution);
@@ -336,6 +346,52 @@ describe('FollowUpService', () => {
       expect(persistedExecution?.status).toBe(ExecutionStatus.SKIPPED);
       expect(executionsRepository.findOne).not.toHaveBeenCalled();
       expect(n8nClientService.triggerWebhook).not.toHaveBeenCalled();
+    });
+
+    it('should execute the scheduled EMAIL row by ID when a newer duplicate row is FAILED', async () => {
+      const scheduledExecution = {
+        id: 'execution-pending',
+        enrollmentId: 'enrollment-1',
+        stepId: 'step-1',
+        status: ExecutionStatus.PENDING,
+        retryCount: 0,
+        scheduledAt: new Date(),
+        startedAt: null,
+        completedAt: null,
+      } as FollowUpExecution;
+      const seededFailedExecution = {
+        id: 'execution-seeded-failed',
+        enrollmentId: 'enrollment-1',
+        stepId: 'step-1',
+        status: ExecutionStatus.FAILED,
+      } as FollowUpExecution;
+      persistedExecution = scheduledExecution;
+      (executionsRepository.findOne as jest.Mock).mockResolvedValue(
+        seededFailedExecution,
+      );
+      (stepsRepository.findOne as jest.Mock)
+        .mockReset()
+        .mockResolvedValueOnce(buildStep())
+        .mockResolvedValueOnce(null);
+
+      const result = await service.execute(
+        dto,
+        undefined,
+        scheduledExecution.id,
+      );
+
+      expect(result.status).toBe(ExecutionStatus.SUCCESS);
+      expect(result.execution.id).toBe(scheduledExecution.id);
+      expect(persistedExecution?.status).toBe(ExecutionStatus.SUCCESS);
+      expect(seededFailedExecution.status).toBe(ExecutionStatus.FAILED);
+      expect(n8nClientService.triggerWebhook).toHaveBeenCalledWith(
+        'follow-up-execute',
+        {
+          executionId: scheduledExecution.id,
+          enrollmentId: 'enrollment-1',
+          stepId: 'step-1',
+        },
+      );
     });
 
     it('should execute the follow-up successfully and return execution, status, retryCount and message', async () => {
