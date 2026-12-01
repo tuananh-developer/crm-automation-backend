@@ -82,6 +82,7 @@ export class FollowUpService {
   async execute(
     dto: ExecuteFollowUpDto,
     actor?: AuthenticatedUser,
+    scheduledExecutionId?: string,
   ): Promise<ExecuteFollowUpResult> {
     // 1. Load and validate the enrollment
     const enrollment = await this.enrollmentsRepository.findOne({
@@ -120,7 +121,12 @@ export class FollowUpService {
     // This release ships only an EMAIL/SEND_EMAIL adapter. Reject unsupported
     // steps before creating a RUNNING claim or contacting the provider.
     if (!isSupportedFollowUpAction(step.channel, step.actionType)) {
-      return this.skipUnsupportedAction(enrollment.id, step, actor);
+      return this.skipUnsupportedAction(
+        enrollment.id,
+        step,
+        actor,
+        scheduledExecutionId,
+      );
     }
 
     const customer = await this.loadCustomer(lead);
@@ -173,10 +179,30 @@ export class FollowUpService {
         `follow-up-execution:${lockedEnrollment.id}:${step.id}`,
       ]);
 
-      const existing = await executionsRepository.findOne({
-        where: { enrollmentId: lockedEnrollment.id, stepId: step.id },
-        order: { createdAt: 'DESC' },
-      });
+      // Cron passes the exact due execution ID. Do not resolve by newest
+      // enrollment/step row: legacy databases may contain duplicate rows and
+      // a newer terminal seed row must not mask an older due PENDING row.
+      const existing = await executionsRepository.findOne(
+        scheduledExecutionId
+          ? {
+              where: {
+                id: scheduledExecutionId,
+                enrollmentId: lockedEnrollment.id,
+                stepId: step.id,
+              },
+              lock: { mode: 'pessimistic_write' },
+            }
+          : {
+              where: { enrollmentId: lockedEnrollment.id, stepId: step.id },
+              order: { createdAt: 'DESC' },
+            },
+      );
+
+      if (scheduledExecutionId && !existing) {
+        throw new NotFoundException(
+          `Scheduled follow-up execution '${scheduledExecutionId}' was not found for enrollment '${lockedEnrollment.id}' and step '${step.id}'`,
+        );
+      }
 
       if (existing?.status === ExecutionStatus.SUCCESS) {
         throw new ConflictException(
@@ -191,6 +217,14 @@ export class FollowUpService {
       if (existing?.status === ExecutionStatus.RUNNING) {
         throw new ConflictException(
           `Step '${step.id}' of enrollment '${lockedEnrollment.id}' is already being executed (execution '${existing.id}')`,
+        );
+      }
+      if (
+        scheduledExecutionId &&
+        existing?.status === ExecutionStatus.SKIPPED
+      ) {
+        throw new ConflictException(
+          `Scheduled follow-up execution '${existing.id}' has already been skipped`,
         );
       }
 
@@ -348,10 +382,14 @@ export class FollowUpService {
 
     for (const execution of pendingExecutions) {
       try {
-        await this.execute({
-          enrollmentId: execution.enrollmentId,
-          stepId: execution.stepId,
-        });
+        await this.execute(
+          {
+            enrollmentId: execution.enrollmentId,
+            stepId: execution.stepId,
+          },
+          undefined,
+          execution.id,
+        );
       } catch (error: unknown) {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
@@ -816,6 +854,7 @@ export class FollowUpService {
     enrollmentId: string,
     step: FollowUpStep,
     actor?: AuthenticatedUser,
+    scheduledExecutionId?: string,
   ): Promise<ExecuteFollowUpResult> {
     const skippedAt = new Date();
     const errorMessage = getUnsupportedFollowUpActionMessage(
@@ -859,11 +898,31 @@ export class FollowUpService {
         `follow-up-execution:${lockedEnrollment.id}:${step.id}`,
       ]);
 
-      const existing = await executionsRepository.findOne({
-        where: { enrollmentId: lockedEnrollment.id, stepId: step.id },
-        order: { createdAt: 'DESC' },
-        lock: { mode: 'pessimistic_write' },
-      });
+      // When invoked by Cron, skip only the row Cron selected. A newer
+      // duplicate FAILED/SUCCESS row must not block a due PENDING/RETRYING row.
+      const existing = await executionsRepository.findOne(
+        scheduledExecutionId
+          ? {
+              where: {
+                id: scheduledExecutionId,
+                enrollmentId: lockedEnrollment.id,
+                stepId: step.id,
+              },
+              lock: { mode: 'pessimistic_write' },
+            }
+          : {
+              where: { enrollmentId: lockedEnrollment.id, stepId: step.id },
+              order: { createdAt: 'DESC' },
+              lock: { mode: 'pessimistic_write' },
+            },
+      );
+
+      if (scheduledExecutionId && !existing) {
+        throw new NotFoundException(
+          `Scheduled follow-up execution '${scheduledExecutionId}' was not found for enrollment '${lockedEnrollment.id}' and step '${step.id}'`,
+        );
+      }
+
       if (
         existing &&
         [
