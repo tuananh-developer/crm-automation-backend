@@ -33,7 +33,7 @@ Lead Intelligence trigger and history routes require JWT actor context. Sales ac
 | Method           | Path                                        | Purpose                                                                                                         |
 | ---------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | GET/POST         | `/api/v1/leads`                             | List/filter and create Leads.                                                                                   |
-| GET/PATCH/DELETE | `/api/v1/leads/:leadId`                     | Read/update/delete Lead under ownership/RBAC policy.                                                            |
+| GET/PATCH/DELETE | `/api/v1/leads/:leadId`                     | Read/update or soft-delete (archive) Lead under ownership/RBAC policy; archived Leads are omitted from standard reads and related history is retained. |
 | POST             | `/api/v1/leads/:leadId/convert`             | Transactional Lead-to-Customer conversion; JWT actor is recorded as converter, never a client-supplied user ID. |
 | GET              | `/api/v1/lead-sources`                      | List active Lead Sources for authenticated users.                                                               |
 | GET              | `/api/v1/lead-sources/:sourceId`            | Read a Lead Source for authenticated users.                                                                     |

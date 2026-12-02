@@ -7,6 +7,7 @@
 ## UC01 — Create and Manage Lead
 - **Actor:** Sales User.
 - **Goal:** Create, view, update and delete Leads, select a Lead Source, and assign an owner within the user's permissions.
+- **Deletion:** DELETE archives a Lead by setting `deleted_at`; normal Lead reads/lists exclude archived rows. The Lead and its qualification, enrichment, scoring, interaction, follow-up and review history remain stored instead of being cascade-deleted.
 - **Main flow:** validate form and source → call authenticated NestJS API → validate DTO/business rules → persist Lead → publish `lead.created` → return the record.
 - **Alternative paths:** invalid fields/source, missing record, permission failure, duplicate conflict, or event-publish failure are returned as explicit errors and logged.
 - **Boundary:** Lead CRUD owns Lead records. Qualification, enrichment and scoring use the Lead ID and do not create duplicate Leads.

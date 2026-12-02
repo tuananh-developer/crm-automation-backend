@@ -69,9 +69,8 @@ export class LeadsService {
       where: { email: normalizedEmail },
     });
     if (existing) {
-      throw new ConflictException(
-        `Lead with email '${normalizedEmail}' already exists (ID: ${existing.id})`,
-      );
+      // Keep internal identifiers out of user-facing API errors.
+      throw new ConflictException('A lead with this email already exists');
     }
 
     // 2. Validate lead source
@@ -141,7 +140,7 @@ export class LeadsService {
           error.message?.includes('violates unique constraint'))
       ) {
         throw new ConflictException(
-          `Lead with email '${normalizedEmail}' already exists`,
+          'A lead with this email already exists',
         );
       }
       throw error;
@@ -342,11 +341,11 @@ export class LeadsService {
   ): Promise<{ success: boolean; message: string }> {
     const lead = await this.findLeadEntity(id);
     this.assertLeadAccess(lead, actor);
-    await this.leadsRepository.remove(lead);
-    this.logger.log(`Deleted lead ${id}`);
+    await this.leadsRepository.softRemove(lead);
+    this.logger.log(`Soft-deleted lead ${lead.id}`);
     return {
       success: true,
-      message: `Lead '${id}' has been removed successfully`,
+      message: 'Lead has been archived successfully',
     };
   }
 
