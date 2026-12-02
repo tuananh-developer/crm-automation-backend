@@ -41,7 +41,6 @@ describe('LeadsService', () => {
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
-    deletedAt: null,
   };
 
   const mockLead: Lead = {
@@ -64,6 +63,7 @@ describe('LeadsService', () => {
     notes: 'Initial contact',
     createdAt: new Date(),
     updatedAt: new Date(),
+    deletedAt: null,
   };
 
   const mockUser: User = {
