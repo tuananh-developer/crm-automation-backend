@@ -185,9 +185,13 @@ export class LeadsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete a lead' })
+  @ApiOperation({
+    summary: 'Soft-delete a lead',
+    description:
+      'Archives the lead by setting deletedAt. Standard Lead queries hide archived records while preserving the Lead row and related history.',
+  })
   @ApiParam({ name: 'id', description: 'UUID of the lead' })
-  @ApiResponse({ status: 200, description: 'Lead removed successfully.' })
+  @ApiResponse({ status: 200, description: 'Lead archived successfully.' })
   @ApiResponse({ status: 404, description: 'Lead not found.' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
