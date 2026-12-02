@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
+import { Lead } from '../leads/entities/lead.entity.js';
 import { UserRole, UserStatus } from '../users/enums/user.enum.js';
 import { WorkflowRun } from './entities/workflow-run.entity.js';
 import { WorkflowStatus } from './enums/workflow.enum.js';
@@ -50,8 +51,8 @@ describe('WorkflowRunsService', () => {
       finishedAt: null,
       idempotencyKey: null,
       createdAt: new Date('2026-12-02T08:00:00.000Z'),
-      lead: { ownerId: owner.id },
-    } as WorkflowRun;
+      lead: Object.assign(new Lead(), { ownerId: owner.id }),
+    };
 
     repository = {
       findOne: jest.fn().mockResolvedValue(run),
@@ -91,7 +92,7 @@ describe('WorkflowRunsService', () => {
 
   it('allows administrators to read workflow runs', async () => {
     run.triggeredByUserId = otherSalesUser.id;
-    run.lead = { ownerId: otherSalesUser.id } as WorkflowRun['lead'];
+    run.lead = Object.assign(new Lead(), { ownerId: otherSalesUser.id });
     await expect(service.getById(run.id, admin)).resolves.toMatchObject({
       id: run.id,
     });
@@ -99,7 +100,7 @@ describe('WorkflowRunsService', () => {
 
   it('does not disclose runs belonging to another sales user', async () => {
     run.triggeredByUserId = owner.id;
-    run.lead = { ownerId: owner.id } as WorkflowRun['lead'];
+    run.lead = Object.assign(new Lead(), { ownerId: owner.id });
 
     await expect(service.getById(run.id, otherSalesUser)).rejects.toBeInstanceOf(
       NotFoundException,
