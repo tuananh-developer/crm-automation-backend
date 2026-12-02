@@ -41,6 +41,7 @@ describe('LeadsService', () => {
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
+    deletedAt: null,
   };
 
   const mockLead: Lead = {
