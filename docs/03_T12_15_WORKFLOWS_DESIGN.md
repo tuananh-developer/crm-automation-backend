@@ -61,7 +61,7 @@ Each owner is accountable for five workflow deliverables. Each workflow is speci
 3. **HTTP Request: Get Lead** — fetch the authoritative lead from NestJS.
 4. **HTTP Request: Get Interaction Context** — fetch the latest available interactions and profile signals through the canonical NestJS API.
 5. **Code: Normalize Qualification Input** — normalize fields and construct compact structured input.
-6. **HTTP Request: Gemini Qualification** — classify intent and assess qualification using the configured model.
+6. **HTTP Request: AI Qualification** — classify intent and assess qualification using the configured model.
 7. **Code: Parse Structured Output** — parse and validate required fields and numeric confidence.
 8. **Code: Apply Confidence Policy** — classify output, but treat `confidence <= 0.80` as review-required. The backend re-applies this policy authoritatively; n8n cannot approve an action by itself.
 9. **HTTP Request: Qualification Callback** — send the validated result to the authenticated NestJS callback; backend owns final policy and persistence.
@@ -133,7 +133,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 7. **HTTP Request: Get Segment Memberships** — fetch CustomerSegment assignments.
 8. **HTTP Request: Get Issue/Feedback History** — read `CustomerIssue`/`CustomerFeedback`; when no records/source are available, return an explicit `NOT_CONNECTED`/empty-source marker, never fabricated live data.
 9. **Code: Merge Customer Timeline** — normalize and combine source records with source provenance.
-10. **HTTP Request: Gemini Customer 360 Summary** — summarize profile, recent activities, risks and opportunities.
+10. **HTTP Request: AI Customer 360 Summary** — summarize profile, recent activities, risks and opportunities.
 11. **Code: Validate Customer 360 Output** — require structured fields and disclose unavailable sources.
 12. **HTTP Request: Save Snapshot** — save the summary via the NestJS workflow/result API; use `WorkflowRun.output_payload` if appropriate.
 
@@ -179,7 +179,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 5. **Code: Normalize Values** — trim whitespace and normalize permitted formats without mutating data.
 6. **Code: Detect Deterministic Issues** — find missing/invalid fields using deterministic rules.
 7. **Code: Build Duplicate/AI Context** — identify duplicate candidates and prepare only ambiguous cases for AI.
-8. **HTTP Request: Gemini Cleaning Suggestions** — request suggestions, not autonomous writes.
+8. **HTTP Request: AI Cleaning Suggestions** — request suggestions, not autonomous writes.
 9. **Code: Validate Findings and Safety Flags** — enforce schema, type/field allowlist, scanned values and `safeToApply`; duplicate descriptions must never be written into email/phone.
 10. **HTTP Request: Cleaning Callback** — send findings to NestJS for storage.
 11. **IF: Manual Review Needed** — route unsafe or ambiguous findings to human review.
@@ -194,7 +194,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 4. **HTTP Request: Save Redacted Transcript** — persist the redacted transcript to a dedicated `ConversationTranscript` entity via NestJS.
 5. **HTTP Request: Get CRM Context** — fetch linked Lead/Customer and recent interactions.
 6. **Code: Build Summary Context** — prepare concise context and source provenance.
-7. **HTTP Request: Gemini Summarizer** — produce structured summary, intent, sentiment and proposed action items.
+7. **HTTP Request: AI Summarizer** — produce structured summary, intent, sentiment and proposed action items.
 8. **Code: Parse and Validate Summary/Actions** — reject malformed/unsupported claims and mark low-confidence items.
 9. **HTTP Request: Save Conversation Summary** — save to a dedicated `ConversationSummary` entity linked to `ConversationTranscript`; do not use generic `Interaction` as the only transcript/summary store.
 10. **HTTP Request: Save Pending Action Items** — save action items to a dedicated `ConversationActionItem` entity through NestJS, with pending/review state where appropriate.
@@ -226,7 +226,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 4. **HTTP Request: Save Redacted Meeting Transcript** — persist transcript in a dedicated transcript entity through NestJS.
 5. **HTTP Request: Get CRM Attendee Context** — retrieve related leads/customers and account context.
 6. **Code: Build Meeting Prompt** — prepare meeting purpose and CRM context.
-7. **HTTP Request: Gemini Meeting Analysis** — return structured summary, decisions, risks and action items.
+7. **HTTP Request: AI Meeting Analysis** — return structured summary, decisions, risks and action items.
 8. **Code: Parse and Validate Meeting Output** — validate summary/action-item schema and mark unsupported fields as uncertain.
 9. **HTTP Request: Save Meeting Summary** — persist summary in a dedicated summary entity linked to the transcript, not only generic `Interaction`.
 10. **HTTP Request: Save Meeting Action Items** — save action items in a dedicated entity for confirmation rather than silently assigning unsupported commitments.
@@ -241,7 +241,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 3. **HTTP Request: Get Customer Context** — retrieve customer details from NestJS.
 4. **HTTP Request: Get Product/Pricing Catalog** — retrieve the real configured catalog; if absent, use an explicitly labelled demo catalog, never invent prices.
 5. **Code: Normalize Requirements** — map requested items to known catalog identifiers.
-6. **HTTP Request: Gemini Proposal Draft** — draft explanatory text and proposal structure, not authoritative monetary calculations.
+6. **HTTP Request: AI Proposal Draft** — draft explanatory text and proposal structure, not authoritative monetary calculations.
 7. **Code: Parse Line Items** — validate item IDs, quantities and required fields.
 8. **HTTP Request: Backend Pricing Validation** — have NestJS calculate totals/taxes/discount constraints deterministically.
 9. **Code: Determine Approval Requirement** — apply documented discount/amount/business approval thresholds.
@@ -272,7 +272,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 2. **Code: Validate Feedback Input** — validate customer reference, channel and text.
 3. **Code: Validate Redaction/Normalize Feedback** — validate redaction metadata supplied by NestJS, normalize safe text, and reject unredacted payloads before the AI call.
 4. **HTTP Request: Get Customer Context** — fetch customer and recent interaction history.
-5. **HTTP Request: Gemini Feedback Classification** — classify sentiment, category and urgency.
+5. **HTTP Request: AI Feedback Classification** — classify sentiment, category and urgency.
 6. **Code: Validate Classification** — enforce schema and confidence constraints.
 7. **Code: Determine Priority/SLA** — map categories/severity to documented handling policy.
 8. **HTTP Request: Save Feedback** — persist through the backend feedback API backed by the dedicated `CustomerFeedback` table/entity.

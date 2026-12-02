@@ -334,7 +334,7 @@
 | Read CRM data | ✅ Via API calls | ✅ Owns data access | — | n8n calls NestJS APIs only |
 | Persist mutations | — | ✅ Owns all writes | — | n8n never writes to DB |
 | Send email/messages | ✅ Calls backend API | ✅ Communication API | SMTP provider | n8n requests; NestJS delivers |
-| AI calls | ✅ Orchestrates | — | AI provider (Gemini) | n8n calls AI; validates output |
+| AI calls | ✅ Orchestrates | — | configured AI provider | n8n calls AI; validates output |
 | Idempotency | — | ✅ Enforces | — | Backend owns idempotency |
 | Logging/audit | ✅ Structured logs | ✅ AuditLog entity | — | Both log; backend persists audit |
 | Error handling | ✅ Branch/retry | ✅ Error responses | — | n8n routes; backend returns status |

@@ -1306,6 +1306,7 @@ describe('FeedbackService', () => {
       const runValidateClassification = new Function(
         '$input',
         '$',
+        '$env',
         validateClassNode.parameters.jsCode,
       );
 
@@ -1320,7 +1321,7 @@ describe('FeedbackService', () => {
         }),
       });
 
-      // Case A: Gemini returns string "false" for escalationRequired -> MUST fail schema validation and NOT coerce to true
+      // Case A: AI provider returns string "false" for escalationRequired -> MUST fail schema validation and NOT coerce to true
       const stringFalseOutput = runValidateClassification(
         {
           first: () => ({
@@ -1347,6 +1348,7 @@ describe('FeedbackService', () => {
           }),
         },
         mockContextLookup,
+        { AI_PROVIDER: 'gemini' },
       );
 
       expect(stringFalseOutput[0].json.status).toBe('FAILED');
@@ -1358,7 +1360,7 @@ describe('FeedbackService', () => {
         'escalationRequired must be a boolean',
       );
 
-      // Case B: Gemini returns missing/undefined escalationRequired -> MUST fail schema validation
+      // Case B: AI provider returns missing/undefined escalationRequired -> MUST fail schema validation
       const missingBoolOutput = runValidateClassification(
         {
           first: () => ({
@@ -1382,6 +1384,7 @@ describe('FeedbackService', () => {
           }),
         },
         mockContextLookup,
+        { AI_PROVIDER: 'gemini' },
       );
 
       expect(missingBoolOutput[0].json.status).toBe('FAILED');
@@ -1389,7 +1392,7 @@ describe('FeedbackService', () => {
         'HEURISTIC_FALLBACK',
       );
 
-      // Case C: Gemini returns valid boolean false -> succeeds with GEMINI_AI and escalationRequired === false
+      // Case C: AI provider returns valid boolean false -> succeeds with GEMINI_AI and escalationRequired === false
       const validFalseOutput = runValidateClassification(
         {
           first: () => ({
@@ -1416,6 +1419,7 @@ describe('FeedbackService', () => {
           }),
         },
         mockContextLookup,
+        { AI_PROVIDER: 'gemini' },
       );
 
       expect(validFalseOutput[0].json.status).toBe('SUCCESS');

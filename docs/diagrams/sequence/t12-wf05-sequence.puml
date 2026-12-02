@@ -5,7 +5,7 @@ actor "Sales/UI" as UI
 participant "NestJS Customer 360 API" as API
 participant "n8n WF05\nCustomer 360" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 
 UI -> API: POST Customer 360 request (target route)
 API -> API: Authenticate requester and authorize customer scope

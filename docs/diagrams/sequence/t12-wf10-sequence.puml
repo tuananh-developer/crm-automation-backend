@@ -5,7 +5,7 @@ actor "CRM User/UI" as UI
 participant "NestJS Recommendation API" as API
 participant "n8n WF10\nNext Best Action" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Review Module" as REVIEW
 
 UI -> API: POST recommendation request (target route)

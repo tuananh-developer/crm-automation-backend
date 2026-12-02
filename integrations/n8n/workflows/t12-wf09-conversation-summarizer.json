@@ -138,7 +138,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ($env.GEMINI_MODEL || 'gemini-2.5-flash') + ':generateContent' }}",
+        "url": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env. If multiple AI keys are configured, provider selection must be explicit.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const bases = { openrouter: 'https://openrouter.ai/api/v1', openai: 'https://api.openai.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', deepseek: 'https://api.deepseek.com', anthropic: 'https://api.anthropic.com/v1' };\n  const base = String($env.AI_BASE_URL || bases[provider] || '').trim();\n  if (!base) throw new Error('Set AI_BASE_URL in .env for custom provider \"' + provider + '\".');\n  if (!['openai', 'anthropic'].includes(format)) throw new Error('AI_API_FORMAT must be \"openai\" or \"anthropic\".');\n  return base.replace(/\\/+$/, '') + (format === 'anthropic' ? '/messages' : '/chat/completions');\n})() }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -148,24 +148,30 @@
               "value": "application/json"
             },
             {
-              "name": "x-goog-api-key",
-              "value": "={{ $env.GEMINI_API_KEY }}"
+              "name": "Authorization",
+              "value": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const key = ($env.AI_API_KEY || keys[provider] || '').trim();\n  if (!key) throw new Error('Missing API key for AI_PROVIDER=\"' + provider + '\". Add the provider key to .env.');\n  return 'Bearer ' + key;\n})() }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "={{ String($env.AI_API_FORMAT || (($env.AI_PROVIDER || '').trim().toLowerCase() === 'anthropic' ? 'anthropic' : 'openai')).toLowerCase() === 'anthropic' ? ($env.ANTHROPIC_VERSION || '2023-06-01') : '' }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": {{ JSON.stringify($json.prompt) }}\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.2,\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.2 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, temperature, messages };\n  }\n  return { model, messages, temperature };\n})() }}",
         "options": {
           "timeout": 20000
-        }
+        },
+        "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from .env. No API key is stored in the workflow.",
+        "notesInFlow": true
       },
       "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000,
       "id": "node-7-gemini-summarizer",
-      "name": "HTTP Request: Gemini Summarizer",
+      "name": "HTTP Request: AI Summarizer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
@@ -175,7 +181,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// 8. Code: Parse and Validate Summary/Actions — honest failure and provenance\nconst response = $input.first().json;\nconst context = $('Code: Build Summary Context').first().json;\n\nlet aiParsed = null;\nlet parseError = null;\ntry {\n  const rawText = response.candidates?.[0]?.content?.parts?.[0]?.text;\n  if (rawText) {\n    aiParsed = JSON.parse(rawText);\n  } else if (response.error) {\n    parseError = response.error.message || JSON.stringify(response.error);\n  }\n} catch (e) {\n  parseError = e.message || 'Failed to parse Gemini response';\n  aiParsed = null;\n}\n\nif (!aiParsed || !aiParsed.summaryText || !aiParsed.summaryText.trim()) {\n  const providerError = parseError || response.error?.message || (response.promptFeedback?.blockReason ? `Blocked: ${response.promptFeedback.blockReason}` : 'Gemini failed to generate a valid summary');\n  return [{\n    json: {\n      transcriptId: context.transcriptId,\n      workflowRunId: context.workflowRunId,\n      status: 'FAILED',\n      errorMessage: providerError,\n      summaryText: null,\n      sentiment: null,\n      intent: null,\n      keyPoints: [],\n      actionItems: [],\n      rawAIOutput: aiParsed || response,\n      evaluatedAt: new Date().toISOString()\n    }\n  }];\n}\n\nconst sentiment = ['POSITIVE', 'NEUTRAL', 'NEGATIVE'].includes(aiParsed.sentiment) ? aiParsed.sentiment : 'NEUTRAL';\nconst intent = aiParsed.intent || 'Account check-in';\nconst keyPoints = Array.isArray(aiParsed.keyPoints) ? aiParsed.keyPoints : [];\nlet actionItems = [];\nif (Array.isArray(aiParsed.actionItems)) {\n  actionItems = aiParsed.actionItems.map(item => {\n    const days = typeof item.dueInDays === 'number' ? item.dueInDays : 3;\n    const due = new Date();\n    due.setDate(due.getDate() + days);\n    return {\n      title: item.title || 'Follow up with stakeholder',\n      dueAt: due.toISOString(),\n      status: 'PENDING',\n      approvalState: 'PROPOSED'\n    };\n  });\n}\n\nreturn [{\n  json: {\n    transcriptId: context.transcriptId,\n    workflowRunId: context.workflowRunId,\n    status: 'SUCCESS',\n    summaryText: aiParsed.summaryText.trim(),\n    sentiment,\n    intent,\n    keyPoints,\n    actionItems,\n    rawAIOutput: aiParsed || response,\n    evaluatedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "function extractAiText(response) {\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) {\n    throw new Error(providerError.message || JSON.stringify(providerError));\n  }\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  // Backward compatibility for native Gemini GenerateContent responses.\n  return response.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';\n}\n\n// 8. Code: Parse and Validate Summary/Actions — honest failure and provenance\nconst response = $input.first().json;\nconst context = $('Code: Build Summary Context').first().json;\n\nlet aiParsed = null;\nlet parseError = null;\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    aiParsed = JSON.parse(rawText);\n  } else if (response.error) {\n    parseError = response.error.message || JSON.stringify(response.error);\n  }\n} catch (e) {\n  parseError = e.message || 'Failed to parse AI provider response';\n  aiParsed = null;\n}\n\nif (!aiParsed || !aiParsed.summaryText || !aiParsed.summaryText.trim()) {\n  const providerError = parseError || response.error?.message || (response.promptFeedback?.blockReason ? `Blocked: ${response.promptFeedback.blockReason}` : 'AI provider failed to generate a valid summary');\n  return [{\n    json: {\n      transcriptId: context.transcriptId,\n      workflowRunId: context.workflowRunId,\n      status: 'FAILED',\n      errorMessage: providerError,\n      summaryText: null,\n      sentiment: null,\n      intent: null,\n      keyPoints: [],\n      actionItems: [],\n      rawAIOutput: aiParsed || response,\n      evaluatedAt: new Date().toISOString()\n    }\n  }];\n}\n\nconst sentiment = ['POSITIVE', 'NEUTRAL', 'NEGATIVE'].includes(aiParsed.sentiment) ? aiParsed.sentiment : 'NEUTRAL';\nconst intent = aiParsed.intent || 'Account check-in';\nconst keyPoints = Array.isArray(aiParsed.keyPoints) ? aiParsed.keyPoints : [];\nlet actionItems = [];\nif (Array.isArray(aiParsed.actionItems)) {\n  actionItems = aiParsed.actionItems.map(item => {\n    const days = typeof item.dueInDays === 'number' ? item.dueInDays : 3;\n    const due = new Date();\n    due.setDate(due.getDate() + days);\n    return {\n      title: item.title || 'Follow up with stakeholder',\n      dueAt: due.toISOString(),\n      status: 'PENDING',\n      approvalState: 'PROPOSED'\n    };\n  });\n}\n\nreturn [{\n  json: {\n    transcriptId: context.transcriptId,\n    workflowRunId: context.workflowRunId,\n    status: 'SUCCESS',\n    summaryText: aiParsed.summaryText.trim(),\n    sentiment,\n    intent,\n    keyPoints,\n    actionItems,\n    rawAIOutput: aiParsed || response,\n    evaluatedAt: new Date().toISOString()\n  }\n}];"
       },
       "id": "node-8-parse-validate-summary",
       "name": "Code: Parse and Validate Summary/Actions",
@@ -369,18 +375,7 @@
       "main": [
         [
           {
-            "node": "HTTP Request: Gemini Summarizer",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request: Gemini Summarizer": {
-      "main": [
-        [
-          {
-            "node": "Code: Parse and Validate Summary/Actions",
+            "node": "HTTP Request: AI Summarizer",
             "type": "main",
             "index": 0
           }
@@ -425,6 +420,17 @@
         [
           {
             "node": "Code: Build Final Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request: AI Summarizer": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse and Validate Summary/Actions",
             "type": "main",
             "index": 0
           }

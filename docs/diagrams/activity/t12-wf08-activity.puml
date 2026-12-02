@@ -8,7 +8,7 @@ start
 :05 | Code: Normalize Values\ntrim whitespace and normalize permitted formats without mutating data.;
 :06 | Code: Detect Deterministic Issues\nfind missing/invalid fields using deterministic rules.;
 :07 | Code: Build Duplicate/AI Context\nidentify duplicate candidates and prepare only ambiguous cases for AI.;
-:08 | HTTP Request: Gemini Cleaning Suggestions\nrequest suggestions, not autonomous writes.;
+:08 | HTTP Request: AI provider Cleaning Suggestions\nrequest suggestions, not autonomous writes.;
 :09 | Code: Validate Findings and Safety Flags\nvalidate schema and allowed fields; backend independently revalidates scanned values, safeToApply and required approval.;
 :10 | HTTP Request: Cleaning Callback\npersist findings/report in NestJS only; this callback must not apply Lead field changes.;
 if (11 | Human review required?) then (yes)

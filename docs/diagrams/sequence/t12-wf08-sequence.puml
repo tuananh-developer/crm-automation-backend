@@ -6,7 +6,7 @@ participant "NestJS Data Cleaning API" as API
 participant "RabbitMQ" as MQ
 participant "n8n WF08\nData Cleaning" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Review Module" as REVIEW
 participant "NestJS Notification Service" as NOTIFY
 

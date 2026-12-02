@@ -115,8 +115,30 @@ else
     exit 1
   }
 
-  read -r -s -p "Gemini API key (optional; Enter to skip, input hidden): " GEMINI_API_KEY
+  read -r -p "AI provider [openrouter/openai/gemini/deepseek/anthropic/custom] [openrouter]: " AI_PROVIDER
+  AI_PROVIDER="${AI_PROVIDER:-openrouter}"
+  case "$AI_PROVIDER" in
+    openrouter|openai|gemini|deepseek) AI_API_FORMAT="openai" ;;
+    anthropic) AI_API_FORMAT="anthropic" ;;
+    custom)
+      read -r -p "Custom AI API format [openai/anthropic] [openai]: " AI_API_FORMAT
+      AI_API_FORMAT="${AI_API_FORMAT:-openai}"
+      ;;
+    *)
+      echo "Unsupported AI provider: $AI_PROVIDER" >&2
+      exit 1
+      ;;
+  esac
+  read -r -p "AI model identifier for $AI_PROVIDER: " AI_MODEL
+  [[ -n "$AI_MODEL" ]] || { echo "AI_MODEL is required." >&2; exit 1; }
+  read -r -p "Custom AI base URL override (blank for provider default): " AI_BASE_URL
+  if [[ "$AI_PROVIDER" == "custom" && -z "$AI_BASE_URL" ]]; then
+    echo "AI_BASE_URL is required for a custom provider." >&2
+    exit 1
+  fi
+  read -r -s -p "AI API key (input hidden): " AI_API_KEY
   echo
+  [[ -n "$AI_API_KEY" ]] || { echo "AI_API_KEY is required." >&2; exit 1; }
 
   LOCAL_RABBITMQ_PASSWORD="$(openssl rand -hex 32)"
   JWT_SECRET="$(openssl rand -hex 32)"
@@ -161,8 +183,15 @@ N8N_WF10_WEBHOOK_URL=
 N8N_WF11_WEBHOOK_URL=
 N8N_WF12_WEBHOOK_URL=
 
-GEMINI_API_KEY=$GEMINI_API_KEY
-GEMINI_MODEL=gemini-1.5-pro
+AI_PROVIDER=$AI_PROVIDER
+AI_API_FORMAT=$AI_API_FORMAT
+AI_BASE_URL=$AI_BASE_URL
+AI_MODEL=$AI_MODEL
+AI_API_KEY=$AI_API_KEY
+AI_TEMPERATURE=0.2
+AI_MAX_TOKENS=4096
+ANTHROPIC_VERSION=2023-06-01
+
 
 SMTP_HOST=
 SMTP_PORT=587

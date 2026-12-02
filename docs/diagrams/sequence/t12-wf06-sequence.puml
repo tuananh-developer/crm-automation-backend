@@ -5,7 +5,7 @@ participant "Schedule Trigger" as SCHED
 participant "n8n WF06\nChurn Monitoring" as N8N
 participant "NestJS Backend" as API
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS CustomerTask API" as CTASK
 
 SCHED -> N8N: Daily scheduled run

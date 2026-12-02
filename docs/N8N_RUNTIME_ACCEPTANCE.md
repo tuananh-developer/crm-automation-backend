@@ -17,7 +17,7 @@ This runbook is the operational acceptance procedure for WF01, WF08, WF10, WF11,
    - WF13: `wf13-renewal-management.json`
    - WF15: `wf15-account-management.json`
 3. In each of the five business workflows (WF01/WF08/WF10/WF11/WF12), open Workflow Settings and select the imported **T12 Shared Error Handler** as its Error Workflow. The imported n8n workflow ID is assigned by that n8n instance, so this association cannot be safely hard-coded in the exported JSON. Do not assign the Error Handler to itself.
-4. Configure `BACKEND_INTERNAL_URL`, `N8N_API_KEY`, `GEMINI_API_KEY`, optional `GEMINI_MODEL`, and the RabbitMQ/HTTP Header credentials in n8n's credential store. The exports use `CONFIGURE_AFTER_IMPORT` placeholders for instance-specific RabbitMQ and webhook credential IDs; select the matching credentials after import. Never commit credential values or n8n instance credential IDs to workflow JSON.
+4. Configure `BACKEND_INTERNAL_URL`, `N8N_API_KEY`, and the RabbitMQ/HTTP Header credentials in the n8n environment/credential store. Configure `AI_PROVIDER`, `AI_MODEL`, optional `AI_BASE_URL`, `AI_API_FORMAT`, and the matching provider API key in the repository-root `.env`; keep all keys out of workflow exports. The exports use `CONFIGURE_AFTER_IMPORT` placeholders for instance-specific RabbitMQ and webhook credential IDs; select the matching credentials after import. Never commit credential values or n8n instance credential IDs to workflow JSON.
 5. For WF01/WF08, configure RabbitMQ credentials and confirm the queues `n8n.lead-qualification.q` and `n8n.data-cleaning.q` exist. For WF04/WF10/WF11/WF12, configure protected webhook credentials and HTTPS destinations. For WF06/WF07/WF13/WF15 (Schedule Trigger workflows), verify `N8N_API_KEY` header authentication against the internal NestJS `/api/v1/internal/n8n/...` endpoints.
 
 Synthetic input fixtures are version-controlled under `integrations/n8n/fixtures/`:
@@ -37,7 +37,7 @@ Run with a disposable database, synthetic records and provider sandbox/test cred
 | WF06 | scheduled scan derives canonical 0–100 churn score from DB evidence with UTC `asOfDate` | insufficient signals (`INSUFFICIENT_DATA`); duplicate HIGH-risk task replay | `CustomerChurnAssessment` row, idempotent `RETENTION` `CustomerTask` |
 | WF07 | scheduled segment evaluation via Backend Rule Engine + callback summary | concurrent callback race on `WorkflowRun`; terminal-state (`CANCELLED`) guard | `CustomerSegment` memberships, `WorkflowRun` output summary, anomaly `Notification` |
 | WF08 | scan with deterministic findings | stale value, unsafe field and callback retry | findings, scan state, AuditLog after approved apply |
-| WF10 | allowlisted candidate actions with evidence | competing execution claim; Gemini timeout | recommendation, review/notification gate, final WorkflowRun state |
+| WF10 | allowlisted candidate actions with evidence | competing execution claim; AI provider timeout | recommendation, review/notification gate, final WorkflowRun state |
 | WF11 | redacted transcript, summary and proposed action items | competing execution; provider failure | backend-redacted transcript, summary, pending action items, failure state |
 | WF12 | catalog-backed quote draft | invalid catalog item/quantity; provider failure; approval required | quote price snapshot, approval state and WorkflowRun state |
 | WF13 | due-contract scan saves draft; audited approval enables `PROCESSING` claim + SMTP send | unapproved/ungrounded draft routed to approval `CustomerTask`; `RETRYABLE_FAILURE` retry | `RenewalDraft` status (`APPROVED`/`SENT`/`RETRYABLE_FAILURE`), `CustomerTask`, `AuditLog` |
@@ -58,4 +58,4 @@ The default WorkflowRun claim lease is 1200 seconds. Configure `N8N_WORKFLOW_CLA
 
 ## 4. Evidence and current status
 
-The repository contains structural Jest checks and backend unit tests. No n8n instance/provider credentials are attached to this task, so import/activation, live Gemini calls and the runtime cases above remain **not run**. Do not mark the Import/runtime or Integration tests cells in `docs/12_ACCEPTANCE_CHECKLIST.md` complete until this evidence is recorded.
+The repository contains structural Jest checks and backend unit tests. No n8n instance/provider credentials are attached to this task, so import/activation, live AI provider calls and the runtime cases above remain **not run**. Do not mark the Import/runtime or Integration tests cells in `docs/12_ACCEPTANCE_CHECKLIST.md` complete until this evidence is recorded.

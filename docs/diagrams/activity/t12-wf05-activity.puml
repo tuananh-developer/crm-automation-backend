@@ -10,7 +10,7 @@ start
 :07 | HTTP Request: Get Segment Memberships\nfetch CustomerSegment assignments from CRM;
 :08 | HTTP Request: Get Issue/Feedback History\nread CustomerIssue and CustomerFeedback from PostgreSQL when their entities/APIs exist, otherwise return explicit NOT_IMPLEMENTED/empty-source, never pretend external data is connected;
 :09 | Code: Merge Customer Timeline\nnormalize and combine source records with source provenance.;
-:10 | HTTP Request: Gemini Customer 360 Summary\nsummarize profile, recent activities, risks and opportunities.;
+:10 | HTTP Request: AI provider Customer 360 Summary\nsummarize profile, recent activities, risks and opportunities.;
 :11 | Code: Validate Customer 360 Output\nrequire structured fields and disclose unavailable sources.;
 :12 | HTTP Request: Save Snapshot\nsave the Customer 360 result via the NestJS workflow/result API; use WorkflowRun.output_payload for the v1 snapshot.;
 stop

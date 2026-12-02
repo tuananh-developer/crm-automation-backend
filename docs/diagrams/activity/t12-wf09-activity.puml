@@ -7,7 +7,7 @@ start
 :04 | HTTP Request: Save Redacted Transcript\npersist the redacted source in a dedicated ConversationTranscript entity via NestJS;
 :05 | HTTP Request: Get CRM Context\nfetch linked Lead/Customer and available recent interactions;
 :06 | Code: Build Summary Context\nprepare concise context and source provenance for the model;
-:07 | HTTP Request: Gemini Summarizer\nproduce structured summary, intent, sentiment and proposed action items;
+:07 | HTTP Request: AI provider Summarizer\nproduce structured summary, intent, sentiment and proposed action items;
 :08 | Code: Parse and Validate Summary/Actions\nreject malformed output and mark unsupported or low-confidence items;
 :09 | HTTP Request: Save Conversation Summary\npersist a dedicated ConversationSummary linked to ConversationTranscript;
 :10 | HTTP Request: Save Conversation Action Items\npersist proposed actions in a dedicated ConversationActionItem entity with pending/review state as required;

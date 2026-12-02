@@ -5,7 +5,7 @@ actor "Sales UI / Meeting Source" as UI
 participant "NestJS Meeting Ingestion API" as API
 participant "n8n WF11\nSales Meeting" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Notification Service" as NOTIFY
 
 UI -> API: Submit meeting transcript/reference + attendees

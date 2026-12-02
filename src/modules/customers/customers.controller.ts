@@ -284,7 +284,7 @@ export class CustomersController {
   @ApiOperation({
     summary: 'Receive AI Customer 360 Callback from n8n (T12-WF05)',
     description:
-      'Receives synthesized Customer 360 executive summary, opportunities, and risks from Gemini AI in n8n, saving to WorkflowRun outputPayload.',
+      'Receives synthesized Customer 360 executive summary, opportunities, and risks from the configured AI provider in n8n, saving to WorkflowRun outputPayload.',
   })
   @ApiResponse({
     status: 200,
