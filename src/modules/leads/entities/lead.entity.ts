@@ -103,7 +103,7 @@ export class Lead {
   updatedAt!: Date;
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
-  deletedAt!: Date | null;
+  deletedAt?: Date | null;
 
   @ManyToOne(() => LeadSource, (source) => source.leads, {
     onDelete: 'RESTRICT',
