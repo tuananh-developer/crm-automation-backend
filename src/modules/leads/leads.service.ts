@@ -341,11 +341,11 @@ export class LeadsService {
   ): Promise<{ success: boolean; message: string }> {
     const lead = await this.findLeadEntity(id);
     this.assertLeadAccess(lead, actor);
-    await this.leadsRepository.remove(lead);
-    this.logger.log(`Deleted lead ${id}`);
+    await this.leadsRepository.softRemove(lead);
+    this.logger.log(`Soft-deleted lead ${lead.id}`);
     return {
       success: true,
-      message: 'Lead has been removed successfully',
+      message: 'Lead has been archived successfully',
     };
   }
 
