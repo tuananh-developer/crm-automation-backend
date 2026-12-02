@@ -28,6 +28,7 @@ Use this checklist to judge whether the implementation meets the completed-syste
 - [x] Strategic status can be set only by authorized Sales/Admin and records who marked it.
 - [x] ReviewTask and CustomerTask have separate semantics/lifecycle and source/idempotency validation.
 - [ ] Lead-to-Customer conversion is transactional, preserves relationships and prevents duplicate conversion.
+- [ ] Lead DELETE is a soft delete: archived Leads are excluded from normal list/detail queries while related history and the Lead row remain stored.
 - [ ] Data Cleaning rejects unsafe, non-allowlisted, stale, unauthorized or unapproved corrections; all applied changes are audited.
 - [ ] Quote line/pricing/tax/discount/totals are calculated by backend and require configured approval before final offer.
 - [x] Renewal sends obey consent/policy/approval; human consent attestation references explicit evidence, contactability is checked separately, and attempts are idempotent/auditable.
