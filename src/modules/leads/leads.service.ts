@@ -140,7 +140,7 @@ export class LeadsService {
           error.message?.includes('violates unique constraint'))
       ) {
         throw new ConflictException(
-          `Lead with email '${normalizedEmail}' already exists`,
+          'A lead with this email already exists',
         );
       }
       throw error;
