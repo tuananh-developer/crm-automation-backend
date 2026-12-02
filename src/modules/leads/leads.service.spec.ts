@@ -237,19 +237,30 @@ describe('LeadsService', () => {
       );
     });
 
-    it('should throw ConflictException if lead email already exists', async () => {
+    it('returns a user-safe conflict when lead email already exists', async () => {
       (leadsRepository.findOne as jest.Mock).mockResolvedValue(mockLead);
 
-      await expect(
-        service.create(
+      const error = await service
+        .create(
           {
             firstName: 'John',
             email: 'john.doe@example.com',
             sourceId: 'source-123',
           },
           adminActor,
-        ),
-      ).rejects.toThrow(ConflictException);
+        )
+        .then(
+          () => null,
+          (reason: unknown) => reason,
+        );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      const conflict = error as ConflictException;
+      expect(conflict.getStatus()).toBe(409);
+      expect(conflict.getResponse()).toMatchObject({
+        message: 'A lead with this email already exists',
+      });
+      expect(JSON.stringify(conflict.getResponse())).not.toContain(mockLead.id);
 
       expect(leadsRepository.save).not.toHaveBeenCalled();
       expect(dataSource.transaction).not.toHaveBeenCalled();
@@ -272,8 +283,8 @@ describe('LeadsService', () => {
       (dbError as unknown as { code: string }).code = '23505';
       (leadsRepository.save as jest.Mock).mockRejectedValue(dbError);
 
-      await expect(
-        service.create(
+      const error = await service
+        .create(
           {
             firstName: 'John',
             lastName: 'Doe',
@@ -281,8 +292,19 @@ describe('LeadsService', () => {
             sourceId: 'source-123',
           },
           adminActor,
-        ),
-      ).rejects.toThrow(ConflictException);
+        )
+        .then(
+          () => null,
+          (reason: unknown) => reason,
+        );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      const conflict = error as ConflictException;
+      expect(conflict.getStatus()).toBe(409);
+      expect(conflict.getResponse()).toMatchObject({
+        message: 'A lead with this email already exists',
+      });
+      expect(JSON.stringify(conflict.getResponse())).not.toContain(mockLead.id);
 
       expect(rabbitmqService.enqueueEvent).not.toHaveBeenCalled();
     });
@@ -474,7 +496,11 @@ describe('LeadsService', () => {
       (leadsRepository.remove as jest.Mock).mockResolvedValue(mockLead);
 
       const result = await service.remove('lead-123', adminActor);
-      expect(result.success).toBe(true);
+      expect(result).toEqual({
+        success: true,
+        message: 'Lead has been removed successfully',
+      });
+      expect(JSON.stringify(result)).not.toContain(mockLead.id);
       expect(leadsRepository.remove).toHaveBeenCalledWith(mockLead);
     });
   });
