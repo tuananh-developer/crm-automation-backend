@@ -160,7 +160,7 @@ Apply DTO cannot force safety/approval; the backend reloads each target and enfo
 ## 10. Dashboard, workflow runs, notification and Communication APIs
 
 - `GET /api/v1/dashboard/overview`, `GET /api/v1/dashboard/workflows`, `GET /api/v1/dashboard/customer-health` — role-filtered read models.
-- `GET /api/v1/workflow-runs`; `GET /api/v1/workflow-runs/:runId` — run status, correlation, result summary and safe error detail.
+- `GET /api/v1/workflow-runs/:runId` — authenticated, role-scoped run status and sanitized failure detail. Raw input/output payloads are not exposed.
 - `POST /api/v1/internal/n8n/workflow-executions/claim` — atomic claim endpoint for allowlisted T12 workflows; requires `workflowRunId`, `workflowName` and `n8nExecutionId`. The default lease is 20 minutes (`N8N_WORKFLOW_CLAIM_LEASE_SECONDS`, allowed range 60–3600); same-execution retries renew it, and a different execution can recover an expired claim.
 - `POST /api/v1/internal/n8n/workflow-executions/heartbeat` — renew a non-expired lease for the current execution owner.
 - `POST /api/v1/internal/n8n/workflow-executions/failure` — shared Error Handler callback; accepts a stable error category and node name only, never raw error/stack/request content. It can locate the run by `(workflowName, n8nExecutionId)` when `workflowRunId` is not available. The failure DTO allowlists WF01 (`lead-qualification`), WF08 (`UC10_DATA_CLEANING`) and WF10/WF11/WF12 persisted workflow names. WF01/WF08 may report a terminal failure before an execution claim; WF10/WF11/WF12 require current execution ownership once claimed.
