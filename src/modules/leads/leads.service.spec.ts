@@ -131,6 +131,7 @@ describe('LeadsService', () => {
       create: jest.fn(),
       save: jest.fn(),
       remove: jest.fn(),
+      softRemove: jest.fn(),
       find: jest.fn(),
       createQueryBuilder: jest.fn(),
     };
@@ -495,17 +496,22 @@ describe('LeadsService', () => {
   });
 
   describe('remove', () => {
-    it('should remove lead successfully', async () => {
+    it('soft-deletes a lead without removing its record or related history', async () => {
       (leadsRepository.findOne as jest.Mock).mockResolvedValue(mockLead);
-      (leadsRepository.remove as jest.Mock).mockResolvedValue(mockLead);
+      (leadsRepository.softRemove as jest.Mock).mockResolvedValue({
+        ...mockLead,
+        deletedAt: new Date(),
+      });
 
       const result = await service.remove('lead-123', adminActor);
+
       expect(result).toEqual({
         success: true,
-        message: 'Lead has been removed successfully',
+        message: 'Lead has been archived successfully',
       });
       expect(JSON.stringify(result)).not.toContain(mockLead.id);
-      expect(leadsRepository.remove).toHaveBeenCalledWith(mockLead);
+      expect(leadsRepository.softRemove).toHaveBeenCalledWith(mockLead);
+      expect(leadsRepository.remove).not.toHaveBeenCalled();
     });
   });
 
