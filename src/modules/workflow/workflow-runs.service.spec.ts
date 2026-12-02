@@ -50,7 +50,7 @@ describe('WorkflowRunsService', () => {
       finishedAt: null,
       idempotencyKey: null,
       createdAt: new Date('2026-12-02T08:00:00.000Z'),
-      lead: { ownerId: owner.id } as WorkflowRun['lead'],
+      lead: { ownerId: owner.id },
     } as WorkflowRun;
 
     repository = {
