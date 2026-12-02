@@ -69,9 +69,8 @@ export class LeadsService {
       where: { email: normalizedEmail },
     });
     if (existing) {
-      throw new ConflictException(
-        `Lead with email '${normalizedEmail}' already exists (ID: ${existing.id})`,
-      );
+      // Keep internal identifiers out of user-facing API errors.
+      throw new ConflictException('A lead with this email already exists');
     }
 
     // 2. Validate lead source
@@ -346,7 +345,7 @@ export class LeadsService {
     this.logger.log(`Deleted lead ${id}`);
     return {
       success: true,
-      message: `Lead '${id}' has been removed successfully`,
+      message: 'Lead has been removed successfully',
     };
   }
 
