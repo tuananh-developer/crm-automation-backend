@@ -260,7 +260,9 @@ describe('LeadsService', () => {
       expect(conflict.getResponse()).toMatchObject({
         message: 'A lead with this email already exists',
       });
-      expect(JSON.stringify(conflict.getResponse())).not.toContain(mockLead.id);
+      expect(JSON.stringify(conflict.getResponse())).not.toContain(
+        mockLead.id,
+      );
 
       expect(leadsRepository.save).not.toHaveBeenCalled();
       expect(dataSource.transaction).not.toHaveBeenCalled();
@@ -304,7 +306,9 @@ describe('LeadsService', () => {
       expect(conflict.getResponse()).toMatchObject({
         message: 'A lead with this email already exists',
       });
-      expect(JSON.stringify(conflict.getResponse())).not.toContain(mockLead.id);
+      expect(JSON.stringify(conflict.getResponse())).not.toContain(
+        mockLead.id,
+      );
 
       expect(rabbitmqService.enqueueEvent).not.toHaveBeenCalled();
     });
