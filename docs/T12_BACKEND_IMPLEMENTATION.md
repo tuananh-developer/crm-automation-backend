@@ -19,7 +19,7 @@ Both use `N8nAuthGuard`. The existing callback stays at `/api/v1/data-cleaning/c
 
 The patch mutates the existing `DataCleaningService` and DTO barrel through an idempotent Python mutator to preserve local uncommitted changes; it does not replace the entire service file.
 
-WF08's Gemini prompt receives only company/profile fields and duplicate-candidate IDs/match metadata. Deterministic findings retain the source values in the backend report for authorized human review; those values are not included in the AI prompt.
+WF08's AI prompt receives only company/profile fields and duplicate-candidate IDs/match metadata. Deterministic findings retain the source values in the backend report for authorized human review; those values are not included in the AI prompt.
 
 ## WF10 — Next Best Action
 
@@ -81,7 +81,7 @@ Internal n8n routes (`N8nAuthGuard`):
 - `POST /api/v1/internal/n8n/quotes`
 - `POST /api/v1/internal/n8n/quotes/:quoteId/submit-for-approval`
 
-The quote entity-context endpoint returns only company/profile attributes (no contact name, email or phone), and free-form requirements are pattern-redacted before Gemini. NestJS recomputes all prices/taxes from the active catalog and the original WorkflowRun request. Model-provided prices/discounts are ignored. V1 does not support discounts. `QUOTE_APPROVAL_THRESHOLD` defaults to `0`, which intentionally requires approval for every quote until a business threshold is formally agreed. Quote approvals are stored in a dedicated `quote_approvals` table because existing ReviewTask requires a Lead. Admin approval/rejection finalizes the quote WorkflowRun.
+The quote entity-context endpoint returns only company/profile attributes (no contact name, email or phone), and free-form requirements are pattern-redacted before the configured AI provider. NestJS recomputes all prices/taxes from the active catalog and the original WorkflowRun request. Model-provided prices/discounts are ignored. V1 does not support discounts. `QUOTE_APPROVAL_THRESHOLD` defaults to `0`, which intentionally requires approval for every quote until a business threshold is formally agreed. Quote approvals are stored in a dedicated `quote_approvals` table because existing ReviewTask requires a Lead. Admin approval/rejection finalizes the quote WorkflowRun.
 
 ## Shared execution recovery
 
@@ -107,7 +107,7 @@ Before running `pnpm migration:run`, back up the target database and confirm the
 - `N8N_BASE_URL` or per-flow `N8N_WF10_WEBHOOK_URL`, `N8N_WF11_WEBHOOK_URL`, `N8N_WF12_WEBHOOK_URL` — n8n webhook dispatch destination. Production requires HTTPS for these URLs and `N8N_WEBHOOK_BASE_URL`.
 - `TRANSCRIPT_EXTERNAL_PROCESSING_ENABLED` — defaults to `false`; set to `true` only after the WF11 transcript-to-AI data-processing policy is approved. Production requests are rejected with HTTP 503 while disabled, and transcript-bearing outbox deliveries are blocked.
 - Production requires `DATABASE_URL` with `USE_LOCAL_DB=false` and `RABBITMQ_URL` using `amqps://`; startup fails closed instead of falling back to local DB/broker defaults.
-- `GEMINI_API_KEY`, optional `GEMINI_MODEL` — configured in n8n for Gemini nodes; store these in local `.env.n8n` for the Compose stack and in the production n8n environment for deployment.
+- `AI_PROVIDER`, `AI_MODEL`, optional `AI_BASE_URL`, `AI_API_FORMAT`, `AI_TEMPERATURE`, `AI_MAX_TOKENS`, and provider-specific API keys (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY`) — store these in the ignored root `.env`. Docker Compose passes the selected configuration into n8n. Use `AI_API_FORMAT=anthropic` for Anthropic Messages; leave it blank for provider-based defaults. `GEMINI_MODEL` remains only as a backward-compatibility fallback.
 - `QUOTE_APPROVAL_THRESHOLD` — monetary approval threshold; `0`/unset means all quotes require approval.
 - `N8N_WORKFLOW_CLAIM_LEASE_SECONDS` — execution claim lease duration, default `1200`, minimum `60`, maximum `3600`.
 

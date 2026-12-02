@@ -6,7 +6,7 @@ participant "NestJS Quote Request API" as API
 participant "n8n WF12\nQuote & Proposal" as N8N
 database "PostgreSQL" as DB
 participant "Product/Pricing Catalog" as CATALOG
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Review Module" as APPROVAL
 
 UI -> API: POST quote/proposal draft request

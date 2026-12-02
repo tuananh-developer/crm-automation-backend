@@ -233,7 +233,9 @@ function prepareWorkflow(
     settings,
   };
 
-  for (const optionalField of ['description', 'staticData', 'pinData']) {
+  // n8n Public API's create/update schema rejects the export-only description field.
+  // Keep runtime metadata fields that its workflow endpoint accepts.
+  for (const optionalField of ['staticData', 'pinData']) {
     if (Object.hasOwn(source, optionalField)) {
       workflow[optionalField] = source[optionalField];
     }

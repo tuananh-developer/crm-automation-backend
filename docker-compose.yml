@@ -92,8 +92,21 @@ services:
       - EXECUTIONS_DATA_PRUNE_MAX_COUNT=500
 
       - NODE_ENV=production
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-1.5-pro}
+      # Shared AI provider settings and API keys come from the ignored root .env.
+      - AI_PROVIDER=${AI_PROVIDER:-}
+      - AI_API_FORMAT=${AI_API_FORMAT:-}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_MODEL=${AI_MODEL:-}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_TEMPERATURE=${AI_TEMPERATURE:-}
+      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-4096}
+      - ANTHROPIC_VERSION=${ANTHROPIC_VERSION:-2023-06-01}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://host.docker.internal:3000}
       - N8N_API_KEY=${N8N_API_KEY}
       - N8N_WEBHOOK_SECRET=${N8N_WEBHOOK_SECRET}

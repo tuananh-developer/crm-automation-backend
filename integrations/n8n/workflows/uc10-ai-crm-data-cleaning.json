@@ -214,7 +214,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + ($env.GEMINI_MODEL || 'gemini-1.5-pro') + ':generateContent' }}",
+        "url": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env. If multiple AI keys are configured, provider selection must be explicit.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const bases = { openrouter: 'https://openrouter.ai/api/v1', openai: 'https://api.openai.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', deepseek: 'https://api.deepseek.com', anthropic: 'https://api.anthropic.com/v1' };\n  const base = String($env.AI_BASE_URL || bases[provider] || '').trim();\n  if (!base) throw new Error('Set AI_BASE_URL in .env for custom provider \"' + provider + '\".');\n  if (!['openai', 'anthropic'].includes(format)) throw new Error('AI_API_FORMAT must be \"openai\" or \"anthropic\".');\n  return base.replace(/\\/+$/, '') + (format === 'anthropic' ? '/messages' : '/chat/completions');\n})() }}",
         "options": {
           "timeout": 45000
         },
@@ -226,17 +226,23 @@
               "value": "application/json"
             },
             {
-              "name": "x-goog-api-key",
-              "value": "={{ $env.GEMINI_API_KEY }}"
+              "name": "Authorization",
+              "value": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const key = ($env.AI_API_KEY || keys[provider] || '').trim();\n  if (!key) throw new Error('Missing API key for AI_PROVIDER=\"' + provider + '\". Add the provider key to .env.');\n  return 'Bearer ' + key;\n})() }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "={{ String($env.AI_API_FORMAT || (($env.AI_PROVIDER || '').trim().toLowerCase() === 'anthropic' ? 'anthropic' : 'openai')).toLowerCase() === 'anthropic' ? ($env.ANTHROPIC_VERSION || '2023-06-01') : '' }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { contents: [{ role: 'user', parts: [{ text: $node[\"Code: Build Duplicate and AI Context\"].json.prompt }] }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json' } } }}"
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $node[\"Code: Build Duplicate and AI Context\"].json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.2 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, temperature, messages };\n  }\n  return { model, messages, temperature };\n})() }}",
+        "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from .env. No API key is stored in the workflow.",
+        "notesInFlow": true
       },
       "id": "6e1ad634-9db6-4a67-8b35-4b23050dd7d7",
-      "name": "HTTP Request: Gemini Cleaning Suggestions",
+      "name": "HTTP Request: AI Cleaning Suggestions",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
@@ -252,7 +258,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const ai=$input.first().json||{}; const ctx=$node['Code: Build Duplicate and AI Context'].json;\nconst rawText=ai.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';\nlet suggestions=[];\nif(rawText){const clean=rawText.replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'').trim();const parsed=JSON.parse(clean);if(!Array.isArray(parsed.suggestions))throw new Error('Gemini suggestions must be an array');suggestions=parsed.suggestions;}\nconst allowed=new Set(['companyName','companyWebsite','jobTitle','industry']);\nconst sourceById=new Map(ctx.leads.map(l=>[l.id,l])); const aiFindings=[];\nfor(const suggestion of suggestions){\n  const lead=sourceById.get(suggestion.recordId); if(!lead||!allowed.has(suggestion.fieldName)) continue;\n  if(typeof suggestion.confidence!=='number'||suggestion.confidence<0.7||suggestion.confidence>1) continue;\n  const currentValue=lead[suggestion.fieldName]??null;\n  if(suggestion.proposedValue===undefined||suggestion.proposedValue===currentValue) continue;\n  aiFindings.push({id:crypto.randomUUID(),recordType:'Lead',recordId:lead.id,leadIdentifier:lead.email||lead.id,\n    fieldName:suggestion.fieldName,issueType:'INCONSISTENT_DATA',severity:'MEDIUM',currentValue,\n    proposedValue:suggestion.proposedValue,confidence:suggestion.confidence,\n    reason:String(suggestion.reason||'AI suggestion requires human validation'),\n    safeToApply:false,requiresHumanApproval:true,source:'AI_SUGGESTION'});\n}\nconst findings=[...ctx.deterministicFindings,...aiFindings];\nconst issuesByType={},issuesBySeverity={};\nfor(const f of findings){issuesByType[f.issueType]=(issuesByType[f.issueType]||0)+1;issuesBySeverity[f.severity]=(issuesBySeverity[f.severity]||0)+1;}\nconst summary={totalLeadsScanned:ctx.totalLeadsScanned,totalIssuesFound:findings.length,issuesByType,issuesBySeverity,\n  duplicatesFound:findings.filter(f=>f.issueType==='DUPLICATE_CANDIDATE').length,\n  safeToApplyCount:findings.filter(f=>f.safeToApply).length};\nconst manualReviewNeeded=findings.some(f=>f.requiresHumanApproval);\nreturn [{json:{workflowRunId:ctx.workflowRunId,status:'SUCCESS',summary,findings,manualReviewNeeded,duplicateCandidates:ctx.duplicateCandidates}}];"
+        "jsCode": "function extractAiText(response) {\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) {\n    throw new Error(providerError.message || JSON.stringify(providerError));\n  }\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  // Backward compatibility for native Gemini GenerateContent responses.\n  return response.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';\n}\n\nconst ai=$input.first().json||{}; const ctx=$node['Code: Build Duplicate and AI Context'].json;\nconst rawText=extractAiText(ai);\nlet suggestions=[];\nif(rawText){const clean=rawText.replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'').trim();const parsed=JSON.parse(clean);if(!Array.isArray(parsed.suggestions))throw new Error('AI provider suggestions must be an array');suggestions=parsed.suggestions;}\nconst allowed=new Set(['companyName','companyWebsite','jobTitle','industry']);\nconst sourceById=new Map(ctx.leads.map(l=>[l.id,l])); const aiFindings=[];\nfor(const suggestion of suggestions){\n  const lead=sourceById.get(suggestion.recordId); if(!lead||!allowed.has(suggestion.fieldName)) continue;\n  if(typeof suggestion.confidence!=='number'||suggestion.confidence<0.7||suggestion.confidence>1) continue;\n  const currentValue=lead[suggestion.fieldName]??null;\n  if(suggestion.proposedValue===undefined||suggestion.proposedValue===currentValue) continue;\n  aiFindings.push({id:crypto.randomUUID(),recordType:'Lead',recordId:lead.id,leadIdentifier:lead.email||lead.id,\n    fieldName:suggestion.fieldName,issueType:'INCONSISTENT_DATA',severity:'MEDIUM',currentValue,\n    proposedValue:suggestion.proposedValue,confidence:suggestion.confidence,\n    reason:String(suggestion.reason||'AI suggestion requires human validation'),\n    safeToApply:false,requiresHumanApproval:true,source:'AI_SUGGESTION'});\n}\nconst findings=[...ctx.deterministicFindings,...aiFindings];\nconst issuesByType={},issuesBySeverity={};\nfor(const f of findings){issuesByType[f.issueType]=(issuesByType[f.issueType]||0)+1;issuesBySeverity[f.severity]=(issuesBySeverity[f.severity]||0)+1;}\nconst summary={totalLeadsScanned:ctx.totalLeadsScanned,totalIssuesFound:findings.length,issuesByType,issuesBySeverity,\n  duplicatesFound:findings.filter(f=>f.issueType==='DUPLICATE_CANDIDATE').length,\n  safeToApplyCount:findings.filter(f=>f.safeToApply).length};\nconst manualReviewNeeded=findings.some(f=>f.requiresHumanApproval);\nreturn [{json:{workflowRunId:ctx.workflowRunId,status:'SUCCESS',summary,findings,manualReviewNeeded,duplicateCandidates:ctx.duplicateCandidates}}];"
       },
       "id": "0de6f5d7-fd67-4978-b08f-391c4e5eabc2",
       "name": "Code: Validate Findings and Safety Flags",
@@ -451,18 +457,7 @@
       "main": [
         [
           {
-            "node": "HTTP Request: Gemini Cleaning Suggestions",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request: Gemini Cleaning Suggestions": {
-      "main": [
-        [
-          {
-            "node": "Code: Validate Findings and Safety Flags",
+            "node": "HTTP Request: AI Cleaning Suggestions",
             "type": "main",
             "index": 0
           }
@@ -501,6 +496,17 @@
           }
         ],
         []
+      ]
+    },
+    "HTTP Request: AI Cleaning Suggestions": {
+      "main": [
+        [
+          {
+            "node": "Code: Validate Findings and Safety Flags",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },

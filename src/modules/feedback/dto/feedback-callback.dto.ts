@@ -64,14 +64,14 @@ export class FeedbackCallbackDto {
   rawAIOutput?: Record<string, any>;
 
   @ApiPropertyOptional({
-    description: 'Classification mode (e.g. GEMINI_AI, HEURISTIC_FALLBACK)',
+    description: 'Classification mode (e.g. PROVIDER_AI, HEURISTIC_FALLBACK)',
   })
   @IsOptional()
   @IsString()
   classificationMode?: string;
 
   @ApiPropertyOptional({
-    description: 'Provider name (e.g. GEMINI, FALLBACK_HEURISTIC)',
+    description: 'Provider name (e.g. OPENROUTER, OPENAI, GEMINI, ANTHROPIC, FALLBACK_HEURISTIC)',
   })
   @IsOptional()
   @IsString()

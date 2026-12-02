@@ -5,7 +5,7 @@ participant "RabbitMQ" as MQ
 participant "n8n WF01\nQualification" as N8N
 participant "NestJS Backend" as API
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Review Module" as REVIEW
 participant "NestJS Notification Service" as NOTIFY
 

@@ -1077,6 +1077,38 @@ export class CustomersService {
       workflowRun.finishedAt = new Date();
       workflowRun.claimExpiresAt = null;
       workflowRun.errorMessage = dto.errorMessage ?? null;
+      const configuredProvider =
+        this.configService?.get<string>('AI_PROVIDER')?.trim().toLowerCase();
+      const providerAliases: Record<string, string> = {
+        google: 'gemini',
+        claude: 'anthropic',
+      };
+      const configuredAiProvider = configuredProvider
+        ? providerAliases[configuredProvider] || configuredProvider
+        : undefined;
+      const providerKeyNames = [
+        'OPENROUTER_API_KEY',
+        'OPENAI_API_KEY',
+        'GEMINI_API_KEY',
+        'DEEPSEEK_API_KEY',
+        'ANTHROPIC_API_KEY',
+      ] as const;
+      const configuredProviders = providerKeyNames
+        .filter((key) => Boolean(this.configService?.get<string>(key)?.trim()))
+        .map((key) => key.replace('_API_KEY', '').toLowerCase());
+      const aiProvider =
+        configuredAiProvider ||
+        (this.configService?.get<string>('AI_API_KEY')?.trim()
+          ? 'custom'
+          : configuredProviders.length === 1
+            ? configuredProviders[0]
+            : 'unknown');
+      const aiModel =
+        this.configService?.get<string>('AI_MODEL')?.trim() ||
+        (aiProvider === 'gemini'
+          ? this.configService?.get<string>('GEMINI_MODEL')?.trim()
+          : undefined) ||
+        null;
       workflowRun.outputPayload = {
         summary: dto.summary ?? null,
         keyStrengths: dto.keyStrengths || [],
@@ -1094,10 +1126,8 @@ export class CustomersService {
         },
         rawAIOutput: dto.rawAIOutput ?? null,
         modelInfo: {
-          provider: 'google',
-          model:
-            this.configService?.get<string>('GEMINI_MODEL') ||
-            'gemini-3.5-flash-lite',
+          provider: aiProvider,
+          model: aiModel,
         },
         evaluatedAt: new Date().toISOString(),
       };

@@ -63,7 +63,7 @@ Run bootstrap from an interactive terminal (SSH over Tailscale or an SSM Session
 1. Preserves an existing non-placeholder `.env.production`; when migrating an older deployment it renames the legacy `N8N_DOMAIN` value to `N8N_WEBHOOK_DOMAIN`.
 2. Installs and starts Tailscale on the EC2 host. The first run prints a Tailscale login URL; authorize the EC2 device in your tailnet.
 3. Reads the EC2 node's MagicDNS name and configures `N8N_EDITOR_BASE_URL` to use that private Tailscale HTTPS hostname.
-4. Prompts for public API/webhook domains, ACME email, frontend origin, Neon `DATABASE_URL`, and optional Gemini API key.
+4. Prompts for public API/webhook domains, ACME email, frontend origin, Neon `DATABASE_URL`, and the AI provider, model and API key.
 5. Generates unique RabbitMQ, JWT, n8n API, webhook, and n8n encryption secrets locally on EC2.
 6. Selects container memory limits based on detected instance RAM and validates the production environment without printing secrets.
 7. Pulls prebuilt images, starts Compose without building, configures Tailscale Serve, and checks the backend health, public API HTTPS, and n8n editor isolation.

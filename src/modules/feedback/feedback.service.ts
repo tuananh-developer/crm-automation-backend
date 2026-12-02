@@ -469,17 +469,43 @@ export class FeedbackService {
       workflowRun.errorMessage = isSuccess
         ? null
         : (dto.errorMessage ?? 'Workflow execution reported failure');
+      const rawConfiguredProvider =
+        this.configService.get<string>('AI_PROVIDER')?.trim().toLowerCase();
+      const providerAliases: Record<string, string> = {
+        google: 'gemini',
+        claude: 'anthropic',
+      };
+      const configuredProvider = rawConfiguredProvider
+        ? providerAliases[rawConfiguredProvider] || rawConfiguredProvider
+        : undefined;
+      const providerKeyNames = [
+        'OPENROUTER_API_KEY',
+        'OPENAI_API_KEY',
+        'GEMINI_API_KEY',
+        'DEEPSEEK_API_KEY',
+        'ANTHROPIC_API_KEY',
+      ] as const;
+      const configuredProviders = providerKeyNames
+        .filter((key) => Boolean(this.configService.get<string>(key)?.trim()))
+        .map((key) => key.replace('_API_KEY', '').toLowerCase());
+      const aiProvider =
+        configuredProvider ||
+        (this.configService.get<string>('AI_API_KEY')?.trim()
+          ? 'custom'
+          : configuredProviders.length === 1
+            ? configuredProviders[0]
+            : 'unknown');
       const fallbackMode =
         typeof dto.rawAIOutput?.classificationMode === 'string'
           ? dto.rawAIOutput.classificationMode
           : isSuccess
-            ? 'GEMINI_AI'
+            ? `${aiProvider.toUpperCase()}_AI`
             : 'HEURISTIC_FALLBACK';
       const fallbackProvider =
         typeof dto.rawAIOutput?.provider === 'string'
           ? dto.rawAIOutput.provider
           : isSuccess
-            ? 'GEMINI'
+            ? aiProvider.toUpperCase()
             : 'FALLBACK_HEURISTIC';
 
       workflowRun.outputPayload = {

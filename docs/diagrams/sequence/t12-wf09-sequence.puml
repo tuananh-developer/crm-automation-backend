@@ -5,7 +5,7 @@ actor "CRM UI / Ingestion Source" as UI
 participant "NestJS Conversation Ingestion API" as API
 participant "n8n WF09\nConversation Summarizer" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS Notification Service" as NOTIFY
 
 UI -> API: Submit transcript/reference with source context

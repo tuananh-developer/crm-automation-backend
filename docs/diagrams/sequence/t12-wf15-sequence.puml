@@ -6,7 +6,7 @@ participant "n8n WF15\nAccount Management" as N8N
 participant "NestJS Backend" as API
 database "PostgreSQL" as DB
 participant "Account Health Policy\ninside NestJS" as HEALTH
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS CustomerTask API" as CTASK
 
 SCHED -> N8N: Weekly strategic-account review

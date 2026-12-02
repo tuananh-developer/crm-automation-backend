@@ -57,7 +57,7 @@ describe('T12-WF05 Customer 360 Workflow Contract', () => {
   });
 
   describe('Atomic Execution Claiming & Deduplication (P2: Lost-Ack Deduplication)', () => {
-    it('claims the WorkflowRun atomically in CRM Profile node before downstream reads or Gemini AI calls', () => {
+    it('claims the WorkflowRun atomically in CRM Profile node before downstream reads or AI provider calls', () => {
       const profileNode = workflow.nodes.find(
         (n) => n.name === 'HTTP Request: CRM Profile',
       );
@@ -122,7 +122,7 @@ describe('T12-WF05 Customer 360 Workflow Contract', () => {
   });
 
   describe('Lease Renewal, Fencing & Terminal Callback Error Handling', () => {
-    it('renews execution lease in Get Segment Memberships before Gemini AI synthesis', () => {
+    it('renews execution lease in Get Segment Memberships before AI provider synthesis', () => {
       const segmentsNode = workflow.nodes.find(
         (n) => n.name === 'HTTP Request: Get Segment Memberships',
       );

@@ -6,7 +6,7 @@ participant "n8n WF07\nSegmentation" as N8N
 participant "NestJS Backend" as API
 participant "Rule Engine\ninside NestJS" as RULE
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 
 SCHED -> N8N: Segment refresh schedule
 activate N8N

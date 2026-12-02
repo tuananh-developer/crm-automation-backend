@@ -34,7 +34,7 @@ N8N_BASE_URL=http://localhost:5678
 N8N_API_KEY=<shared-backend-n8n-secret>
 ```
 
-Put n8n-only values in `.env.n8n`:
+Put n8n-only values in `.env.n8n` (AI provider selection and API keys belong in the root `.env`):
 
 ```dotenv
 N8N_VERSION=2.39.8
@@ -42,8 +42,6 @@ N8N_ENCRYPTION_KEY=<existing-instance-encryption-key>
 N8N_RUNNERS_AUTH_TOKEN=<fresh-32-byte-random-token>
 N8N_PUBLIC_API_KEY=<your-n8n-public-api-key>
 BACKEND_INTERNAL_URL=http://host.docker.internal:3000
-GEMINI_API_KEY=<your-gemini-api-key>
-GEMINI_MODEL=gemini-1.5-pro
 ```
 
 Copy `.env.n8n.example` to `.env.n8n` if needed. Preserve the exact
@@ -51,6 +49,29 @@ Copy `.env.n8n.example` to `.env.n8n` if needed. Preserve the exact
 can make stored credentials unreadable. Generate a fresh
 `N8N_RUNNERS_AUTH_TOKEN` with `openssl rand -hex 32` and do not reuse a token
 that has been exposed.
+
+Configure AI in the repository-root `.env`, not in `.env.n8n`:
+
+```dotenv
+AI_PROVIDER=openrouter
+AI_API_FORMAT=
+AI_BASE_URL=
+AI_MODEL=provider/model-id
+OPENROUTER_API_KEY=your-key
+# Optional additional keys:
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+DEEPSEEK_API_KEY=
+ANTHROPIC_API_KEY=
+```
+
+Set exactly one provider key to allow automatic provider detection, or set
+`AI_PROVIDER` explicitly when multiple keys are present. For a custom
+OpenAI-compatible provider, set `AI_PROVIDER=custom`, `AI_BASE_URL`,
+`AI_MODEL`, and `AI_API_KEY`. Set `AI_API_FORMAT=anthropic` for the
+Anthropic Messages protocol; leave it blank to infer the format from
+`AI_PROVIDER`. Other providers and gateways work when they implement either
+OpenAI-compatible Chat Completions or Anthropic Messages.
 
 Use `./scripts/compose.sh` for local Docker Compose operations. The wrapper
 passes `--env-file .env --env-file .env.n8n` explicitly, so the second file
@@ -101,9 +122,10 @@ that definition. Resolve the duplicate names in n8n first, then rerun the sync.
 
 This synchronizes workflow definitions, not external services. RabbitMQ queues
 and bindings are provisioned separately by the Docker Compose RabbitMQ
-definitions. API credentials, Gemini credentials, SMTP credentials, webhook
-secrets and provider settings remain configured in the n8n instance and are
-not committed to workflow JSON.
+definitions. API credentials, AI provider keys, SMTP credentials and webhook
+secrets are read from ignored environment files and are never committed to
+workflow JSON. The root `.env` is the single source of truth for AI provider
+selection and provider secrets.
 
 For the built-in Server CLI, n8n also supports bulk import using
 `n8n import:workflow --separate --input=<directory>`. That is useful for a

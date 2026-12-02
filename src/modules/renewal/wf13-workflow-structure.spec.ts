@@ -12,6 +12,9 @@ type WorkflowNode = {
     conditions?: {
       conditions?: Array<{ leftValue?: string }>;
     };
+    headerParameters?: {
+      parameters?: Array<{ name: string; value?: string }>;
+    };
   };
   retryOnFail?: boolean;
   maxTries?: number;
@@ -117,9 +120,13 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
       expect(node.waitBetweenTries).toBeGreaterThan(0);
 
       if (node.name === 'HTTP Request: AI Renewal Recommendation') {
-        expect(node.parameters?.url).toContain(
-          'generativelanguage.googleapis.com',
-        );
+        expect(node.parameters?.url).toContain('$env.AI_BASE_URL');
+        expect(node.parameters?.url).toContain('/chat/completions');
+        expect(
+          node.parameters?.headerParameters?.parameters?.find(
+            (header: { name: string }) => header.name === 'Authorization',
+          )?.value,
+        ).toContain('$env.AI_API_KEY');
       } else {
         expect(node.parameters?.url).toContain('/api/v1/internal/n8n/renewal');
       }
@@ -146,7 +153,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
     );
   });
 
-  it('executes Code: Validate Draft with Gemini response and enforces contract grounding', () => {
+  it('executes Code: Validate Draft with OpenAI-compatible response and enforces contract grounding', () => {
     const validateNode = workflow.nodes.find(
       (node) => node.name === 'Code: Validate Draft',
     );
@@ -170,20 +177,16 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
 
     const groundedResult = fn(
       {
-        candidates: [
+        choices: [
           {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    recommendation: 'Offer 12-month renewal on CTR-2026-100',
-                    draftContent:
-                      'Hello, your contract CTR-2026-100 renews on 2026-12-15.',
-                    citedContractNumber: 'CTR-2026-100',
-                    citedRenewalDate: '2026-12-15',
-                  }),
-                },
-              ],
+            message: {
+              content: JSON.stringify({
+                recommendation: 'Offer 12-month renewal on CTR-2026-100',
+                draftContent:
+                  'Hello, your contract CTR-2026-100 renews on 2026-12-15.',
+                citedContractNumber: 'CTR-2026-100',
+                citedRenewalDate: '2026-12-15',
+              }),
             },
           },
         ],
@@ -191,7 +194,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
       {
         'Code: Calculate Renewal Urgency': { json: contractContext },
       },
-      { GEMINI_MODEL: 'gemini-2.5-flash' },
+      { AI_PROVIDER: 'openrouter', AI_MODEL: 'openai/gpt-4o-mini' },
     );
 
     expect(groundedResult).toMatchObject({

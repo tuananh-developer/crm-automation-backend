@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Hệ thống Backend cho Nền tảng Tự động hóa CRM ứng dụng Trí tuệ Nhân tạo</b><br>
-  Xây dựng trên nền tảng <b>NestJS</b>, <b>Clean Architecture</b>, <b>TypeORM</b>, <b>PostgreSQL</b>, <b>RabbitMQ</b> và tích hợp tự động hóa qua <b>n8n & Gemini AI</b>.
+  Xây dựng trên nền tảng <b>NestJS</b>, <b>Clean Architecture</b>, <b>TypeORM</b>, <b>PostgreSQL</b>, <b>RabbitMQ</b> và tích hợp tự động hóa qua <b>n8n & multi-provider AI</b>.
 </p>
 
 ---
@@ -23,7 +23,7 @@
 - **Kiến trúc**: Clean Architecture, Phân tầng Controllers $\rightarrow$ Services $\rightarrow$ Mappers/DTOs $\rightarrow$ Dedicated Interfaces $\rightarrow$ TypeORM Entities.
 - **Cơ sở dữ liệu**: PostgreSQL 18, [TypeORM](https://typeorm.io/) với Migration có khả năng Revert & Seed script tự động hóa.
 - **Message Broker & Event-Driven**: RabbitMQ 4.3 (AMQP connection manager) phục vụ bắn sự kiện bất đồng bộ (`lead.created`, `lead.qualified`, v.v.).
-- **Workflow & AI Engine**: [n8n](https://n8n.io/) tích hợp Google Gemini AI 1.5 Pro.
+- **Workflow & AI Engine**: [n8n](https://n8n.io/) tích hợp nhiều AI provider qua một cấu hình dùng chung (OpenRouter, OpenAI, Gemini, DeepSeek, Anthropic và OpenAI-compatible endpoints).
 - **Bảo mật & Phân quyền**: JWT Token, Passport JWT Strategy, Bcrypt Password Hashing, RBAC Role Guards (`ADMIN`, `SALES`).
 - **Tài liệu API**: [Swagger OpenAPI](https://swagger.io/) (`/api/docs`).
 - **Kiểm thử**: Jest (Node ESM VM modules); unit specs nằm trong `src/`, E2E specs dùng cấu hình `test/jest-e2e.json`. Trạng thái pass phải được xác nhận bằng CI của commit đang xét, không suy ra từ số lượng test cũ.
@@ -140,8 +140,8 @@ cp .env.example .env
 cp .env.n8n.example .env.n8n
 ```
 
-- `.env` chứa cấu hình backend và các giá trị được backend sử dụng, bao gồm `N8N_BASE_URL` và `N8N_API_KEY`.
-- `.env.n8n` chứa cấu hình riêng của n8n, task runner, Gemini trong các workflow và Public API key dùng để sync.
+- `.env` chứa cấu hình backend và AI provider dùng chung (`AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL`, API keys), cùng các giá trị được backend sử dụng như `N8N_BASE_URL` và `N8N_API_KEY`.
+- `.env.n8n` chứa cấu hình riêng của n8n, task runner, URL backend nội bộ và Public API key dùng để sync. Không khai báo lại AI keys trong file này; `.env` ở root là nguồn cấu hình AI duy nhất.
 - Dùng `./scripts/compose.sh` thay cho `docker compose` trực tiếp. Wrapper truyền tường minh cả `.env` và `.env.n8n` cho Docker Compose.
 - Tạo `N8N_RUNNERS_AUTH_TOKEN` bằng `openssl rand -hex 32`. Với instance n8n đã có dữ liệu, giữ nguyên `N8N_ENCRYPTION_KEY` đang dùng; không thay bằng key mới.
 

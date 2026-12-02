@@ -5,7 +5,7 @@ actor "Customer Feedback Form/API" as FORM
 participant "NestJS Feedback Ingestion API" as API
 participant "n8n WF14\nCustomer Feedback" as N8N
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "NestJS CustomerTask API" as CTASK
 participant "NestJS Communication API" as COMM
 

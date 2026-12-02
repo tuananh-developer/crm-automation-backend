@@ -179,6 +179,8 @@ describe('CustomersService', () => {
         if (key === 'N8N_API_KEY') return 'test-n8n-secret';
         if (key === 'N8N_WEBHOOK_BASE_URL')
           return 'http://test-n8n:5678/webhook';
+        if (key === 'AI_PROVIDER') return 'openrouter';
+        if (key === 'AI_MODEL') return 'openai/gpt-4o-mini';
         if (key === 'GEMINI_MODEL') return 'gemini-3.5-flash-lite';
         return undefined;
       }),
@@ -892,6 +894,10 @@ describe('CustomersService', () => {
       expect(mockRun.outputPayload.summary).toBe(
         'Excellent enterprise profile',
       );
+      expect(mockRun.outputPayload.modelInfo).toEqual({
+        provider: 'openrouter',
+        model: 'openai/gpt-4o-mini',
+      });
     });
 
     it('rejects callback when WorkflowRun has not been claimed (null n8nExecutionId)', async () => {

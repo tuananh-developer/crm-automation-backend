@@ -198,7 +198,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(handler.settings?.errorWorkflow).toBeUndefined();
   });
 
-  it('passes the backend-redacted transcript returned by WF11 to Gemini', () => {
+  it('passes the backend-redacted transcript returned by WF11 to the configured AI provider', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
     );

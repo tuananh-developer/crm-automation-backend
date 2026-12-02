@@ -299,8 +299,8 @@ describe('End-to-End CRM Automation Integration (UC01-UC09)', () => {
         label: 'HOT',
         reason:
           'Large company size, tech industry fit, verified decision maker.',
-        modelProvider: 'Google Gemini',
-        modelName: 'gemini-1.5-pro',
+        modelProvider: 'openrouter',
+        modelName: 'openai/gpt-4o-mini',
       });
 
     expect([200, 201]).toContain(res.status);

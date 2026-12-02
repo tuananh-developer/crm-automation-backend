@@ -5,7 +5,7 @@ participant "Schedule Trigger" as SCHED
 participant "n8n WF13\nRenewal Management" as N8N
 participant "NestJS Backend" as API
 database "PostgreSQL" as DB
-participant "Gemini API" as AI
+participant "AI Provider API" as AI
 participant "Communication API" as COMM
 participant "NestJS Review Module" as APPROVAL
 
