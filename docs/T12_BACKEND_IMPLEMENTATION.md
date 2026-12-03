@@ -27,6 +27,7 @@ User routes:
 
 - `POST /api/v1/next-best-actions/requests` (JWT + `Idempotency-Key`)
 - `GET /api/v1/next-best-actions/requests/:workflowRunId` (JWT + Lead owner/Customer creator/Admin scoped; returns the live WorkflowRun status and persisted result IDs)
+- `PATCH /api/v1/next-best-actions/requests/:workflowRunId/review` (JWT + Customer creator/Admin scoped; resolves the Customer review without creating a Lead-bound ReviewTask)
 - `GET /api/v1/next-best-actions/:recommendationId` (owner/Admin scoped)
 
 Internal n8n routes (`N8nAuthGuard`):
@@ -39,7 +40,7 @@ Internal n8n routes (`N8nAuthGuard`):
 - `POST /api/v1/internal/n8n/next-best-actions/callback`
 - `POST /api/v1/internal/n8n/next-best-actions/review`
 
-The WF10 profile endpoint returns only company/profile attributes; interaction context contains IDs, type, channel and timestamps, not message subjects/bodies or contact identifiers. Backend allowlist is authoritative. The backend overwrites `requiresApproval` based on the allowlist and confidence; the model cannot downgrade an action's approval requirement. The recommendation callback keeps the execution claim active when approval is needed; the IF node reads the backend `requiresHumanApproval` field, and the review callback records the `n8nExecutionId`, creates/reuses the review or notification, then releases the claim. The non-approval path finalizes the run in the recommendation callback. Evidence IDs are verified against the authorized entity. Existing ReviewTask schema requires a Lead; Lead recommendations requiring review create/reuse a ReviewTask, while Customer recommendations create an owner notification and remain pending approval. No action is executed automatically.
+The WF10 profile endpoint returns only company/profile attributes; interaction context contains IDs, type, channel and timestamps, not message subjects/bodies or contact identifiers. Backend allowlist is authoritative. The backend overwrites `requiresApproval` based on the allowlist and confidence; the model cannot downgrade an action's approval requirement. The recommendation callback keeps the execution claim active when approval is needed; the IF node reads the backend `requiresHumanApproval` field, and the review callback records the `n8nExecutionId`, creates/reuses the review or owner notification, then releases the claim. Lead recommendations requiring review use a ReviewTask; Customer recommendations use the owner-scoped review endpoint because the current ReviewTask schema is Lead-bound. Both paths persist the human decision, finish the WorkflowRun, update the recommendation status and audit the decision. Approval authorizes manual follow-up only; no action is executed automatically. Evidence IDs are verified against the authorized entity.
 
 ## WF11 — Sales Meeting
 
