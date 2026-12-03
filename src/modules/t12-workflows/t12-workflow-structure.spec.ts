@@ -355,7 +355,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(end).toBeGreaterThan(start);
     const helpersSource = parser.slice(start, end);
     const createHelpers = compileFunction(
-      helpersSource + '\\nreturn { normalizeFindings, extractTranscriptFindings };',
+      helpersSource + '\nreturn { normalizeFindings, extractTranscriptFindings };',
     ) as unknown as () => {
       normalizeFindings: (items: unknown[], kind: string) => unknown[];
       extractTranscriptFindings: (transcript: string, kind: string) => unknown[];
@@ -366,7 +366,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
       '',
       'Risk: The ERP vendor has not confirmed API compatibility.',
       'The project may be delayed until compatibility is verified.',
-    ].join('\\n');
+    ].join('\n');
 
     expect(helpers.normalizeFindings([{}, [], { text: '' }], 'decision')).toEqual([]);
     expect(helpers.extractTranscriptFindings(transcript, 'decision')).toEqual([
