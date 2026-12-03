@@ -434,7 +434,7 @@ describe('LeadIntelligenceService', () => {
   });
 
   describe('getQualificationByWorkflowRun', () => {
-    it('returns only the qualification associated with the requested lead and workflow run', async () => {
+    it('returns only the qualification associated with the requested lead and workflow run for the Lead owner', async () => {
       (leadsRepo.findOne as jest.Mock).mockResolvedValue(mockLead);
       (qualificationsRepo.findOne as jest.Mock).mockResolvedValue(
         mockQualification,
@@ -449,11 +449,80 @@ describe('LeadIntelligenceService', () => {
       expect(leadsRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'lead-123' },
       });
+      expect(reviewTasksRepo.findOne).not.toHaveBeenCalled();
       expect(qualificationsRepo.findOne).toHaveBeenCalledWith({
         where: { leadId: 'lead-123', workflowRunId: 'wf-run-123' },
         relations: { workflowRun: true },
       });
       expect(result?.workflowRunId).toBe('wf-run-123');
+    });
+
+    it('allows a Sales reviewer assigned to the exact review task to read its qualification', async () => {
+      (leadsRepo.findOne as jest.Mock).mockResolvedValue({
+        ...mockLead,
+        ownerId: 'different-owner',
+      });
+      (reviewTasksRepo.findOne as jest.Mock).mockResolvedValue({
+        id: 'review-task-123',
+        leadId: 'lead-123',
+        workflowRunId: 'wf-run-123',
+        assignedTo: actor.id,
+      });
+      (qualificationsRepo.findOne as jest.Mock).mockResolvedValue(
+        mockQualification,
+      );
+
+      const result = await service.getQualificationByWorkflowRun(
+        'lead-123',
+        'wf-run-123',
+        actor,
+      );
+
+      expect(reviewTasksRepo.findOne).toHaveBeenCalledWith({
+        where: {
+          leadId: 'lead-123',
+          workflowRunId: 'wf-run-123',
+          assignedTo: actor.id,
+        },
+      });
+      expect(qualificationsRepo.findOne).toHaveBeenCalledWith({
+        where: { leadId: 'lead-123', workflowRunId: 'wf-run-123' },
+        relations: { workflowRun: true },
+      });
+      expect(result?.workflowRunId).toBe('wf-run-123');
+    });
+
+    it('hides the qualification from a Sales user who neither owns the Lead nor is assigned to its review task', async () => {
+      (leadsRepo.findOne as jest.Mock).mockResolvedValue({
+        ...mockLead,
+        ownerId: 'different-owner',
+      });
+      (reviewTasksRepo.findOne as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.getQualificationByWorkflowRun(
+          'lead-123',
+          'wf-run-123',
+          { ...actor, id: 'unrelated-sales-user' },
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(qualificationsRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the Lead does not exist', async () => {
+      (leadsRepo.findOne as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.getQualificationByWorkflowRun(
+          'missing-lead',
+          'wf-run-123',
+          actor,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(reviewTasksRepo.findOne).not.toHaveBeenCalled();
+      expect(qualificationsRepo.findOne).not.toHaveBeenCalled();
     });
   });
 

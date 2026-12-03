@@ -671,7 +671,26 @@ export class LeadIntelligenceService {
     actor?: AuthenticatedUser,
   ): Promise<LeadQualification | null> {
     if (actor) {
-      await this.assertLeadAccessById(leadId, actor);
+      const lead = await this.leadsRepository.findOne({
+        where: { id: leadId },
+      });
+      if (!lead) {
+        throw new NotFoundException(`Lead with ID '${leadId}' not found`);
+      }
+
+      // Match ReviewService.assertTaskAccess: a Sales user may read the
+      // qualification for a Lead they own or for the exact review task
+      // currently assigned to them. Do not grant access based on another
+      // workflow run's task for the same Lead.
+      if (actor.role === UserRole.SALES && lead.ownerId !== actor.id) {
+        const assignedReviewTask = await this.reviewTasksRepository.findOne({
+          where: { leadId, workflowRunId, assignedTo: actor.id },
+        });
+
+        if (!assignedReviewTask) {
+          throw new NotFoundException(`Lead with ID '${leadId}' not found`);
+        }
+      }
     }
 
     return this.qualificationsRepository.findOne({
