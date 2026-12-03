@@ -675,7 +675,7 @@ export class NextBestActionsService {
       finishedAt: run.finishedAt ?? null,
       humanReview:
         output.humanReview && typeof output.humanReview === 'object'
-          ? output.humanReview
+          ? (output.humanReview as Record<string, unknown>)
           : null,
     };
   }
