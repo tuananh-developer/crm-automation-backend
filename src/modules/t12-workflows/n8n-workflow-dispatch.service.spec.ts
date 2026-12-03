@@ -20,7 +20,7 @@ describe('N8nWorkflowDispatchService', () => {
   beforeEach(() => {
     recordRepository = {
       create: jest.fn((record: unknown) => record),
-      save: jest.fn(async (record: unknown) => record),
+      save: jest.fn((record: unknown) => Promise.resolve(record)),
     };
     manager = {
       getRepository: jest.fn().mockReturnValue(recordRepository),
