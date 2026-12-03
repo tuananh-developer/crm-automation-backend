@@ -147,7 +147,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ meetingId: $json.meetingId, workflowRunId: $json.workflowRunId, sourceType: $json.sourceType, transcript: $json.redactedTranscript, redactionMode: $json.redactionMode, idempotencyKey: $json.idempotencyKey, n8nExecutionId: String($execution.id) }) }}"
+        "jsonBody": "={{ ({\n  meetingId: $json.meetingId,\n  workflowRunId: $json.workflowRunId,\n  sourceType: $json.sourceType,\n  transcript: $json.redactedTranscript,\n  redactionMode: $json.redactionMode,\n  idempotencyKey: $json.idempotencyKey,\n  n8nExecutionId: String($execution.id)\n}) }}"
       },
       "id": "c65f2180-d355-49d7-b349-c4875a9bd440",
       "name": "HTTP Request: Save Redacted Meeting Transcript",
@@ -238,7 +238,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify((() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $node[\"Code: Build Meeting Prompt\"].json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.2 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, temperature, messages };\n  }\n  return { model, messages, temperature };\n})()) }}",
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $node[\"Code: Build Meeting Prompt\"].json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.2 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, temperature, messages };\n  }\n  return { model, messages, temperature };\n})() }}",
         "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from .env. No API key is stored in the workflow.",
         "notesInFlow": true
       },
@@ -296,7 +296,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflowRunId: $json.workflowRunId , n8nExecutionId: String($execution.id), transcriptId: $json.transcriptId, summary: $json.meetingAnalysis.summary, decisions: $json.meetingAnalysis.decisions, risks: $json.meetingAnalysis.risks, idempotencyKey: $json.workflowRunId }) }}"
+        "jsonBody": "={{ ({\n  workflowRunId: $json.workflowRunId,\n  n8nExecutionId: String($execution.id),\n  transcriptId: $json.transcriptId,\n  summary: $json.meetingAnalysis.summary,\n  decisions: $json.meetingAnalysis.decisions,\n  risks: $json.meetingAnalysis.risks,\n  idempotencyKey: $json.workflowRunId\n}) }}"
       },
       "id": "f4533007-7404-4b7c-bd4d-3c1be4e40def",
       "name": "HTTP Request: Save Meeting Summary",
@@ -338,7 +338,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflowRunId: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId , n8nExecutionId: String($execution.id), actionItems: $node['Code: Parse and Validate Meeting Output'].json.meetingAnalysis.actionItems, idempotencyKey: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId }) }}"
+        "jsonBody": "={{ ({\n  workflowRunId: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId,\n  n8nExecutionId: String($execution.id),\n  actionItems: $node['Code: Parse and Validate Meeting Output'].json.meetingAnalysis.actionItems,\n  idempotencyKey: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId\n}) }}"
       },
       "id": "a1c6b578-2514-4673-a98a-eb6de7d0dfdb",
       "name": "HTTP Request: Save Meeting Action Items",
@@ -378,7 +378,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ workflowRunId: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId , n8nExecutionId: String($execution.id), meetingId: $node['Code: Parse and Validate Meeting Output'].json.meetingId, summaryId: $node['HTTP Request: Save Meeting Summary'].json.id || $node['HTTP Request: Save Meeting Summary'].json.data?.id, attendeeIds: $node['Code: Parse and Validate Meeting Output'].json.attendeeIds, idempotencyKey: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId }) }}"
+        "jsonBody": "={{ ({\n  workflowRunId: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId,\n  n8nExecutionId: String($execution.id),\n  meetingId: $node['Code: Parse and Validate Meeting Output'].json.meetingId,\n  summaryId: $node['HTTP Request: Save Meeting Summary'].json.id || $node['HTTP Request: Save Meeting Summary'].json.data?.id,\n  attendeeIds: $node['Code: Parse and Validate Meeting Output'].json.attendeeIds,\n  idempotencyKey: $node['Code: Parse and Validate Meeting Output'].json.workflowRunId\n}) }}"
       },
       "id": "4aed7fd9-438b-4b57-ae89-a756ce9bde9c",
       "name": "HTTP Request: Notify Owner and Attendees",
