@@ -168,7 +168,7 @@ export class OutboxPublisher {
 
             if (
               (failedRun.affected ?? 0) === 1 &&
-              event.destination === 'N8N_WF11_WEBHOOK_URL'
+              event.destinationPath === 'internal/t12-wf11-sales-meeting'
             ) {
               await manager.query(
                 `UPDATE sales_meetings
@@ -202,19 +202,27 @@ export class OutboxPublisher {
   }
 
   private async publishWebhook(event: ClaimedEvent): Promise<void> {
-    const allowedDestinations = [
-      'N8N_WF05_WEBHOOK_URL',
-      'N8N_WF09_WEBHOOK_URL',
-      'N8N_WF10_WEBHOOK_URL',
-      'N8N_WF11_WEBHOOK_URL',
-      'N8N_WF12_WEBHOOK_URL',
-      'N8N_WF14_WEBHOOK_URL',
-    ] as const;
+    const allowedDestinationPaths: Record<string, readonly string[]> = {
+      N8N_BASE_URL: [
+        'internal/t12-wf10-next-best-action',
+        'internal/t12-wf11-sales-meeting',
+        'internal/t12-wf12-quote-proposal',
+      ],
+      N8N_WF05_WEBHOOK_URL: ['t12-wf05-customer-360'],
+      N8N_WF09_WEBHOOK_URL: ['internal/t12-wf09-conversation-summarizer'],
+      // Keep these aliases so pending outbox rows created before this change
+      // can still be delivered through the shared N8N_BASE_URL.
+      N8N_WF10_WEBHOOK_URL: ['internal/t12-wf10-next-best-action'],
+      N8N_WF11_WEBHOOK_URL: ['internal/t12-wf11-sales-meeting'],
+      N8N_WF12_WEBHOOK_URL: ['internal/t12-wf12-quote-proposal'],
+      N8N_WF14_WEBHOOK_URL: ['t12-wf14-customer-feedback'],
+    };
+    const allowedPaths = event.destination
+      ? allowedDestinationPaths[event.destination]
+      : undefined;
     if (
       !event.destination ||
-      !allowedDestinations.includes(
-        event.destination as (typeof allowedDestinations)[number],
-      ) ||
+      !allowedPaths?.includes(event.destinationPath || '') ||
       !event.destinationPath
     ) {
       throw new PermanentOutboxError('Invalid n8n outbox destination');
@@ -227,16 +235,26 @@ export class OutboxPublisher {
       throw new PermanentOutboxError('n8n dispatch secret is not configured');
     }
 
-    const configuredUrl = this.config.get<string>(event.destination);
+    const sharedBaseDestination =
+      event.destination === 'N8N_BASE_URL' ||
+      event.destination === 'N8N_WF10_WEBHOOK_URL' ||
+      event.destination === 'N8N_WF11_WEBHOOK_URL' ||
+      event.destination === 'N8N_WF12_WEBHOOK_URL';
     const baseUrl = this.config.get<string>('N8N_BASE_URL');
+    const configuredUrl = sharedBaseDestination
+      ? undefined
+      : this.config.get<string>(event.destination);
+    const webhookPath = event.destinationPath.replace(/^\/+/, '');
     const url =
       configuredUrl ||
       (baseUrl
-        ? `${baseUrl.replace(/\/$/, '')}/webhook/${event.destinationPath.replace(/^\//, '')}`
+        ? `${baseUrl.replace(/\/+$/, '')}/webhook/${webhookPath}`
         : undefined);
     if (!url) {
       throw new PermanentOutboxError(
-        `Neither ${event.destination} nor N8N_BASE_URL is configured`,
+        sharedBaseDestination
+          ? 'N8N_BASE_URL is not configured'
+          : `Neither ${event.destination} nor N8N_BASE_URL is configured`,
       );
     }
 
@@ -251,10 +269,13 @@ export class OutboxPublisher {
       try {
         const allowLocalInfra =
           this.config.get<string>('ALLOW_LOCAL_INFRA_IN_PRODUCTION') === 'true';
+        const urlConfigKey = sharedBaseDestination
+          ? 'N8N_BASE_URL'
+          : event.destination;
         if (allowLocalInfra && url.startsWith('http://')) {
-          assertPrivateN8nServiceUrl(url, event.destination);
+          assertPrivateN8nServiceUrl(url, urlConfigKey);
         } else {
-          assertUrlUsesScheme(url, 'https:', event.destination);
+          assertUrlUsesScheme(url, 'https:', urlConfigKey);
         }
       } catch (error) {
         throw new PermanentOutboxError(
