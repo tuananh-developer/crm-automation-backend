@@ -65,6 +65,7 @@ describe('LeadIntelligenceController', () => {
       }),
       getQualificationsByLead: jest.fn().mockResolvedValue([mockQualification]),
       getLatestQualification: jest.fn().mockResolvedValue(mockQualification),
+      getQualificationByWorkflowRun: jest.fn().mockResolvedValue(mockQualification),
       triggerEnrichment: jest.fn().mockResolvedValue({
         workflowRunId: 'wf-run-123',
         status: 'PENDING',
@@ -167,6 +168,21 @@ describe('LeadIntelligenceController', () => {
       actor,
     );
     expect(result?.id).toBe('qual-123');
+  });
+
+  it('should get qualification for the exact workflow run', async () => {
+    const result = await controller.getQualificationByWorkflowRun(
+      'lead-123',
+      'wf-run-123',
+      actor,
+    );
+
+    expect(service.getQualificationByWorkflowRun).toHaveBeenCalledWith(
+      'lead-123',
+      'wf-run-123',
+      actor,
+    );
+    expect(result?.workflowRunId).toBe('wf-run-123');
   });
 
   it('should return mock enrichment data via service', () => {
