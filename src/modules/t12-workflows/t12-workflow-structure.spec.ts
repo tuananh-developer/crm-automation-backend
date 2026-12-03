@@ -412,10 +412,12 @@ describe('Tuấn Anh T12 workflow exports', () => {
     )?.parameters?.jsCode ?? '';
 
     expect(parser).toContain(
-      'The backend DTO rejects status; persistence initializes it to PENDING_CONFIRMATION.',
+      'requiresConfirmation: item.requiresConfirmation !== false',
     );
-    expect(parser).toContain('requiresConfirmation:a.requiresConfirmation!==false');
-    expect(parser).not.toMatch(/,status\\s*:/);
+    expect(parser).toContain('function mergeFindings(modelFindings, transcriptFindings)');
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'decision')");
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'risk')");
+    expect(parser).not.toMatch(/status\\s*:/);
   });
 
   it('uses n8n execution metadata in every WF11 backend callback', () => {
