@@ -824,8 +824,8 @@ export class NextBestActionsService {
 
       return {
         workflowRunId: run.id,
-        status: run.status,
-        ...humanReview,
+        workflowStatus: run.status,
+        humanReview,
       };
     });
   }
