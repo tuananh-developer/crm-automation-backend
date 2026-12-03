@@ -115,6 +115,23 @@ describe('Tuấn Anh T12 workflow exports', () => {
     },
   );
 
+  it('does not auto-apply incomplete phone numbers in WF08', () => {
+    const workflow = readWorkflow(
+      'integrations/n8n/workflows/uc10-ai-crm-data-cleaning.json',
+    );
+    const code = workflow.nodes.find(
+      (node) => node.name === 'Code: Detect Deterministic Issues',
+    )?.parameters?.jsCode ?? '';
+
+    expect(code).toContain('const digitCount=digitsOnly.length;');
+    expect(code).toContain('assessPhone(lead.phone).normalizedPhone');
+    expect(code).not.toContain('key.length>=8');
+    expect(code).toContain('isNanpNumber?digitCount===11');
+    expect(code).toContain("add(lead,'phone','INVALID_PHONE','HIGH',lead.phone,null");
+    expect(code).toContain("add(lead,'phone','INCONSISTENT_PHONE','LOW',lead.phone,assessment.normalizedPhone");
+    expect(code).not.toContain('cleaned.length>=9');
+  });
+
   it('provides synthetic trigger/request fixtures for all five owned workflows', () => {
     const wf01 = readFixture<{
       eventType: string;
