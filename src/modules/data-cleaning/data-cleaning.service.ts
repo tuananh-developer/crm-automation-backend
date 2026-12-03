@@ -15,6 +15,7 @@ import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import { Notification } from '../notifications/entities/notification.entity.js';
 import { NotificationType } from '../notifications/enums/notification.enum.js';
+import { assessPhoneNormalization } from './phone-normalization.util.js';
 import { RabbitMQService } from '../../infrastructure/rabbitmq/rabbitmq.service.js';
 import { CRM_EVENTS } from '../../infrastructure/rabbitmq/rabbitmq.constants.js';
 import { UserRole } from '../users/enums/user.enum.js';
@@ -355,9 +356,25 @@ export class DataCleaningService {
       }
 
       if (lead.phone) {
-        const rawPhone = lead.phone.trim();
-        const cleanedDigits = rawPhone.replace(/[^0-9+]/g, '');
-        if (rawPhone !== cleanedDigits && cleanedDigits.length >= 9) {
+        const assessment = assessPhoneNormalization(lead.phone);
+        if (!assessment.isPlausible) {
+          findings.push({
+            id: randomUUID(),
+            recordType: 'Lead',
+            recordId: lead.id,
+            leadIdentifier: leadIdent,
+            fieldName: 'phone',
+            issueType: 'INVALID_PHONE',
+            severity: 'HIGH',
+            currentValue: lead.phone,
+            proposedValue: null,
+            confidence: 1,
+            reason: assessment.reason,
+            safeToApply: false,
+            requiresHumanApproval: true,
+            source: 'DETERMINISTIC',
+          });
+        } else if (lead.phone !== assessment.normalizedValue) {
           findings.push({
             id: randomUUID(),
             recordType: 'Lead',
@@ -366,13 +383,14 @@ export class DataCleaningService {
             fieldName: 'phone',
             issueType: 'INCONSISTENT_PHONE',
             severity: 'LOW',
-            currentValue: rawPhone,
-            proposedValue: cleanedDigits,
+            currentValue: lead.phone,
+            proposedValue: assessment.normalizedValue,
             confidence: 0.92,
             reason:
-              'Phone contains formatting noise or symbols. Normalized to clean dialable digits.',
+              'Phone formatting can be normalized without changing its digits.',
             safeToApply: true,
             requiresHumanApproval: true,
+            source: 'DETERMINISTIC',
           });
         }
       }
