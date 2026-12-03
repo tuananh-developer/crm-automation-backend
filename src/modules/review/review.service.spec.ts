@@ -156,6 +156,7 @@ describe('ReviewService', () => {
       findOne: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
       find: jest.fn(),
     };
 
@@ -495,14 +496,28 @@ describe('ReviewService', () => {
       jest.clearAllMocks();
     });
 
-    it('should start a review task successfully', async () => {
+    it('should start a review task with a partial update that preserves lead_id', async () => {
+      // Reproduce the production hydration edge case: the relation is loaded,
+      // but the scalar FK is missing from this entity snapshot.
       (reviewTaskRepository.findOne as jest.Mock).mockImplementation(() =>
-        Promise.resolve({ ...mockAssignedReviewTask }),
+        Promise.resolve({
+          ...mockAssignedReviewTask,
+          leadId: undefined,
+        }),
       );
 
       const result = await service.start('review-task-123', actor);
 
+      expect(reviewTaskRepository.update).toHaveBeenCalledWith(
+        { id: 'review-task-123' },
+        {
+          status: ReviewStatus.IN_REVIEW,
+          startedAt: expect.any(Date),
+        },
+      );
+      expect(reviewTaskRepository.save).not.toHaveBeenCalled();
       expect(result.status).toBe(ReviewStatus.IN_REVIEW);
+      expect(result.leadId).toBe('lead-123');
       expect(result.startedAt).toBeInstanceOf(Date);
     });
 
