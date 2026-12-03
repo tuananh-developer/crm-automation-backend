@@ -1,5 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { OutboxTransport } from '../../infrastructure/rabbitmq/entities/outbox-event.entity.js';
 import { N8nWorkflowDispatchService } from './n8n-workflow-dispatch.service.js';
 
 describe('N8nWorkflowDispatchService', () => {
@@ -18,8 +19,8 @@ describe('N8nWorkflowDispatchService', () => {
 
   beforeEach(() => {
     recordRepository = {
-      create: jest.fn((record) => record),
-      save: jest.fn(async (record) => record),
+      create: jest.fn((record: unknown) => record),
+      save: jest.fn(async (record: unknown) => record),
     };
     manager = {
       getRepository: jest.fn().mockReturnValue(recordRepository),
@@ -38,7 +39,7 @@ describe('N8nWorkflowDispatchService', () => {
     );
 
     expect(event).toMatchObject({
-      transport: 'HTTP',
+      transport: OutboxTransport.HTTP,
       destination: 'N8N_BASE_URL',
       destinationPath: workflowPath,
       payload,
