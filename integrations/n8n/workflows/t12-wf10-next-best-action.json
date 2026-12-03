@@ -441,7 +441,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { workflowRunId: $node['Code: Validate Action'].json.workflowRunId, entityType: $node['Code: Validate Action'].json.entityType, entityId: $node['Code: Validate Action'].json.entityId, recommendationId: $node['HTTP Request: Save Recommendation'].json.recommendationId || $node['HTTP Request: Save Recommendation'].json.data?.id, n8nExecutionId: $node['Code: Validate Action'].json.n8nExecutionId, idempotencyKey: $node['Code: Validate Action'].json.workflowRunId } }}"
+        "jsonBody": "={{ { workflowRunId: $node['Code: Validate Action'].json.workflowRunId, entityType: $node['Code: Validate Action'].json.entityType, entityId: $node['Code: Validate Action'].json.entityId, recommendationId: $node['HTTP Request: Save Recommendation'].json.recommendationId || $node['HTTP Request: Save Recommendation'].json.data?.id, n8nExecutionId: $('Code: Validate Entity Reference').first().json.n8nExecutionId, idempotencyKey: $node['Code: Validate Action'].json.workflowRunId } }}"
       },
       "id": "1ccdffaa-2fc7-498b-84bd-4ee41b10e2a8",
       "name": "HTTP Request: Create Review and Notification",
