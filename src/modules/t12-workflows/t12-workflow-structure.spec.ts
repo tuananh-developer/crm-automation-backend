@@ -362,6 +362,13 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('routes WF11 failures to the shared error handler', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    expect(wf11.settings?.errorWorkflow).toBe('T12 Shared Error Handler');
+  });
+
   it('keeps execution identity in the WF10 and WF11 lease-renewing context URLs', () => {
     const wf10 = readWorkflow(
       'integrations/n8n/workflows/t12-wf10-next-best-action.json',
