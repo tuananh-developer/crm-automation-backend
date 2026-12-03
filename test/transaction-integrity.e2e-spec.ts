@@ -307,6 +307,7 @@ describe('Critical transaction integrity (PostgreSQL E2E)', () => {
             reason: 'Normalize phone formatting',
             safeToApply: true,
             requiresHumanApproval: true,
+            source: 'DETERMINISTIC',
           },
         ],
       });
@@ -323,6 +324,7 @@ describe('Critical transaction integrity (PostgreSQL E2E)', () => {
           id: findingId,
           recordId: leadId,
           fieldName: 'phone',
+          source: 'DETERMINISTIC',
         }),
       ]),
     );
