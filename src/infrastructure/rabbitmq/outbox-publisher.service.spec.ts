@@ -146,6 +146,43 @@ describe('OutboxPublisher', () => {
     fetchSpy.mockRestore();
   });
 
+  it('delivers legacy WF10 outbox rows through the shared N8N_BASE_URL', async () => {
+    const httpEvent = {
+      ...event,
+      transport: OutboxTransport.HTTP,
+      destination: 'N8N_WF10_WEBHOOK_URL',
+      destinationPath: 'internal/t12-wf10-next-best-action',
+      payload: { entityType: 'Lead', entityId: 'lead-1' },
+    };
+    manager.query.mockResolvedValueOnce([httpEvent]);
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+    } as Response);
+    const config = {
+      get: jest.fn((key: string) => {
+        if (key === 'N8N_WF10_WEBHOOK_URL') return 'https://old-host.example/old-path';
+        if (key === 'N8N_BASE_URL') return 'https://n8n.example';
+        if (key === 'N8N_API_KEY') return 'test-n8n-secret';
+        return undefined;
+      }),
+    };
+    publisher = new OutboxPublisher(
+      dataSource as DataSource,
+      rabbitmq as RabbitMQService,
+      config as unknown as ConfigService,
+    );
+
+    await publisher.publishPendingEvents();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://n8n.example/webhook/internal/t12-wf10-next-best-action',
+      expect.anything(),
+    );
+    expect(config.get).not.toHaveBeenCalledWith('N8N_WF10_WEBHOOK_URL');
+    fetchSpy.mockRestore();
+  });
+
   it('dispatches allowlisted WF09 HTTP outbox events and updates WorkflowRun to RUNNING', async () => {
     const workflowRunId = '22222222-2222-2222-2222-222222222222';
     const httpEvent = {
