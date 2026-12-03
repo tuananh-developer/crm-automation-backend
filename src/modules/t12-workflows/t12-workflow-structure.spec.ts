@@ -342,6 +342,47 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('extracts explicit Decision and Risk transcript labels as structured findings', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+    const start = parser.indexOf('function findingText');
+    const end = parser.indexOf('const ai =');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const helpersSource = parser.slice(start, end);
+    const createHelpers = compileFunction(
+      helpersSource + '\\nreturn { normalizeFindings, extractTranscriptFindings };',
+    ) as unknown as () => {
+      normalizeFindings: (items: unknown[], kind: string) => unknown[];
+      extractTranscriptFindings: (transcript: string, kind: string) => unknown[];
+    };
+    const helpers = createHelpers();
+    const transcript = [
+      'Decision: Both parties agreed to prepare a technical proposal.',
+      '',
+      'Risk: The ERP vendor has not confirmed API compatibility.',
+      'The project may be delayed until compatibility is verified.',
+    ].join('\\n');
+
+    expect(helpers.normalizeFindings([{}, [], { text: '' }], 'decision')).toEqual([]);
+    expect(helpers.extractTranscriptFindings(transcript, 'decision')).toEqual([
+      {
+        text: 'Both parties agreed to prepare a technical proposal.',
+        evidence: 'Decision: Both parties agreed to prepare a technical proposal.',
+      },
+    ]);
+    expect(helpers.extractTranscriptFindings(transcript, 'risk')).toEqual([
+      {
+        text: 'The ERP vendor has not confirmed API compatibility. The project may be delayed until compatibility is verified.',
+        evidence: 'Risk: The ERP vendor has not confirmed API compatibility. The project may be delayed until compatibility is verified.',
+      },
+    ]);
+  });
+
   it('recovers explicit decision and risk labels when AI returns empty findings', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
