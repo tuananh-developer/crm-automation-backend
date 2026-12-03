@@ -16,9 +16,6 @@ describe('validateEnvironmentConfiguration', () => {
     N8N_WEBHOOK_SECRET: 'n8n-webhook-secret-' + 'c'.repeat(40),
     N8N_ENCRYPTION_KEY: 'n8n-encryption-secret-' + 'd'.repeat(40),
     N8N_BASE_URL: 'https://n8n.example.test',
-    N8N_WF10_WEBHOOK_URL: '',
-    N8N_WF11_WEBHOOK_URL: '',
-    N8N_WF12_WEBHOOK_URL: '',
   });
 
   const privateComposeProductionEnvironment = () => ({
@@ -166,13 +163,12 @@ describe('validateEnvironmentConfiguration', () => {
     );
   });
 
-  it('requires HTTPS for every configured public n8n production URL', () => {
+  it('requires HTTPS for the shared n8n base URL in managed production', () => {
     const environment = productionEnvironment();
-    environment.N8N_WF11_WEBHOOK_URL =
-      'http://n8n.example.test/webhook/sales-meeting';
+    environment.N8N_BASE_URL = 'http://n8n.example.test:5678';
 
     expect(() => validateEnvironmentConfiguration(environment)).toThrow(
-      'N8N_WF11_WEBHOOK_URL must use https in production',
+      'N8N_BASE_URL must use https in production',
     );
   });
 

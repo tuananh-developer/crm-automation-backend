@@ -611,7 +611,7 @@ describe('SalesMeetingsService persistence idempotency', () => {
     expect(repositories.SalesMeeting.save).toHaveBeenCalled();
     expect(dispatcher.enqueue).toHaveBeenCalledWith(
       manager,
-      'N8N_WF11_WEBHOOK_URL',
+      'N8N_BASE_URL',
       'internal/t12-wf11-sales-meeting',
       expect.objectContaining({
         meetingId: 'meeting-1',

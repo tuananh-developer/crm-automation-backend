@@ -183,7 +183,7 @@ export class NextBestActionsService {
 
         await this.dispatcher.enqueue(
           manager,
-          'N8N_WF10_WEBHOOK_URL',
+          'N8N_BASE_URL',
           'internal/t12-wf10-next-best-action',
           {
             entityType: dto.entityType,

@@ -245,7 +245,7 @@ export class SalesMeetingsService {
 
         await this.dispatcher.enqueue(
           manager,
-          'N8N_WF11_WEBHOOK_URL',
+          'N8N_BASE_URL',
           'internal/t12-wf11-sales-meeting',
           {
             meetingId: meeting.id,

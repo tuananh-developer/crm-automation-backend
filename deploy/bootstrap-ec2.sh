@@ -177,11 +177,10 @@ N8N_API_KEY=$N8N_API_KEY
 N8N_WEBHOOK_SECRET=$N8N_WEBHOOK_SECRET
 N8N_ENCRYPTION_KEY=$N8N_ENCRYPTION_KEY
 
+# Shared n8n service base for WF10/WF11/WF12; Backend appends each webhook path.
 N8N_BASE_URL=http://n8n:5678
+# Separate base used by N8nClientService for other n8n webhook triggers.
 N8N_WEBHOOK_BASE_URL=http://n8n:5678/webhook
-N8N_WF10_WEBHOOK_URL=
-N8N_WF11_WEBHOOK_URL=
-N8N_WF12_WEBHOOK_URL=
 
 AI_PROVIDER=$AI_PROVIDER
 AI_API_FORMAT=$AI_API_FORMAT

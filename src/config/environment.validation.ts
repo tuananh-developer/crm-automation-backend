@@ -65,9 +65,6 @@ export function assertUrlUsesScheme(
 
 const PRODUCTION_N8N_URL_KEYS = [
   'N8N_BASE_URL',
-  'N8N_WF10_WEBHOOK_URL',
-  'N8N_WF11_WEBHOOK_URL',
-  'N8N_WF12_WEBHOOK_URL',
   'N8N_WEBHOOK_BASE_URL',
 ] as const;
 
