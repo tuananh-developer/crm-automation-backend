@@ -26,6 +26,7 @@ WF08's AI prompt receives only company/profile fields and duplicate-candidate ID
 User routes:
 
 - `POST /api/v1/next-best-actions/requests` (JWT + `Idempotency-Key`)
+- `GET /api/v1/next-best-actions/requests/:workflowRunId` (JWT + Lead owner/Customer creator/Admin scoped; returns the live WorkflowRun status and persisted result IDs)
 - `GET /api/v1/next-best-actions/:recommendationId` (owner/Admin scoped)
 
 Internal n8n routes (`N8nAuthGuard`):

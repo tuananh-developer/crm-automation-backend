@@ -615,6 +615,67 @@ export class NextBestActionsService {
     });
   }
 
+  /**
+   * Read the current WF10 run state for its authorized Lead/Customer owner.
+   * This is the browser-facing source of truth; it never exposes machine-only
+   * workflow endpoints or data from another user's records.
+   */
+  async getRequestStatus(workflowRunId: string, actor: AuthenticatedUser) {
+    const run = await this.workflowRuns.findOne({
+      where: { id: workflowRunId, workflowName: WF10_NAME },
+    });
+    if (!run) {
+      throw new NotFoundException('Next Best Action request not found');
+    }
+
+    if (actor.role !== UserRole.ADMIN) {
+      if (run.leadId) {
+        const lead = await this.leads.findOne({
+          where: { id: run.leadId },
+          select: { id: true, ownerId: true },
+        });
+        if (!lead || lead.ownerId !== actor.id) {
+          throw new NotFoundException('Next Best Action request not found');
+        }
+      } else if (run.customerId) {
+        const customer = await this.customers.findOne({
+          where: { id: run.customerId },
+          select: { id: true, createdBy: true },
+        });
+        if (!customer || customer.createdBy !== actor.id) {
+          throw new NotFoundException('Next Best Action request not found');
+        }
+      } else {
+        throw new NotFoundException('Next Best Action request not found');
+      }
+    }
+
+    const output = run.outputPayload ?? {};
+    const recommendationId =
+      typeof output.recommendationId === 'string' &&
+      output.recommendationId.trim().length > 0
+        ? output.recommendationId
+        : null;
+    const reviewTaskId =
+      typeof output.reviewTaskId === 'string' &&
+      output.reviewTaskId.trim().length > 0
+        ? output.reviewTaskId
+        : null;
+
+    return {
+      workflowRunId: run.id,
+      status: run.status,
+      recommendationId,
+      reviewTaskId,
+      notificationFound:
+        typeof output.notificationFound === 'boolean'
+          ? output.notificationFound
+          : null,
+      errorMessage: run.errorMessage ?? null,
+      finishedAt: run.finishedAt ?? null,
+    };
+  }
+
   async getRecommendation(recommendationId: string, actor: AuthenticatedUser) {
     const recommendation = await this.recommendations.findOne({
       where: { id: recommendationId },
