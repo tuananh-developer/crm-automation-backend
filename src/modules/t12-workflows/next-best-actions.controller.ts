@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import { StartNextBestActionDto } from './dto/index.js';
+import { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
 import { NextBestActionsService } from './next-best-actions.service.js';
 
 @ApiTags('Next Best Actions')
@@ -44,6 +46,25 @@ export class NextBestActionsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.service.getRequestStatus(workflowRunId, actor);
+  }
+
+  @Patch('requests/:workflowRunId/review')
+  @ApiOperation({
+    summary: 'Resolve the human review for a Customer WF10 request',
+    description:
+      'Records an authorized Customer owner/Admin decision. Approval does not execute the suggested CRM actions.',
+  })
+  @ApiBody({ type: ResolveReviewTaskDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer WF10 recommendation review recorded.',
+  })
+  resolveCustomerRequestReview(
+    @Param('workflowRunId', ParseUUIDPipe) workflowRunId: string,
+    @Body() dto: ResolveReviewTaskDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.service.resolveCustomerReviewRequest(workflowRunId, dto, actor);
   }
 
   @Get(':recommendationId')
