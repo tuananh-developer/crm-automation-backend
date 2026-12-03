@@ -128,7 +128,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(code).not.toContain('key.length>=8');
     expect(code).toContain('isNanpNumber?digitCount===11');
     expect(code).toContain("add(lead,'phone','INVALID_PHONE','HIGH',lead.phone,null");
-    expect(code).toContain("add(lead,'phone','INCONSISTENT_PHONE','LOW',lead.phone,normalizedPhone");
+    expect(code).toContain("add(lead,'phone','INCONSISTENT_PHONE','LOW',lead.phone,assessment.normalizedPhone");
     expect(code).not.toContain('cleaned.length>=9');
   });
 
