@@ -140,7 +140,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
     ).toContain("Code: Validate Entity Reference");
     expect(
       profile?.parameters?.bodyParameters?.parameters?.[3]?.value,
-    ).toContain('$exec.id');
+    ).toContain('$execution.id');
   });
 
   it('does not auto-apply incomplete phone numbers in WF08', () => {
@@ -346,12 +346,12 @@ describe('Tuấn Anh T12 workflow exports', () => {
     const callback = workflow.nodes.find(
       (node) => node.name === 'Code: Validate Action',
     )?.parameters?.jsCode ?? '';
-    expect(callback).toContain('n8nExecutionId:String($exec.id)');
+    expect(callback).toContain('n8nExecutionId:String($execution.id)');
 
     const review = workflow.nodes.find(
       (node) => node.name === 'HTTP Request: Create Review and Notification',
     );
-    expect(review?.parameters?.jsonBody).toContain('n8nExecutionId: String($exec.id)');
+    expect(review?.parameters?.jsonBody).toContain('n8nExecutionId: String($execution.id)');
 
     const trueBranch =
       workflow.connections['IF: Human Approval Required']?.main?.[0] ?? [];
