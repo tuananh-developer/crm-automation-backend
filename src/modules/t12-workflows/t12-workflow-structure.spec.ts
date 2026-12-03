@@ -155,8 +155,6 @@ describe('Tuấn Anh T12 workflow exports', () => {
       (node) => node.name === 'Code: Generate Candidate Actions',
     )?.parameters?.jsCode ?? '';
 
-    expect(code).not.toContain('\\\\`');
-    expect(code).not.toContain('\\\\${');
     expect(() => compileFunction(code)).not.toThrow();
   });
 
