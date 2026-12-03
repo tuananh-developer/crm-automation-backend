@@ -534,7 +534,8 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "saveExecutionProgress": true
+    "saveExecutionProgress": true,
+    "errorWorkflow": "T12 Shared Error Handler"
   },
   "staticData": null,
   "pinData": {},
