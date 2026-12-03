@@ -1,11 +1,10 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
-import { Customer } from '../customers/entities/customer.entity.js';
 import { NextBestActionRecommendation } from './entities/next-best-action-recommendation.entity.js';
 import { NextBestActionsService, WF10_NAME } from './next-best-actions.service.js';
 import { ReviewDecision } from '../review/enums/review.enum.js';
-import { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
+import type { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { UserRole } from '../users/enums/user.enum.js';
@@ -52,7 +51,7 @@ describe('NextBestActionsService Customer human review', () => {
     };
     const runRepository = {
       findOne: jest.fn().mockResolvedValue(run),
-      save: jest.fn().mockImplementation(async (value: WorkflowRun) => value),
+      save: jest.fn().mockImplementation((value: WorkflowRun) => value),
     };
     const customerRepository = {
       findOne: jest.fn().mockResolvedValue({ id: customerId, createdBy: ownerId }),
@@ -61,11 +60,11 @@ describe('NextBestActionsService Customer human review', () => {
       findOne: jest.fn().mockResolvedValue(recommendation),
       save: jest
         .fn()
-        .mockImplementation(async (value: NextBestActionRecommendation) => value),
+        .mockImplementation((value: NextBestActionRecommendation) => value),
     };
     const auditLogRepository = {
       create: jest.fn().mockImplementation((value: Partial<AuditLog>) => value),
-      save: jest.fn().mockImplementation(async (value: AuditLog) => value),
+      save: jest.fn().mockImplementation((value: AuditLog) => value),
     };
 
     const manager = {
@@ -83,7 +82,7 @@ describe('NextBestActionsService Customer human review', () => {
     };
     const dataSource = {
       transaction: jest.fn().mockImplementation(
-        async (callback: (transactionManager: typeof manager) => Promise<unknown>) =>
+        (callback: (transactionManager: typeof manager) => Promise<unknown>) =>
           callback(manager),
       ),
     };
@@ -134,12 +133,14 @@ describe('NextBestActionsService Customer human review', () => {
 
     expect(result).toMatchObject({
       workflowRunId,
-      status: WorkflowStatus.SUCCESS,
-      recommendationId: harness.recommendation.id,
-      reviewTaskId: null,
-      decision: ReviewDecision.APPROVE,
-      recommendationStatus: 'APPROVED',
-      reviewerId: ownerId,
+      workflowStatus: WorkflowStatus.SUCCESS,
+      humanReview: {
+        recommendationId: harness.recommendation.id,
+        reviewTaskId: null,
+        decision: ReviewDecision.APPROVE,
+        recommendationStatus: 'APPROVED',
+        reviewerId: ownerId,
+      },
     });
     expect(harness.recommendationRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'APPROVED' }),
@@ -173,7 +174,7 @@ describe('NextBestActionsService Customer human review', () => {
         {
           decision,
           reviewComment: 'Reviewer feedback',
-        } as ResolveReviewTaskDto,
+        },
         reviewer,
       );
       expect(harness.recommendationRepository.save).toHaveBeenCalledWith(
@@ -195,7 +196,7 @@ describe('NextBestActionsService Customer human review', () => {
         {
           decision: ReviewDecision.APPROVE,
           reviewComment: 'Approved',
-        } as ResolveReviewTaskDto,
+        },
         reviewer,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
@@ -216,7 +217,7 @@ describe('NextBestActionsService Customer human review', () => {
         {
           decision: ReviewDecision.APPROVE,
           reviewComment: 'Approved',
-        } as ResolveReviewTaskDto,
+        },
         reviewer,
       ),
     ).rejects.toBeInstanceOf(ConflictException);
