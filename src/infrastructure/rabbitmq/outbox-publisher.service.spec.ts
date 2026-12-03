@@ -95,7 +95,7 @@ describe('OutboxPublisher', () => {
     const httpEvent = {
       ...event,
       transport: OutboxTransport.HTTP,
-      destination: 'N8N_WF10_WEBHOOK_URL',
+      destination: 'N8N_BASE_URL',
       destinationPath: 'internal/t12-wf10-next-best-action',
       payload: { workflowRunId, entityType: 'Lead', entityId: 'lead-1' },
     };
@@ -112,8 +112,8 @@ describe('OutboxPublisher', () => {
     } as Response);
     const config = {
       get: jest.fn((key: string) => {
-        if (key === 'N8N_WF10_WEBHOOK_URL') {
-          return 'https://n8n.example/webhook/internal/t12-wf10-next-best-action';
+        if (key === 'N8N_BASE_URL') {
+          return 'https://n8n.example';
         }
         if (key === 'N8N_API_KEY') return 'test-n8n-secret';
         return undefined;
@@ -315,7 +315,7 @@ describe('OutboxPublisher', () => {
     const httpEvent = {
       ...event,
       transport: OutboxTransport.HTTP,
-      destination: 'N8N_WF10_WEBHOOK_URL',
+      destination: 'N8N_BASE_URL',
       destinationPath: 'internal/t12-wf10-next-best-action',
       payload: { workflowRunId, entityType: 'Lead', entityId: 'lead-1' },
     };
@@ -327,7 +327,7 @@ describe('OutboxPublisher', () => {
     const config = {
       get: jest.fn((key: string) => {
         if (key === 'NODE_ENV') return 'production';
-        if (key === 'N8N_WF10_WEBHOOK_URL') return 'http://n8n.example/webhook';
+        if (key === 'N8N_BASE_URL') return 'http://n8n.example:5678';
         if (key === 'N8N_API_KEY') return 'test-n8n-secret';
         return undefined;
       }),
@@ -356,7 +356,7 @@ describe('OutboxPublisher', () => {
     const httpEvent = {
       ...event,
       transport: OutboxTransport.HTTP,
-      destination: 'N8N_WF10_WEBHOOK_URL',
+      destination: 'N8N_BASE_URL',
       destinationPath: 'internal/t12-wf10-next-best-action',
       payload: { workflowRunId, entityType: 'Lead', entityId: 'lead-1' },
     };
@@ -410,7 +410,7 @@ describe('OutboxPublisher', () => {
     const httpEvent = {
       ...event,
       transport: OutboxTransport.HTTP,
-      destination: 'N8N_WF10_WEBHOOK_URL',
+      destination: 'N8N_BASE_URL',
       destinationPath: 'internal/t12-wf10-next-best-action',
       payload: {
         workflowRunId: 'workflow-1',
@@ -456,7 +456,7 @@ describe('OutboxPublisher', () => {
     const httpEvent = {
       ...event,
       transport: OutboxTransport.HTTP,
-      destination: 'N8N_WF11_WEBHOOK_URL',
+      destination: 'N8N_BASE_URL',
       destinationPath: 'internal/t12-wf11-sales-meeting',
       payload: { workflowRunId, transcript: 'Sensitive meeting transcript' },
     };
@@ -468,8 +468,8 @@ describe('OutboxPublisher', () => {
     const config = {
       get: jest.fn((key: string) => {
         if (key === 'NODE_ENV') return 'production';
-        if (key === 'N8N_WF11_WEBHOOK_URL')
-          return 'https://n8n.example/webhook';
+        if (key === 'N8N_BASE_URL')
+          return 'https://n8n.example';
         if (key === 'N8N_API_KEY') return 'test-n8n-secret';
         return undefined;
       }),
