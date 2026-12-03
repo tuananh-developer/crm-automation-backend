@@ -132,6 +132,10 @@ function safeFilename(value) {
   return value.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 100);
 }
 
+function isArchivedWorkflow(workflow) {
+  return workflow?.isArchived === true || workflow?.archived === true;
+}
+
 function findCredentialForNode(node, currentNode, availableCredentials) {
   const resolved = {};
   const unresolved = [];
@@ -304,7 +308,11 @@ async function main() {
   const knownIds = new Set();
 
   for (const listed of listedWorkflows) {
+    // Keep archived workflow IDs recognizable for existing references, but do
+    // not let archived entries block a sync of the current, non-archived flow.
     knownIds.add(String(listed.id));
+    if (isArchivedWorkflow(listed)) continue;
+
     const matches = workflowsByName.get(listed.name) || [];
     matches.push(listed);
     workflowsByName.set(listed.name, matches);
@@ -316,8 +324,9 @@ async function main() {
     }
   }
 
+  const archivedWorkflowCount = listedWorkflows.filter(isArchivedWorkflow).length;
   console.log(
-    `Found ${repositoryWorkflows.length} repository workflows, ${listedWorkflows.length} n8n workflows and ${credentials.length} credential records.`,
+    `Found ${repositoryWorkflows.length} repository workflows, ${listedWorkflows.length} n8n workflows (${archivedWorkflowCount} archived; archived entries are ignored for name matching) and ${credentials.length} credential records.`,
   );
 
   let created = 0;
