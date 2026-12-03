@@ -172,8 +172,8 @@ export class DataCleaningService {
         emailMap.get(cleanEmail)!.push(lead);
       }
       if (lead.phone) {
-        const cleanPhone = lead.phone.replace(/[^0-9+]/g, '');
-        if (cleanPhone.length >= 8) {
+        const cleanPhone = assessPhoneNormalization(lead.phone).normalizedValue;
+        if (cleanPhone) {
           if (!phoneMap.has(cleanPhone)) phoneMap.set(cleanPhone, []);
           phoneMap.get(cleanPhone)!.push(lead);
         }
