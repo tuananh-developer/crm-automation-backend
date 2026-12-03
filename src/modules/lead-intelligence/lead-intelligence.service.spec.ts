@@ -858,14 +858,27 @@ describe('LeadIntelligenceService', () => {
       expect(notificationsRepo.create).not.toHaveBeenCalled();
     });
 
-    it('locks the Lead row before checking for a pending review across workflow runs', async () => {
-      const pendingTask: ReviewTask = {
-        id: 'pending-task-for-lead',
+    it('locks the Lead and does not reuse a pending task from another workflow run', async () => {
+      const pendingTaskFromAnotherRun: ReviewTask = {
+        id: 'pending-task-for-another-run',
         leadId: 'lead-123',
         workflowRunId: 'another-workflow-run',
         assignedTo: 'user-owner-123',
         status: ReviewStatus.PENDING,
-        reason: 'Existing pending review',
+        reason: 'Existing pending review from another run',
+        decision: null,
+        reviewComment: null,
+        createdAt: new Date(),
+        startedAt: null,
+        resolvedAt: null,
+      };
+      const taskForCurrentRun: ReviewTask = {
+        id: 'pending-task-for-current-run',
+        leadId: 'lead-123',
+        workflowRunId: 'wf-run-123',
+        assignedTo: 'user-owner-123',
+        status: ReviewStatus.PENDING,
+        reason: 'Current qualification needs human review',
         decision: null,
         reviewComment: null,
         createdAt: new Date(),
@@ -886,7 +899,18 @@ describe('LeadIntelligenceService', () => {
       (workflowRunsRepo.save as jest.Mock).mockImplementation((run) =>
         Promise.resolve(run),
       );
-      (reviewTasksRepo.findOne as jest.Mock).mockResolvedValue(pendingTask);
+      (reviewTasksRepo.findOne as jest.Mock).mockImplementation((options) =>
+        Promise.resolve(
+          options?.where?.workflowRunId ===
+            pendingTaskFromAnotherRun.workflowRunId
+            ? pendingTaskFromAnotherRun
+            : null,
+        ),
+      );
+      (reviewTasksRepo.create as jest.Mock).mockReturnValue(taskForCurrentRun);
+      (reviewTasksRepo.save as jest.Mock).mockResolvedValue(taskForCurrentRun);
+      (notificationsRepo.create as jest.Mock).mockReturnValue({});
+      (notificationsRepo.save as jest.Mock).mockResolvedValue({});
       (leadsRepo.save as jest.Mock).mockImplementation((lead) =>
         Promise.resolve(lead),
       );
@@ -933,9 +957,22 @@ describe('LeadIntelligenceService', () => {
         where: { id: 'lead-123' },
         lock: { mode: 'pessimistic_write' },
       });
-      expect(result.reviewTaskId).toBe(pendingTask.id);
-      expect(reviewTasksRepo.create).not.toHaveBeenCalled();
-      expect(notificationsRepo.create).not.toHaveBeenCalled();
+      expect(reviewTasksRepo.findOne).toHaveBeenCalledWith({
+        where: {
+          leadId: 'lead-123',
+          workflowRunId: 'wf-run-123',
+          status: ReviewStatus.PENDING,
+        },
+      });
+      expect(reviewTasksRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          leadId: 'lead-123',
+          workflowRunId: 'wf-run-123',
+          status: ReviewStatus.PENDING,
+        }),
+      );
+      expect(reviewTasksRepo.save).toHaveBeenCalledWith(taskForCurrentRun);
+      expect(result.reviewTaskId).toBe(taskForCurrentRun.id);
     });
   });
 
