@@ -111,7 +111,7 @@ export class NextBestActionReviewDto {
   @IsString()
   @MinLength(1)
   @MaxLength(255)
-  @Matches(/\\S/, { message: 'n8nExecutionId must not be blank' })
+  @Matches(/\S/, { message: 'n8nExecutionId must not be blank' })
   n8nExecutionId!: string;
 
   @ApiProperty({ enum: ['Lead', 'Customer'] })
@@ -223,7 +223,7 @@ export class SaveMeetingSummaryDto {
   @IsString()
   @MinLength(1)
   @MaxLength(255)
-  @Matches(/\\S/, { message: 'n8nExecutionId must not be blank' })
+  @Matches(/\S/, { message: 'n8nExecutionId must not be blank' })
   n8nExecutionId!: string;
 
   @ApiProperty({ format: 'uuid' })
@@ -302,7 +302,7 @@ export class SaveMeetingActionItemsDto {
   @IsString()
   @MinLength(1)
   @MaxLength(255)
-  @Matches(/\\S/, { message: 'n8nExecutionId must not be blank' })
+  @Matches(/\S/, { message: 'n8nExecutionId must not be blank' })
   n8nExecutionId!: string;
 
   @ApiProperty({ type: [MeetingActionItemDto] })
@@ -328,7 +328,7 @@ export class NotifyMeetingDto {
   @IsString()
   @MinLength(1)
   @MaxLength(255)
-  @Matches(/\\S/, { message: 'n8nExecutionId must not be blank' })
+  @Matches(/\S/, { message: 'n8nExecutionId must not be blank' })
   n8nExecutionId!: string;
 
   @ApiProperty({ format: 'uuid' })
