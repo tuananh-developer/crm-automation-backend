@@ -342,6 +342,21 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('sends only backend-supported action item fields from WF11', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+
+    expect(parser).toContain(
+      'The backend DTO rejects status; persistence initializes it to PENDING_CONFIRMATION.',
+    );
+    expect(parser).toContain('requiresConfirmation:a.requiresConfirmation!==false');
+    expect(parser).not.toMatch(/,status\\s*:/);
+  });
+
   it('uses n8n execution metadata in every WF11 backend callback', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
