@@ -336,8 +336,9 @@ describe('Tuấn Anh T12 workflow exports', () => {
       'HTTP Request: Notify Owner and Attendees',
     ]) {
       const node = wf11.nodes.find((item) => item.name === name);
-      expect(node?.parameters?.jsonBody).toContain('workflowRunId');
-      expect(node?.parameters?.jsonBody).toContain('n8nExecutionId');
+      const bodyConfiguration = JSON.stringify(node?.parameters ?? {});
+      expect(bodyConfiguration).toContain('workflowRunId');
+      expect(bodyConfiguration).toContain('n8nExecutionId');
     }
   });
 
@@ -362,7 +363,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
-  it('serializes every WF11 HTTP Request JSON body before n8n parses it', () => {
+  it('returns native objects from every WF11 HTTP Request JSON body expression', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
     );
@@ -374,8 +375,9 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
     expect(jsonBodyNodes).toHaveLength(5);
     for (const node of jsonBodyNodes) {
-      expect(node.parameters?.jsonBody).toMatch(/^=\{\{\s*JSON\.stringify\(/);
-      expect(node.parameters?.jsonBody).toMatch(/\)\s*\}\}$/);
+      expect(node.parameters?.jsonBody).toMatch(/^=\{\{\s*(?:\(|\(\(\)\s*=>)/);
+      expect(node.parameters?.jsonBody).not.toContain('JSON.stringify');
+      expect(node.parameters?.jsonBody).toMatch(/\}\}$/);
     }
   });
 
