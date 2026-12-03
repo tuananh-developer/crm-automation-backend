@@ -11,6 +11,8 @@ export type IssueType =
 
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
+export type DataCleaningFindingSource = 'DETERMINISTIC' | 'AI_SUGGESTION';
+
 export interface DataCleaningFinding {
   id: string;
   recordType: 'Lead';
@@ -25,6 +27,8 @@ export interface DataCleaningFinding {
   reason: string;
   safeToApply: boolean;
   requiresHumanApproval: boolean;
+  /** Identifies whether a finding was produced by deterministic rules or an AI suggestion. */
+  source?: DataCleaningFindingSource;
 }
 
 export interface DataCleaningSummary {
