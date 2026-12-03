@@ -12,7 +12,10 @@
       "name": "RabbitMQ Trigger",
       "type": "n8n-nodes-base.rabbitmqTrigger",
       "typeVersion": 1,
-      "position": [100, 300],
+      "position": [
+        100,
+        300
+      ],
       "credentials": {
         "rabbitmq": {
           "id": "CONFIGURE_AFTER_IMPORT",
@@ -28,7 +31,10 @@
       "name": "Code: Normalize Event",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [320, 300]
+      "position": [
+        320,
+        300
+      ]
     },
     {
       "parameters": {
@@ -40,16 +46,14 @@
             {
               "name": "Accept",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -59,7 +63,16 @@
       "name": "HTTP Request: Get Lead",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
-      "position": [540, 300]
+      "position": [
+        540,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -69,7 +82,10 @@
       "name": "Code: Extract Domain",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [760, 300]
+      "position": [
+        760,
+        300
+      ]
     },
     {
       "parameters": {
@@ -81,16 +97,14 @@
             {
               "name": "Accept",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -100,7 +114,16 @@
       "name": "HTTP Request: Mock Enrichment Adapter",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
-      "position": [980, 300]
+      "position": [
+        980,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -110,7 +133,10 @@
       "name": "Code: Normalize Provider Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 300]
+      "position": [
+        1200,
+        300
+      ]
     },
     {
       "parameters": {
@@ -120,7 +146,10 @@
       "name": "Code: Validate Completeness",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1420, 300]
+      "position": [
+        1420,
+        300
+      ]
     },
     {
       "parameters": {
@@ -132,10 +161,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -144,7 +169,9 @@
         "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "retryOnFail": true,
       "maxTries": 3,
@@ -153,7 +180,16 @@
       "name": "HTTP Request: Enrichment Callback",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
-      "position": [1640, 300]
+      "position": [
+        1640,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -181,7 +217,10 @@
       "name": "IF: Partial/Failed",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1860, 300]
+      "position": [
+        1860,
+        300
+      ]
     },
     {
       "parameters": {
@@ -193,10 +232,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -205,7 +240,9 @@
         "jsonBody": "={{ (() => { const val = $('Code: Validate Completeness').item.json; const leadHttp = $('HTTP Request: Get Lead').item.json || {}; const extractedLead = $('Code: Extract Domain').item.json.lead || {}; const recipientUserId = leadHttp.ownerId || leadHttp.createdBy || extractedLead.ownerId || extractedLead.createdBy || null; return JSON.stringify({ type: 'WORKFLOW_COMPLETED', title: 'Lead Enrichment Incomplete', message: 'Lead enrichment ended with status: ' + val.status + (val.errorMessage ? '. ' + val.errorMessage : ''), severity: val.status === 'FAILED' ? 'HIGH' : 'MEDIUM', leadId: val.leadId, idempotencyKey: 'notif:wf02:' + val.workflowRunId, ...(recipientUserId ? { userId: recipientUserId } : {}) }); })() }}",
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -215,7 +252,16 @@
       "name": "HTTP Request: Backend Notification",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
-      "position": [2080, 180]
+      "position": [
+        2080,
+        180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -225,7 +271,10 @@
       "name": "Code: Build Run Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2300, 300]
+      "position": [
+        2300,
+        300
+      ]
     },
     {
       "parameters": {
@@ -235,7 +284,10 @@
       "name": "Code: Finalize Execution Output",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2520, 300]
+      "position": [
+        2520,
+        300
+      ]
     }
   ],
   "connections": {
