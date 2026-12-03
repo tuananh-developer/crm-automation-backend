@@ -138,6 +138,32 @@ export class LeadIntelligenceController {
     return record ? QualificationMapper.toResponseDto(record) : null;
   }
 
+  @Get('qualifications/:leadId/workflow-runs/:workflowRunId')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Get qualification assessment for a specific workflow run',
+  })
+  @ApiParam({ name: 'leadId', description: 'UUID of the lead' })
+  @ApiParam({ name: 'workflowRunId', description: 'UUID of the qualification workflow run' })
+  @ApiResponse({
+    status: 200,
+    description: 'Qualification assessment for the requested workflow run, or null when none exists.',
+    type: QualificationResponseDto,
+  })
+  async getQualificationByWorkflowRun(
+    @Param('leadId', ParseUUIDPipe) leadId: string,
+    @Param('workflowRunId', ParseUUIDPipe) workflowRunId: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ): Promise<QualificationResponseDto | null> {
+    const record =
+      await this.leadIntelligenceService.getQualificationByWorkflowRun(
+        leadId,
+        workflowRunId,
+        user,
+      );
+    return record ? QualificationMapper.toResponseDto(record) : null;
+  }
+
   @Get('qualifications/:leadId/latest')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get latest qualification assessment for a lead' })

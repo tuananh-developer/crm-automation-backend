@@ -306,10 +306,13 @@ export class LeadIntelligenceService {
           dto.reason ||
           `AI qualification confidence (${(dto.confidence * 100).toFixed(1)}%) is below required threshold (80%). Manual review required.`;
 
-        // Check if a pending ReviewTask already exists for this lead (Idempotency Guard)
+        // A ReviewTask belongs to one WorkflowRun. Reuse only a pending task
+        // created for this exact qualification run; another run's task must
+        // never be reported as the result of this callback.
         const existingPendingTask = await repos.reviewTaskRepo.findOne({
           where: {
             leadId: lead.id,
+            workflowRunId: workflowRun.id,
             status: ReviewStatus.PENDING,
           },
         });
@@ -659,6 +662,21 @@ export class LeadIntelligenceService {
       relations: {
         workflowRun: true,
       },
+    });
+  }
+
+  async getQualificationByWorkflowRun(
+    leadId: string,
+    workflowRunId: string,
+    actor?: AuthenticatedUser,
+  ): Promise<LeadQualification | null> {
+    if (actor) {
+      await this.assertLeadAccessById(leadId, actor);
+    }
+
+    return this.qualificationsRepository.findOne({
+      where: { leadId, workflowRunId },
+      relations: { workflowRun: true },
     });
   }
 

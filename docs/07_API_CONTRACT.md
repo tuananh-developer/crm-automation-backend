@@ -40,6 +40,7 @@ Lead Intelligence trigger and history routes require JWT actor context. Sales ac
 | POST (Admin)     | `/api/v1/lead-sources`                      | Create a Lead Source; Admin role required.                                                                      |
 | POST             | `/api/v1/lead-intelligence/qualify/:leadId` | Request qualification; returns run identity.                                                                    |
 | GET              | `/api/v1/leads/:leadId/qualifications`      | List qualification history.                                                                                     |
+| GET              | `/api/v1/lead-intelligence/qualifications/:leadId/workflow-runs/:workflowRunId` | Read the qualification record tied to one exact workflow run. |
 | POST             | `/api/v1/leads/:leadId/enrichments`         | Request enrichment; canonical route.                                                                            |
 | GET              | `/api/v1/leads/:leadId/enrichments`         | List enrichment history.                                                                                        |
 | GET              | `/api/v1/leads/:leadId/enrichments/latest`  | Read latest enrichment.                                                                                         |
