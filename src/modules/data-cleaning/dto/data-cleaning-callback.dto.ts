@@ -17,6 +17,7 @@ import { Type } from 'class-transformer';
 import type {
   DataCleaningFinding,
   DataCleaningSummary,
+  DataCleaningFindingSource,
   IssueType,
   Severity,
 } from '../interfaces/data-cleaning.interface.js';
@@ -87,6 +88,14 @@ export class CleaningFindingDto implements DataCleaningFinding {
   })
   @IsBoolean()
   requiresHumanApproval!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Origin of this finding',
+    enum: ['DETERMINISTIC', 'AI_SUGGESTION'],
+  })
+  @IsOptional()
+  @IsIn(['DETERMINISTIC', 'AI_SUGGESTION'])
+  source?: DataCleaningFindingSource;
 }
 
 export class CleaningSummaryDto implements DataCleaningSummary {

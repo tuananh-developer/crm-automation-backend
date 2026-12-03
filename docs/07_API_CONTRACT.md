@@ -128,7 +128,7 @@ CustomerTask supports retention tasks from WF06, feedback escalation from WF14 a
 - `POST /api/v1/data-cleaning/scans` — create scan and publish the event.
 - `GET /api/v1/data-cleaning/scans/:workflowRunId` — scan/report summary.
 - `GET /api/v1/data-cleaning/scans/:workflowRunId/leads` — scoped Lead batch for the authenticated n8n service identity.
-- `POST /api/v1/data-cleaning/callback` — persist validated findings/report.
+- `POST /api/v1/data-cleaning/callback` — persist validated findings/report. Each finding may include an optional `source` provenance value: `DETERMINISTIC` or `AI_SUGGESTION`.
 - `POST /api/v1/data-cleaning/scans/:workflowRunId/apply` — apply selected finding IDs only after backend revalidation and required approval.
 
 Apply DTO cannot force safety/approval; the backend reloads each target and enforces allowlist, freshness, permission, transaction, idempotency and AuditLog.
