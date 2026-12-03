@@ -374,8 +374,8 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
     expect(jsonBodyNodes).toHaveLength(5);
     for (const node of jsonBodyNodes) {
-      expect(node.parameters?.jsonBody).toMatch(/^=\\{\\{\\s*JSON\\.stringify\\(/);
-      expect(node.parameters?.jsonBody).toMatch(/\\)\\s*\\}\\}$/);
+      expect(node.parameters?.jsonBody).toMatch(/^=\{\{\s*JSON\.stringify\(/);
+      expect(node.parameters?.jsonBody).toMatch(/\)\s*\}\}$/);
     }
   });
 
