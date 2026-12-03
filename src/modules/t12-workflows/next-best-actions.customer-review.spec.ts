@@ -120,10 +120,10 @@ describe('NextBestActionsService Customer human review', () => {
 
   it('records Customer approval and completes the WF10 run without executing an action', async () => {
     const harness = createHarness();
-    const dto = {
+    const dto: ResolveReviewTaskDto = {
       decision: ReviewDecision.APPROVE,
       reviewComment: 'Approved for manual follow-up',
-    } as ResolveReviewTaskDto;
+    };
 
     const result = await harness.service.resolveCustomerReviewRequest(
       workflowRunId,
