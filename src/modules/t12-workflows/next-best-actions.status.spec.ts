@@ -1,7 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
-import { Customer } from '../customers/entities/customer.entity.js';
-import { Lead } from '../leads/entities/lead.entity.js';
 import { UserRole } from '../users/enums/user.enum.js';
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { NextBestActionsService, WF10_NAME } from './next-best-actions.service.js';
