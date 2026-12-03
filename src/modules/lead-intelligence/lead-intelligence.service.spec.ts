@@ -433,6 +433,30 @@ describe('LeadIntelligenceService', () => {
     });
   });
 
+  describe('getQualificationByWorkflowRun', () => {
+    it('returns only the qualification associated with the requested lead and workflow run', async () => {
+      (leadsRepo.findOne as jest.Mock).mockResolvedValue(mockLead);
+      (qualificationsRepo.findOne as jest.Mock).mockResolvedValue(
+        mockQualification,
+      );
+
+      const result = await service.getQualificationByWorkflowRun(
+        'lead-123',
+        'wf-run-123',
+        actor,
+      );
+
+      expect(leadsRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'lead-123' },
+      });
+      expect(qualificationsRepo.findOne).toHaveBeenCalledWith({
+        where: { leadId: 'lead-123', workflowRunId: 'wf-run-123' },
+        relations: { workflowRun: true },
+      });
+      expect(result?.workflowRunId).toBe('wf-run-123');
+    });
+  });
+
   describe('triggerQualification', () => {
     it('should throw NotFoundException if lead does not exist', async () => {
       (leadsRepo.findOne as jest.Mock).mockResolvedValue(null);
