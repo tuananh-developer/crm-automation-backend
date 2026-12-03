@@ -17,7 +17,7 @@ import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { ReviewTask } from '../review/entities/review-task.entity.js';
 import { ReviewDecision, ReviewStatus } from '../review/enums/review.enum.js';
-import { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
+import type { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import { Notification } from '../notifications/entities/notification.entity.js';
 import { NotificationType } from '../notifications/enums/notification.enum.js';
