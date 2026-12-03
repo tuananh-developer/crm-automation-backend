@@ -1,3 +1,4 @@
+import { compileFunction } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -144,6 +145,17 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(
       profile?.parameters?.bodyParameters?.parameters?.[3]?.value,
     ).toContain('.json.n8nExecutionId');
+  });
+
+  it('keeps the WF10 candidate-action Code node valid JavaScript', () => {
+    const workflow = readWorkflow(
+      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+    );
+    const code = workflow.nodes.find(
+      (node) => node.name === 'Code: Generate Candidate Actions',
+    )?.parameters?.jsCode ?? '';
+
+    expect(() => compileFunction(code)).not.toThrow();
   });
 
   it('captures WF10 execution identity in the first Code node and reuses it downstream', () => {
