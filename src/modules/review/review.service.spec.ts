@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,8 @@ import type { ReviewTask } from './entities/review-task.entity.js';
 import type { Lead } from '../leads/entities/lead.entity.js';
 import type { User } from '../users/entities/user.entity.js';
 import type { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
+import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
+import { NextBestActionRecommendation } from '../t12-workflows/entities/next-best-action-recommendation.entity.js';
 import type { Notification } from '../notifications/entities/notification.entity.js';
 import type { AuditLog } from '../audit/entities/audit-log.entity.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
@@ -28,6 +31,7 @@ describe('ReviewService', () => {
   let leadRepository: jest.Mocked<Partial<Repository<Lead>>>;
   let userRepository: jest.Mocked<Partial<Repository<User>>>;
   let workflowRunRepository: jest.Mocked<Partial<Repository<WorkflowRun>>>;
+  let recommendationRepository: jest.Mocked<Partial<Repository<NextBestActionRecommendation>>>;
   let notificationRepository: jest.Mocked<Partial<Repository<Notification>>>;
   let auditLogRepository: jest.Mocked<Partial<Repository<AuditLog>>>;
   let dataSource: jest.Mocked<Partial<DataSource>>;
@@ -172,6 +176,12 @@ describe('ReviewService', () => {
 
     workflowRunRepository = {
       findOne: jest.fn(),
+      save: jest.fn().mockImplementation((run: WorkflowRun) => Promise.resolve(run)),
+    };
+
+    recommendationRepository = {
+      findOne: jest.fn(),
+      save: jest.fn().mockImplementation((recommendation: NextBestActionRecommendation) => Promise.resolve(recommendation)),
     };
 
     notificationRepository = {
@@ -219,6 +229,8 @@ describe('ReviewService', () => {
             if (entityName === 'User') return userRepository;
             if (entityName === 'Notification') return notificationRepository;
             if (entityName === 'AuditLog') return auditLogRepository;
+            if (entityName === 'WorkflowRun') return workflowRunRepository;
+            if (entityName === 'NextBestActionRecommendation') return recommendationRepository;
             return {};
           }),
         });
@@ -633,6 +645,128 @@ describe('ReviewService', () => {
         { id: 'lead-123' },
         { status: LeadStatus.QUALIFYING },
       );
+    });
+
+    const resolveWf10Decision = async (
+      decision: ReviewDecision,
+      expectedRecommendationStatus: string,
+    ) => {
+      const wf10Run: WorkflowRun = {
+        ...mockWorkflowRun,
+        workflowName: 'T12-WF10_NEXT_BEST_ACTION',
+        status: WorkflowStatus.PARTIAL,
+        outputPayload: { recommendationId: 'nba-recommendation-123' },
+      };
+      const wf10Task: ReviewTask = {
+        ...mockInReviewTask,
+        workflowRun: wf10Run,
+      };
+      const recommendation = {
+        id: 'nba-recommendation-123',
+        workflowRunId: wf10Run.id,
+        entityType: 'Lead',
+        entityId: 'lead-123',
+        recommendations: [],
+        requiresHumanApproval: true,
+        status: 'PENDING_APPROVAL',
+        reviewTaskId: 'review-task-123',
+      } as unknown as NextBestActionRecommendation;
+
+      (reviewTaskRepository.findOne as jest.Mock).mockResolvedValue(wf10Task);
+      (workflowRunRepository.findOne as jest.Mock).mockResolvedValue(wf10Run);
+      (recommendationRepository.findOne as jest.Mock).mockResolvedValue(
+        recommendation,
+      );
+
+      const result = await service.resolve(
+        'review-task-123',
+        {
+          decision,
+          reviewComment:
+            decision === ReviewDecision.APPROVE ? 'Approved for manual follow-up' : 'Please review the recommendation again',
+        },
+        actor,
+      );
+
+      expect(result.status).toBe(ReviewStatus.RESOLVED);
+      expect(result.decision).toBe(decision);
+      expect(leadRepository.update).not.toHaveBeenCalled();
+      expect(recommendationRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: expectedRecommendationStatus }),
+      );
+      expect(workflowRunRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: WorkflowStatus.SUCCESS,
+          claimExpiresAt: null,
+          finishedAt: expect.any(Date),
+          outputPayload: expect.objectContaining({
+            humanReview: expect.objectContaining({
+              reviewTaskId: 'review-task-123',
+              recommendationId: 'nba-recommendation-123',
+              decision,
+              recommendationStatus: expectedRecommendationStatus,
+              reviewerId: actor.id,
+            }),
+          }),
+        }),
+      );
+      expect(auditLogRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            workflowName: 'T12-WF10_NEXT_BEST_ACTION',
+            recommendationId: 'nba-recommendation-123',
+            recommendationStatus: expectedRecommendationStatus,
+          }),
+        }),
+      );
+    };
+
+    it('records an APPROVE decision on WF10 without changing Lead status', async () => {
+      await resolveWf10Decision(ReviewDecision.APPROVE, 'APPROVED');
+    });
+
+    it('records a REJECT decision on WF10 without changing Lead status', async () => {
+      await resolveWf10Decision(ReviewDecision.REJECT, 'REJECTED');
+    });
+
+    it('records MODIFY as a modification request without changing Lead status', async () => {
+      await resolveWf10Decision(
+        ReviewDecision.MODIFY,
+        'MODIFICATION_REQUESTED',
+      );
+    });
+
+    it('rejects resolving a WF10 task that is not linked to its recommendation', async () => {
+      const wf10Run: WorkflowRun = {
+        ...mockWorkflowRun,
+        workflowName: 'T12-WF10_NEXT_BEST_ACTION',
+        status: WorkflowStatus.PARTIAL,
+      };
+      (reviewTaskRepository.findOne as jest.Mock).mockResolvedValue({
+        ...mockInReviewTask,
+        workflowRun: wf10Run,
+      });
+      (workflowRunRepository.findOne as jest.Mock).mockResolvedValue(wf10Run);
+      (recommendationRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'nba-recommendation-123',
+        workflowRunId: wf10Run.id,
+        reviewTaskId: 'some-other-review-task',
+        status: 'PENDING_APPROVAL',
+      });
+
+      await expect(
+        service.resolve(
+          'review-task-123',
+          {
+            decision: ReviewDecision.APPROVE,
+            reviewComment: 'Approved',
+          },
+          actor,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(reviewTaskRepository.save).not.toHaveBeenCalled();
+      expect(workflowRunRepository.save).not.toHaveBeenCalled();
     });
 
     it('should require reviewComment for MODIFY decision', async () => {

@@ -673,6 +673,10 @@ export class NextBestActionsService {
           : null,
       errorMessage: run.errorMessage ?? null,
       finishedAt: run.finishedAt ?? null,
+      humanReview:
+        output.humanReview && typeof output.humanReview === 'object'
+          ? output.humanReview
+          : null,
     };
   }
 
