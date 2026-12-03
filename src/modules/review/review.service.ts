@@ -265,13 +265,24 @@ export class ReviewService {
         );
       }
 
+      // A partial UPDATE prevents TypeORM from writing relation-backed
+      // columns (notably lead_id) from a hydrated entity snapshot. The
+      // ReviewTask.leadId column is NOT NULL and must remain untouched here.
+      const startedAt = new Date();
+      await taskRepository.update(
+        { id: reviewTask.id },
+        {
+          status: ReviewStatus.IN_REVIEW,
+          startedAt,
+        },
+      );
+
       reviewTask.status = ReviewStatus.IN_REVIEW;
-      reviewTask.startedAt = new Date();
-      const savedTask = await taskRepository.save(reviewTask);
-      savedTask.lead = reviewTask.lead;
-      savedTask.assignee = reviewTask.assignee;
-      savedTask.workflowRun = reviewTask.workflowRun;
-      return ReviewTaskMapper.toResponseDto(savedTask);
+      reviewTask.startedAt = startedAt;
+      // Keep the response DTO complete even if the relation join did not
+      // hydrate the scalar FK property on this entity instance.
+      reviewTask.leadId = reviewTask.leadId ?? reviewTask.lead?.id;
+      return ReviewTaskMapper.toResponseDto(reviewTask);
     });
   }
 
