@@ -16,7 +16,9 @@ import { CustomerSegment } from '../customers/entities/customer-segment.entity.j
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { ReviewTask } from '../review/entities/review-task.entity.js';
-import { ReviewStatus } from '../review/enums/review.enum.js';
+import { ReviewDecision, ReviewStatus } from '../review/enums/review.enum.js';
+import { ResolveReviewTaskDto } from '../review/dto/resolve-review-task.dto.js';
+import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import { Notification } from '../notifications/entities/notification.entity.js';
 import { NotificationType } from '../notifications/enums/notification.enum.js';
 import { UserRole } from '../users/enums/user.enum.js';
@@ -678,6 +680,154 @@ export class NextBestActionsService {
           ? (output.humanReview as Record<string, unknown>)
           : null,
     };
+  }
+
+  /**
+   * Customer WF10 records do not have a Lead-bound ReviewTask. This endpoint
+   * provides the same explicit human decision gate for Customer owners/Admins.
+   */
+  async resolveCustomerReviewRequest(
+    workflowRunId: string,
+    dto: ResolveReviewTaskDto,
+    actor: AuthenticatedUser,
+  ) {
+    if (
+      [ReviewDecision.REJECT, ReviewDecision.MODIFY].includes(dto.decision) &&
+      !dto.reviewComment?.trim()
+    ) {
+      throw new BadRequestException(
+        'reviewComment is required for REJECT and MODIFY decisions',
+      );
+    }
+
+    const initialRun = await this.workflowRuns.findOne({
+      where: { id: workflowRunId, workflowName: WF10_NAME },
+    });
+    if (!initialRun?.customerId || initialRun.leadId) {
+      throw new NotFoundException('Customer Next Best Action request not found');
+    }
+
+    const initialCustomer = await this.customers.findOne({
+      where: { id: initialRun.customerId },
+      select: { id: true, createdBy: true },
+    });
+    if (
+      !initialCustomer ||
+      (actor.role !== UserRole.ADMIN && initialCustomer.createdBy !== actor.id)
+    ) {
+      throw new NotFoundException('Customer Next Best Action request not found');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const runRepository = manager.getRepository(WorkflowRun);
+      const customerRepository = manager.getRepository(Customer);
+      const recommendationRepository = manager.getRepository(
+        NextBestActionRecommendation,
+      );
+      const auditLogRepository = manager.getRepository(AuditLog);
+
+      const run = await runRepository.findOne({
+        where: { id: workflowRunId, workflowName: WF10_NAME },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!run?.customerId || run.leadId) {
+        throw new NotFoundException('Customer Next Best Action request not found');
+      }
+
+      const customer = await customerRepository.findOne({
+        where: { id: run.customerId },
+        select: { id: true, createdBy: true },
+      });
+      if (
+        !customer ||
+        (actor.role !== UserRole.ADMIN && customer.createdBy !== actor.id)
+      ) {
+        throw new NotFoundException('Customer Next Best Action request not found');
+      }
+      if (run.status !== WorkflowStatus.PARTIAL) {
+        throw new ConflictException(
+          'Customer Next Best Action request is not awaiting human review',
+        );
+      }
+
+      const recommendation = await recommendationRepository.findOne({
+        where: { workflowRunId: run.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !recommendation ||
+        recommendation.entityType !== 'Customer' ||
+        recommendation.entityId !== customer.id ||
+        recommendation.reviewTaskId !== null
+      ) {
+        throw new ConflictException(
+          'Customer recommendation is not linked to this review request',
+        );
+      }
+      if (recommendation.status !== 'PENDING_APPROVAL') {
+        throw new ConflictException(
+          'Customer recommendation is no longer awaiting human review',
+        );
+      }
+
+      const recommendationStatus =
+        dto.decision === ReviewDecision.APPROVE
+          ? 'APPROVED'
+          : dto.decision === ReviewDecision.REJECT
+            ? 'REJECTED'
+            : 'MODIFICATION_REQUESTED';
+      const reviewedAt = new Date();
+      const reviewComment = dto.reviewComment?.trim() || null;
+
+      recommendation.status = recommendationStatus;
+      await recommendationRepository.save(recommendation);
+
+      const humanReview = {
+        reviewTaskId: null,
+        recommendationId: recommendation.id,
+        status: ReviewStatus.RESOLVED,
+        decision: dto.decision,
+        recommendationStatus,
+        reviewComment,
+        reviewerId: actor.id,
+        resolvedAt: reviewedAt.toISOString(),
+      };
+      run.status = WorkflowStatus.SUCCESS;
+      run.claimExpiresAt = null;
+      run.finishedAt = reviewedAt;
+      run.outputPayload = {
+        ...(run.outputPayload ?? {}),
+        humanReview,
+      };
+      await runRepository.save(run);
+
+      await auditLogRepository.save(
+        auditLogRepository.create({
+          userId: actor.id,
+          action: 'WF10_CUSTOMER_RECOMMENDATION_REVIEWED',
+          entityType: 'NextBestActionRecommendation',
+          entityId: recommendation.id,
+          oldValue: { status: 'PENDING_APPROVAL' },
+          newValue: {
+            status: recommendationStatus,
+            decision: dto.decision,
+            reviewComment,
+          },
+          metadata: {
+            workflowRunId: run.id,
+            customerId: customer.id,
+          },
+          ipAddress: null,
+          userAgent: null,
+        }),
+      );
+
+      return {
+        workflowRunId: run.id,
+        status: run.status,
+        ...humanReview,
+      };
+    });
   }
 
   async getRecommendation(recommendationId: string, actor: AuthenticatedUser) {
