@@ -671,7 +671,9 @@ export class LeadIntelligenceService {
     actor?: AuthenticatedUser,
   ): Promise<LeadQualification | null> {
     if (actor) {
-      const lead = await this.leadsRepository.findOne({ where: { id: leadId } });
+      const lead = await this.leadsRepository.findOne({
+        where: { id: leadId },
+      });
       if (!lead) {
         throw new NotFoundException(`Lead with ID '${leadId}' not found`);
       }
