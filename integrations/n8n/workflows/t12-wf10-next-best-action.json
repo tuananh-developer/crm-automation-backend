@@ -126,8 +126,28 @@
           ]
         },
         "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ { entityType: $node['Code: Validate Entity Reference'].json.entityType, entityId: $node['Code: Validate Entity Reference'].json.entityId, workflowRunId: $node['Code: Validate Entity Reference'].json.workflowRunId, n8nExecutionId: String($exec.id) } }}"
+        "specifyBody": "keypair",
+        "contentType": "json",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "entityType",
+              "value": "={{ $node['Code: Validate Entity Reference'].json.entityType }}"
+            },
+            {
+              "name": "entityId",
+              "value": "={{ $node['Code: Validate Entity Reference'].json.entityId }}"
+            },
+            {
+              "name": "workflowRunId",
+              "value": "={{ $node['Code: Validate Entity Reference'].json.workflowRunId }}"
+            },
+            {
+              "name": "n8nExecutionId",
+              "value": "={{ String($exec.id) }}"
+            }
+          ]
+        }
       },
       "id": "de268c41-2513-4c29-a572-1c08ee4cd83b",
       "name": "HTTP Request: Get Entity Profile",
