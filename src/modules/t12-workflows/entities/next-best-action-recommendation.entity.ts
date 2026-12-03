@@ -36,7 +36,13 @@ export class NextBestActionRecommendation {
   requiresHumanApproval!: boolean;
 
   @Column({ type: 'varchar', length: 30, default: 'RECOMMENDED' })
-  status!: 'RECOMMENDED' | 'PENDING_APPROVAL' | 'REVIEWED';
+  status!:
+    | 'RECOMMENDED'
+    | 'PENDING_APPROVAL'
+    | 'APPROVED'
+    | 'REJECTED'
+    | 'MODIFICATION_REQUESTED'
+    | 'REVIEWED';
 
   @Column({ name: 'review_task_id', type: 'uuid', nullable: true })
   reviewTaskId!: string | null;

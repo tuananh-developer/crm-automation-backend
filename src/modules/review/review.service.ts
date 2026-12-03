@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -17,6 +18,8 @@ import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { Notification } from '../notifications/entities/notification.entity.js';
 import { NotificationType } from '../notifications/enums/notification.enum.js';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
+import { NextBestActionRecommendation } from '../t12-workflows/entities/next-best-action-recommendation.entity.js';
+import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import {
   AssignReviewTaskDto,
   CreateReviewTaskDto,
@@ -25,6 +28,8 @@ import {
 } from './dto/index.js';
 import { ReviewTaskMapper } from './mappers/index.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
+
+const WF10_WORKFLOW_NAME = 'T12-WF10_NEXT_BEST_ACTION';
 
 @Injectable()
 export class ReviewService {
@@ -311,10 +316,71 @@ export class ReviewService {
         throw new BadRequestException('Review task has no reviewer');
       }
 
-      if (dto.decision === ReviewDecision.MODIFY && !dto.reviewComment) {
+      if (dto.decision === ReviewDecision.MODIFY && !dto.reviewComment?.trim()) {
         throw new BadRequestException(
           'reviewComment is required for MODIFY decision',
         );
+      }
+
+      const isNextBestActionReview =
+        reviewTask.workflowRun?.workflowName === WF10_WORKFLOW_NAME;
+      let wf10Run: WorkflowRun | null = null;
+      let wf10Recommendation: NextBestActionRecommendation | null = null;
+      let wf10RunRepository: Repository<WorkflowRun> | null = null;
+      let wf10RecommendationRepository: Repository<NextBestActionRecommendation> | null =
+        null;
+      let wf10RecommendationStatus:
+        | 'APPROVED'
+        | 'REJECTED'
+        | 'MODIFICATION_REQUESTED'
+        | null = null;
+
+      if (isNextBestActionReview) {
+        if (!reviewTask.workflowRunId) {
+          throw new ConflictException(
+            'WF10 review task is missing its workflow run reference',
+          );
+        }
+
+        wf10RunRepository = manager.getRepository(WorkflowRun);
+        wf10RecommendationRepository = manager.getRepository(
+          NextBestActionRecommendation,
+        );
+        wf10Run = await wf10RunRepository.findOne({
+          where: {
+            id: reviewTask.workflowRunId,
+            workflowName: WF10_WORKFLOW_NAME,
+          },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!wf10Run) {
+          throw new NotFoundException('WF10 workflow run not found');
+        }
+
+        wf10Recommendation = await wf10RecommendationRepository.findOne({
+          where: { workflowRunId: wf10Run.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (
+          !wf10Recommendation ||
+          wf10Recommendation.reviewTaskId !== reviewTask.id
+        ) {
+          throw new ConflictException(
+            'WF10 recommendation is not linked to this review task',
+          );
+        }
+        if (wf10Recommendation.status !== 'PENDING_APPROVAL') {
+          throw new ConflictException(
+            'WF10 recommendation is no longer awaiting human review',
+          );
+        }
+
+        wf10RecommendationStatus =
+          dto.decision === ReviewDecision.APPROVE
+            ? 'APPROVED'
+            : dto.decision === ReviewDecision.REJECT
+              ? 'REJECTED'
+              : 'MODIFICATION_REQUESTED';
       }
 
       const oldValue = {
@@ -325,26 +391,60 @@ export class ReviewService {
 
       reviewTask.status = ReviewStatus.RESOLVED;
       reviewTask.decision = dto.decision;
-      reviewTask.reviewComment = dto.reviewComment ?? null;
+      reviewTask.reviewComment = dto.reviewComment?.trim() || null;
       reviewTask.resolvedAt = new Date();
 
       const savedTask = await reviewTaskRepo.save(reviewTask);
+      let lead = reviewTask.lead ?? null;
 
-      // Update only the status column so a concurrent Lead edit cannot be
-      // overwritten by saving a stale entity snapshot.
-      const targetLeadStatus =
-        savedTask.decision === ReviewDecision.APPROVE
-          ? LeadStatus.QUALIFIED
-          : savedTask.decision === ReviewDecision.REJECT
-            ? LeadStatus.LOST
-            : LeadStatus.QUALIFYING;
-      await leadRepo.update(
-        { id: savedTask.leadId },
-        { status: targetLeadStatus },
-      );
-      const lead = await leadRepo.findOne({
-        where: { id: savedTask.leadId },
-      });
+      if (
+        isNextBestActionReview &&
+        wf10Run &&
+        wf10Recommendation &&
+        wf10RunRepository &&
+        wf10RecommendationRepository &&
+        wf10RecommendationStatus
+      ) {
+        // WF10 is decision support, not Lead qualification. Record the
+        // human decision against this recommendation and finish the run;
+        // never translate an NBA approval into a Lead status transition.
+        wf10Recommendation.status = wf10RecommendationStatus;
+        await wf10RecommendationRepository.save(wf10Recommendation);
+
+        wf10Run.status = WorkflowStatus.SUCCESS;
+        wf10Run.claimExpiresAt = null;
+        wf10Run.finishedAt = savedTask.resolvedAt;
+        wf10Run.outputPayload = {
+          ...(wf10Run.outputPayload ?? {}),
+          humanReview: {
+            reviewTaskId: savedTask.id,
+            recommendationId: wf10Recommendation.id,
+            status: ReviewStatus.RESOLVED,
+            decision: dto.decision,
+            recommendationStatus: wf10RecommendationStatus,
+            reviewComment: savedTask.reviewComment,
+            reviewerId: actor.id,
+            resolvedAt: savedTask.resolvedAt?.toISOString() ?? null,
+          },
+        };
+        await wf10RunRepository.save(wf10Run);
+      } else {
+        // Preserve the existing qualification-review behavior for workflows
+        // other than WF10.
+        const targetLeadStatus =
+          savedTask.decision === ReviewDecision.APPROVE
+            ? LeadStatus.QUALIFIED
+            : savedTask.decision === ReviewDecision.REJECT
+              ? LeadStatus.LOST
+              : LeadStatus.QUALIFYING;
+        await leadRepo.update(
+          { id: savedTask.leadId },
+          { status: targetLeadStatus },
+        );
+        lead = await leadRepo.findOne({
+          where: { id: savedTask.leadId },
+        });
+      }
 
       await auditLogRepo.save(
         auditLogRepo.create({
@@ -360,6 +460,14 @@ export class ReviewService {
           },
           metadata: {
             leadId: savedTask.leadId,
+            ...(isNextBestActionReview && wf10Recommendation
+              ? {
+                  workflowName: WF10_WORKFLOW_NAME,
+                  workflowRunId: wf10Run?.id ?? null,
+                  recommendationId: wf10Recommendation.id,
+                  recommendationStatus: wf10RecommendationStatus,
+                }
+              : {}),
           },
           ipAddress: null,
           userAgent: null,
@@ -368,7 +476,7 @@ export class ReviewService {
 
       savedTask.lead = lead ?? reviewTask.lead;
       savedTask.assignee = reviewTask.assignee;
-      savedTask.workflowRun = reviewTask.workflowRun;
+      savedTask.workflowRun = wf10Run ?? reviewTask.workflowRun;
 
       return ReviewTaskMapper.toResponseDto(savedTask);
     });

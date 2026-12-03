@@ -69,6 +69,7 @@ describe('NextBestActionsService request status', () => {
       notificationFound: true,
       errorMessage: null,
       finishedAt: null,
+      humanReview: null,
     });
 
     expect(workflowRuns.findOne).toHaveBeenCalledWith({
@@ -149,6 +150,7 @@ describe('NextBestActionsService request status', () => {
       notificationFound: null,
       errorMessage: null,
       finishedAt: null,
+      humanReview: null,
     });
   });
 });
