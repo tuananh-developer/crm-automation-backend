@@ -381,6 +381,21 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('ignores archived n8n workflows when matching workflow names for sync', () => {
+    const syncScript = readFileSync(
+      resolve(process.cwd(), 'scripts/sync-n8n-workflows.mjs'),
+      'utf8',
+    );
+
+    expect(syncScript).toContain('function isArchivedWorkflow(workflow)');
+    expect(syncScript).toContain(
+      'if (isArchivedWorkflow(listed)) continue;',
+    );
+    expect(syncScript).toContain(
+      'archived entries are ignored for name matching',
+    );
+  });
+
   it('routes WF11 failures to the shared error handler', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
