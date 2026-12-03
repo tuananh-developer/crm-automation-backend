@@ -206,6 +206,7 @@ describe('API authentication guard coverage', () => {
   it.each([
     [LeadIntelligenceController, 'getQualifications'],
     [LeadIntelligenceController, 'getLatestQualification'],
+    [LeadIntelligenceController, 'getQualificationByWorkflowRun'],
     [LeadIntelligenceController, 'getEnrichments'],
     [LeadIntelligenceController, 'getLatestEnrichment'],
     [EnrichmentController, 'getEnrichmentsByLead'],
