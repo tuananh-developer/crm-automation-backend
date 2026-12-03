@@ -140,7 +140,45 @@ describe('Tuấn Anh T12 workflow exports', () => {
     ).toContain("Code: Validate Entity Reference");
     expect(
       profile?.parameters?.bodyParameters?.parameters?.[3]?.value,
-    ).toContain('$execution.id');
+    ).toContain("Code: Validate Entity Reference");
+    expect(
+      profile?.parameters?.bodyParameters?.parameters?.[3]?.value,
+    ).toContain('.json.n8nExecutionId');
+  });
+
+  it('captures WF10 execution identity in the first Code node and reuses it downstream', () => {
+    const workflow = readWorkflow(
+      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+    );
+    const validate = workflow.nodes.find(
+      (node) => node.name === 'Code: Validate Entity Reference',
+    )?.parameters?.jsCode ?? '';
+    const profile = workflow.nodes.find(
+      (node) => node.name === 'HTTP Request: Get Entity Profile',
+    );
+    const followup = workflow.nodes.find(
+      (node) => node.name === 'HTTP Request: Get Follow-up and Segment Context',
+    );
+    const action = workflow.nodes.find(
+      (node) => node.name === 'Code: Validate Action',
+    )?.parameters?.jsCode ?? '';
+    const review = workflow.nodes.find(
+      (node) => node.name === 'HTTP Request: Create Review and Notification',
+    )?.parameters?.jsonBody ?? '';
+
+    expect(validate).toContain('String($execution.id ?? \'\').trim()');
+    expect(validate).toContain("if (!n8nExecutionId)");
+    expect(validate).toContain('n8nExecutionId,');
+    expect(profile?.parameters?.bodyParameters?.parameters?.[3]?.value).toContain(
+      '.json.n8nExecutionId',
+    );
+    expect(followup?.parameters?.url).toContain('.json.n8nExecutionId');
+    expect(action).toContain('n8nExecutionId:prep.n8nExecutionId');
+    expect(review).toContain("json.n8nExecutionId");
+    expect(profile?.parameters?.bodyParameters?.parameters?.[3]?.value).not.toContain(
+      '$execution.id',
+    );
+    expect(followup?.parameters?.url).not.toContain('$execution.id');
   });
 
   it('does not auto-apply incomplete phone numbers in WF08', () => {
@@ -346,12 +384,14 @@ describe('Tuấn Anh T12 workflow exports', () => {
     const callback = workflow.nodes.find(
       (node) => node.name === 'Code: Validate Action',
     )?.parameters?.jsCode ?? '';
-    expect(callback).toContain('n8nExecutionId:String($execution.id)');
+    expect(callback).toContain('n8nExecutionId:prep.n8nExecutionId');
 
     const review = workflow.nodes.find(
       (node) => node.name === 'HTTP Request: Create Review and Notification',
     );
-    expect(review?.parameters?.jsonBody).toContain('n8nExecutionId: String($execution.id)');
+    expect(review?.parameters?.jsonBody).toContain(
+      "n8nExecutionId: $node['Code: Validate Action'].json.n8nExecutionId",
+    );
 
     const trueBranch =
       workflow.connections['IF: Human Approval Required']?.main?.[0] ?? [];
