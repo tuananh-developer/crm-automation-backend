@@ -7,11 +7,9 @@ import {
 } from '../../infrastructure/rabbitmq/entities/outbox-event.entity.js';
 
 export type N8nWebhookKey =
+  | 'N8N_BASE_URL'
   | 'N8N_WF05_WEBHOOK_URL'
   | 'N8N_WF09_WEBHOOK_URL'
-  | 'N8N_WF10_WEBHOOK_URL'
-  | 'N8N_WF11_WEBHOOK_URL'
-  | 'N8N_WF12_WEBHOOK_URL'
   | 'N8N_WF14_WEBHOOK_URL';
 
 @Injectable()
@@ -22,19 +20,21 @@ export class N8nWorkflowDispatchService {
    */
   async enqueue(
     manager: EntityManager,
-    workflowUrlKey: N8nWebhookKey,
+    destinationKey: N8nWebhookKey,
     workflowPath: string,
     payload: Record<string, unknown>,
   ): Promise<OutboxEvent> {
-    const allowedPaths: Record<N8nWebhookKey, string> = {
-      N8N_WF05_WEBHOOK_URL: 't12-wf05-customer-360',
-      N8N_WF09_WEBHOOK_URL: 'internal/t12-wf09-conversation-summarizer',
-      N8N_WF10_WEBHOOK_URL: 'internal/t12-wf10-next-best-action',
-      N8N_WF11_WEBHOOK_URL: 'internal/t12-wf11-sales-meeting',
-      N8N_WF12_WEBHOOK_URL: 'internal/t12-wf12-quote-proposal',
-      N8N_WF14_WEBHOOK_URL: 't12-wf14-customer-feedback',
+    const allowedPaths: Record<N8nWebhookKey, readonly string[]> = {
+      N8N_BASE_URL: [
+        'internal/t12-wf10-next-best-action',
+        'internal/t12-wf11-sales-meeting',
+        'internal/t12-wf12-quote-proposal',
+      ],
+      N8N_WF05_WEBHOOK_URL: ['t12-wf05-customer-360'],
+      N8N_WF09_WEBHOOK_URL: ['internal/t12-wf09-conversation-summarizer'],
+      N8N_WF14_WEBHOOK_URL: ['t12-wf14-customer-feedback'],
     };
-    if (allowedPaths[workflowUrlKey] !== workflowPath) {
+    if (!allowedPaths[destinationKey].includes(workflowPath)) {
       throw new InternalServerErrorException(
         'Workflow dispatch destination is not allowlisted',
       );
@@ -46,7 +46,7 @@ export class N8nWorkflowDispatchService {
       exchange: '',
       routingKey: '',
       transport: OutboxTransport.HTTP,
-      destination: workflowUrlKey,
+      destination: destinationKey,
       destinationPath: workflowPath,
       payload,
       status: OutboxEventStatus.PENDING,
