@@ -389,7 +389,9 @@ describe('Tuấn Anh T12 workflow exports', () => {
     const review = workflow.nodes.find(
       (node) => node.name === 'HTTP Request: Create Review and Notification',
     );
-    expect(review?.parameters?.jsonBody).toContain('n8nExecutionId: $node['Code: Validate Action'].json.n8nExecutionId');
+    expect(review?.parameters?.jsonBody).toContain(
+      "n8nExecutionId: $node['Code: Validate Action'].json.n8nExecutionId",
+    );
 
     const trueBranch =
       workflow.connections['IF: Human Approval Required']?.main?.[0] ?? [];
