@@ -362,6 +362,23 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('serializes every WF11 HTTP Request JSON body before n8n parses it', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const jsonBodyNodes = wf11.nodes.filter(
+      (node) =>
+        node.type === 'n8n-nodes-base.httpRequest' &&
+        node.parameters?.specifyBody === 'json',
+    );
+
+    expect(jsonBodyNodes).toHaveLength(5);
+    for (const node of jsonBodyNodes) {
+      expect(node.parameters?.jsonBody).toMatch(/^=\\{\\{\\s*JSON\\.stringify\\(/);
+      expect(node.parameters?.jsonBody).toMatch(/\\)\\s*\\}\\}$/);
+    }
+  });
+
   it('routes WF11 failures to the shared error handler', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
