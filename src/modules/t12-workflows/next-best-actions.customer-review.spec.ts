@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { DataSource, Repository } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { AuditLog } from '../audit/entities/audit-log.entity.js';
 import { Customer } from '../customers/entities/customer.entity.js';
 import { NextBestActionRecommendation } from './entities/next-best-action-recommendation.entity.js';
