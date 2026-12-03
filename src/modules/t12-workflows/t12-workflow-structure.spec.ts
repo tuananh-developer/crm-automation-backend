@@ -8,6 +8,9 @@ type WorkflowNode = {
     jsCode?: string;
     url?: string;
     jsonBody?: string;
+    contentType?: string;
+    specifyBody?: string;
+    bodyParameters?: { parameters?: Array<{ name?: string; value?: string }> };
     options?: { timeout?: number };
     conditions?: {
       conditions?: Array<{ leftValue?: string }>;
@@ -114,6 +117,31 @@ describe('Tuấn Anh T12 workflow exports', () => {
       }
     },
   );
+
+  it('uses key-value JSON parameters for the WF10 entity profile request body', () => {
+    const workflow = readWorkflow(
+      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+    );
+    const profile = workflow.nodes.find(
+      (node) => node.name === 'HTTP Request: Get Entity Profile',
+    );
+
+    expect(profile?.parameters?.contentType).toBe('json');
+    expect(profile?.parameters?.specifyBody).toBe('keypair');
+    expect(profile?.parameters?.jsonBody).toBeUndefined();
+    expect(profile?.parameters?.bodyParameters?.parameters?.map((item) => item.name)).toEqual([
+      'entityType',
+      'entityId',
+      'workflowRunId',
+      'n8nExecutionId',
+    ]);
+    expect(
+      profile?.parameters?.bodyParameters?.parameters?.[0]?.value,
+    ).toContain("Code: Validate Entity Reference");
+    expect(
+      profile?.parameters?.bodyParameters?.parameters?.[3]?.value,
+    ).toContain('$exec.id');
+  });
 
   it('does not auto-apply incomplete phone numbers in WF08', () => {
     const workflow = readWorkflow(
