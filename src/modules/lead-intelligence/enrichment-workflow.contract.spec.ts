@@ -1,0 +1,82 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+describe('T12-WF02 / UC03 n8n authentication contract', () => {
+  const workflowPath = resolve(
+    process.cwd(),
+    'integrations/n8n/workflows/uc03-ai-lead-enrichment.json',
+  );
+  const errorWorkflowPath = resolve(
+    process.cwd(),
+    'integrations/n8n/workflows/t12-error-handler.json',
+  );
+  let workflow: any;
+  let errorWorkflow: any;
+
+  beforeAll(() => {
+    workflow = JSON.parse(readFileSync(workflowPath, 'utf8'));
+    errorWorkflow = JSON.parse(readFileSync(errorWorkflowPath, 'utf8'));
+  });
+
+  const expectedCredential = {
+    httpHeaderAuth: {
+      id: 'CONFIGURE_AFTER_IMPORT',
+      name: 'CRM Internal Webhook Header',
+    },
+  };
+
+  it('uses the shared n8n Header Auth credential for every backend request', () => {
+    for (const name of [
+      'HTTP Request: Get Lead',
+      'HTTP Request: Mock Enrichment Adapter',
+      'HTTP Request: Enrichment Callback',
+      'HTTP Request: Backend Notification',
+    ]) {
+      const node = workflow.nodes.find((item: any) => item.name === name);
+      expect(node).toBeDefined();
+      expect(node.parameters.authentication).toBe('predefinedCredentialType');
+      expect(node.parameters.nodeCredentialType).toBe('httpHeaderAuth');
+      expect(node.credentials).toEqual(expectedCredential);
+      expect(node.parameters.sendHeaders).toBe(true);
+      expect(
+        node.parameters.headerParameters?.parameters?.some(
+          (header: any) => header.name.toLowerCase() === 'x-n8n-api-key',
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('posts the enrichment result to the canonical authenticated callback and retries transient failures', () => {
+    const callback = workflow.nodes.find(
+      (item: any) => item.name === 'HTTP Request: Enrichment Callback',
+    );
+    expect(callback.parameters.url).toContain(
+      '/api/v1/internal/n8n/lead-enrichment/callback',
+    );
+    expect(callback.parameters.url).not.toContain('/api/v1/enrichment/callback');
+    expect(callback.retryOnFail).toBe(true);
+    expect(callback.maxTries).toBeGreaterThanOrEqual(3);
+    expect(callback.parameters.options.timeout).toBeGreaterThan(0);
+  });
+
+  it('authenticates the shared error callback through the same credential', () => {
+    const callback = errorWorkflow.nodes.find(
+      (item: any) => item.name === 'HTTP Request: Record Workflow Failure',
+    );
+    expect(callback).toBeDefined();
+    expect(callback.parameters.authentication).toBe('predefinedCredentialType');
+    expect(callback.parameters.nodeCredentialType).toBe('httpHeaderAuth');
+    expect(callback.credentials).toEqual(expectedCredential);
+    expect(callback.parameters.url).toContain(
+      '/api/v1/internal/n8n/workflow-executions/failure',
+    );
+    expect(callback.parameters.url).not.toContain('/api/v1/enrichment/callback');
+    expect(callback.retryOnFail).toBe(true);
+  });
+
+  it('does not embed the n8n service secret in either workflow export', () => {
+    const combined = JSON.stringify([workflow, errorWorkflow]);
+    expect(combined).not.toMatch(/N8N_API_KEY.*value/);
+    expect(combined).not.toContain('valid-crm-n8n-secret');
+  });
+});
