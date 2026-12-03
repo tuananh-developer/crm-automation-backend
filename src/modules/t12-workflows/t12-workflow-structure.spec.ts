@@ -342,6 +342,26 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('recovers explicit decision and risk labels when AI returns empty findings', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const builder = wf11.nodes.find(
+      (node) => node.name === 'Code: Build Meeting Prompt',
+    )?.parameters?.jsCode ?? '';
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+
+    expect(builder).toContain('every line beginning with "Decision:" or "Decisions:"');
+    expect(builder).toContain('every line beginning with "Risk:" or "Risks:"');
+    expect(parser).toContain('function normalizeFindings(items, kind)');
+    expect(parser).toContain('function extractTranscriptFindings(transcript, kind)');
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'decision')");
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'risk')");
+    expect(() => compileFunction(parser)).not.toThrow();
+  });
+
   it('sends only backend-supported action item fields from WF11', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
