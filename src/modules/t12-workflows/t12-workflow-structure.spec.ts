@@ -342,6 +342,67 @@ describe('Tuấn Anh T12 workflow exports', () => {
     }
   });
 
+  it('extracts explicit Decision and Risk transcript labels as structured findings', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+    const start = parser.indexOf('function findingText');
+    const end = parser.indexOf('const ai =');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const helpersSource = parser.slice(start, end);
+    const createHelpers = compileFunction(
+      helpersSource + '\nreturn { normalizeFindings, extractTranscriptFindings };',
+    ) as unknown as () => {
+      normalizeFindings: (items: unknown[], kind: string) => unknown[];
+      extractTranscriptFindings: (transcript: string, kind: string) => unknown[];
+    };
+    const helpers = createHelpers();
+    const transcript = [
+      'Decision: Both parties agreed to prepare a technical proposal.',
+      '',
+      'Risk: The ERP vendor has not confirmed API compatibility.',
+      'The project may be delayed until compatibility is verified.',
+    ].join('\n');
+
+    expect(helpers.normalizeFindings([{}, [], { text: '' }], 'decision')).toEqual([]);
+    expect(helpers.extractTranscriptFindings(transcript, 'decision')).toEqual([
+      {
+        text: 'Both parties agreed to prepare a technical proposal.',
+        evidence: 'Decision: Both parties agreed to prepare a technical proposal.',
+      },
+    ]);
+    expect(helpers.extractTranscriptFindings(transcript, 'risk')).toEqual([
+      {
+        text: 'The ERP vendor has not confirmed API compatibility. The project may be delayed until compatibility is verified.',
+        evidence: 'Risk: The ERP vendor has not confirmed API compatibility. The project may be delayed until compatibility is verified.',
+      },
+    ]);
+  });
+
+  it('recovers explicit decision and risk labels when AI returns empty findings', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+    );
+    const builder = wf11.nodes.find(
+      (node) => node.name === 'Code: Build Meeting Prompt',
+    )?.parameters?.jsCode ?? '';
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+
+    expect(builder).toContain('every line beginning with "Decision:" or "Decisions:"');
+    expect(builder).toContain('every line beginning with "Risk:" or "Risks:"');
+    expect(parser).toContain('function normalizeFindings(items, kind)');
+    expect(parser).toContain('function extractTranscriptFindings(transcript, kind)');
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'decision')");
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'risk')");
+    expect(() => compileFunction(parser)).not.toThrow();
+  });
+
   it('sends only backend-supported action item fields from WF11', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
@@ -351,10 +412,12 @@ describe('Tuấn Anh T12 workflow exports', () => {
     )?.parameters?.jsCode ?? '';
 
     expect(parser).toContain(
-      'The backend DTO rejects status; persistence initializes it to PENDING_CONFIRMATION.',
+      'requiresConfirmation: item.requiresConfirmation !== false',
     );
-    expect(parser).toContain('requiresConfirmation:a.requiresConfirmation!==false');
-    expect(parser).not.toMatch(/,status\\s*:/);
+    expect(parser).toContain('function mergeFindings(modelFindings, transcriptFindings)');
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'decision')");
+    expect(parser).toContain("extractTranscriptFindings(transcript, 'risk')");
+    expect(parser).not.toMatch(/status\\s*:/);
   });
 
   it('uses n8n execution metadata in every WF11 backend callback', () => {
