@@ -36,10 +36,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -48,7 +44,9 @@
         "jsonBody": "={{ { workflowRunId: $json.workflowRunId, workflowName: $json.workflowName, n8nExecutionId: $json.n8nExecutionId, errorCategory: $json.errorCategory, failedNodeName: $json.failedNodeName } }}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "id": "bc2d3e97-5cb8-4e24-a1eb-741ae02d85cd",
       "name": "HTTP Request: Record Workflow Failure",
@@ -60,7 +58,13 @@
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 1000
+      "waitBetweenTries": 1000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     }
   ],
   "connections": {
