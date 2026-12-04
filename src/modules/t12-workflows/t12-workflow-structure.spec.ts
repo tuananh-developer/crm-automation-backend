@@ -304,6 +304,27 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(builder).toContain('Backend-redacted transcript is missing');
   });
 
+  it('uses n8n execution metadata in every WF12 backend callback', () => {
+    const wf12 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+    );
+    const callbackNames = [
+      'HTTP Request: Get Customer Context',
+      'HTTP Request: Get Product and Pricing Catalog',
+      'HTTP Request: Backend Pricing Validation',
+      'HTTP Request: Save Draft',
+      'HTTP Request: Create Approval Task',
+    ];
+
+    for (const name of callbackNames) {
+      const node = wf12.nodes.find((item) => item.name === name);
+      expect(node).toBeDefined();
+      const parameters = JSON.stringify(node?.parameters ?? {});
+      expect(parameters).toContain('$execution.id');
+      expect(parameters).not.toContain('$exec.id');
+    }
+  });
+
   it('unwraps the nested backend entity for WF12 proposal context', () => {
     const wf12 = readWorkflow(
       'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
