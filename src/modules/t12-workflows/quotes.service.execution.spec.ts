@@ -119,7 +119,6 @@ describe('QuotesService workflow execution ownership', () => {
     );
   });
 
-
   it('accepts matching quote items when JSON object property order differs', async () => {
     run.inputPayload = {
       ...run.inputPayload,
