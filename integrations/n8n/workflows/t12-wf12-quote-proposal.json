@@ -293,7 +293,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const p=$input.first().json;const price=$node['HTTP Request: Backend Pricing Validation'].json;\nif(!price||!(price.data||price).currency)throw new Error('Backend price validation response is missing currency');\nconst result=price.data||price;const quoteTotal=Number(result.totalAmount);if(!Number.isFinite(quoteTotal)||quoteTotal<0)throw new Error('Backend did not return a valid calculated totalAmount');\nconst approvalRequired=Boolean(result.approvalRequired||result.requiresApproval);\nreturn [{json:{...p,pricingResult:result,approvalRequired,calculatedTotal:quoteTotal,currency:result.currency}}];"
+        "jsCode": "const parsed=$node['Code: Parse Line Items'].json;const price=$input.first().json;if(!parsed?.proposalDraft||!Array.isArray(parsed.proposalDraft.lineItems)||!parsed.proposalDraft.title||!parsed.proposalDraft.body)throw new Error('Parsed proposal draft is missing required fields');if(!price||!(price.data||price).currency)throw new Error('Backend price validation response is missing currency');const result=price.data||price;const quoteTotal=Number(result.totalAmount);if(!Number.isFinite(quoteTotal)||quoteTotal<0)throw new Error('Backend did not return a valid calculated totalAmount');const approvalRequired=Boolean(result.approvalRequired||result.requiresApproval);return [{json:{...parsed,pricingResult:result,approvalRequired,calculatedTotal:quoteTotal,currency:result.currency}}];"
       },
       "id": "d34d18db-8bd0-43e5-a58e-77dc0a03b85d",
       "name": "Code: Determine Approval Requirement",
