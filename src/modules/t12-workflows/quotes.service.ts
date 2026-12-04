@@ -651,6 +651,12 @@ export class QuotesService {
     });
   }
 
+  async listCatalogForManagement(actor: AuthenticatedUser) {
+    if (actor.role !== UserRole.ADMIN)
+      throw new ForbiddenException('Only Admin can manage the product catalog');
+    return this.catalog.find({ order: { sku: 'ASC' } });
+  }
+
   async createCatalogItem(dto: CreateCatalogItemDto, actor: AuthenticatedUser) {
     if (actor.role !== UserRole.ADMIN)
       throw new ForbiddenException('Only Admin can manage the product catalog');
