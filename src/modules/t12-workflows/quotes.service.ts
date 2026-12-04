@@ -334,12 +334,21 @@ export class QuotesService {
       catalogItemId: string;
       quantity: number;
     }>;
-    const normalizedRequested = [...requested].sort((a, b) =>
-      a.catalogItemId.localeCompare(b.catalogItemId),
-    );
-    const normalizedPassed = [...dto.items].sort((a, b) =>
-      a.catalogItemId.localeCompare(b.catalogItemId),
-    );
+    // Compare the semantic fields only and rebuild each object in a
+    // deterministic property order. JSONB payloads can preserve a different
+    // key order than n8n's objects even when IDs and quantities are identical.
+    const normalizeLineItems = (
+      items: Array<{ catalogItemId: string; quantity: number }>,
+    ) =>
+      items
+        .map(({ catalogItemId, quantity }) => ({ catalogItemId, quantity }))
+        .sort(
+          (left, right) =>
+            left.catalogItemId.localeCompare(right.catalogItemId) ||
+            left.quantity - right.quantity,
+        );
+    const normalizedRequested = normalizeLineItems(requested);
+    const normalizedPassed = normalizeLineItems(dto.items);
     if (
       JSON.stringify(normalizedRequested) !== JSON.stringify(normalizedPassed)
     ) {
