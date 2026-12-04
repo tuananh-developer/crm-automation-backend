@@ -109,7 +109,7 @@ describe('QuotesService workflow execution ownership', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      catalogRepository as never,
       {} as never,
       {} as never,
       dataSource as never,
