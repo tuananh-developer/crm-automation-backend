@@ -335,6 +335,8 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(builder).toContain('c.data?.entity||c.entity||c.data||c');
     expect(builder).toContain('sourceCustomer.companyName');
     expect(builder).toContain('sourceCustomer.companyWebsite');
+    expect(builder).toContain('c.entityType||c.data?.entityType');
+    expect(builder).toContain("req.leadId?'Lead':'Customer'");
   });
 
  
