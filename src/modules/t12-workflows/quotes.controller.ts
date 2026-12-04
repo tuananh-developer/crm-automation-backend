@@ -29,6 +29,12 @@ import { QuotesService } from './quotes.service.js';
 export class QuotesController {
   constructor(private readonly service: QuotesService) {}
 
+  @Get('catalog/items/manage')
+  @ApiOperation({ summary: 'List all product catalog items for Admin management' })
+  listCatalogForManagement(@CurrentUser() actor: AuthenticatedUser) {
+    return this.service.listCatalogForManagement(actor);
+  }
+
   @Get('catalog/items')
   @ApiOperation({ summary: 'List active product catalog items' })
   listCatalog() {
