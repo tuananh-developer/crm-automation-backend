@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { ProductCatalogItem } from './entities/product-catalog-item.entity.js';
@@ -117,6 +117,57 @@ describe('QuotesService workflow execution ownership', () => {
       config as never,
       { heartbeat: jest.fn().mockResolvedValue({ renewed: true }) } as never,
     );
+  });
+
+
+  it('accepts matching quote items when JSON object property order differs', async () => {
+    run.inputPayload = {
+      ...run.inputPayload,
+      requestedItems: [{ quantity: 2, catalogItemId }],
+    };
+
+    await expect(
+      service.pricePreview(
+        {
+          workflowRunId,
+          n8nExecutionId: executionId,
+          customerId,
+          leadId: null,
+          items: [{ catalogItemId, quantity: 2 }],
+          currency: 'VND',
+          idempotencyKey: workflowRunId,
+        },
+        workflowRunId,
+      ),
+    ).resolves.toMatchObject({
+      workflowRunId,
+      subtotal: '200.00',
+      taxTotal: '20.00',
+      totalAmount: '220.00',
+      currency: 'VND',
+    });
+  });
+
+  it('still rejects quote items when the requested quantity changes', async () => {
+    run.inputPayload = {
+      ...run.inputPayload,
+      requestedItems: [{ quantity: 2, catalogItemId }],
+    };
+
+    await expect(
+      service.pricePreview(
+        {
+          workflowRunId,
+          n8nExecutionId: executionId,
+          customerId,
+          leadId: null,
+          items: [{ catalogItemId, quantity: 3 }],
+          currency: 'VND',
+          idempotencyKey: workflowRunId,
+        },
+        workflowRunId,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('creates a quote using backend catalog amounts and clears the lease on completion', async () => {
