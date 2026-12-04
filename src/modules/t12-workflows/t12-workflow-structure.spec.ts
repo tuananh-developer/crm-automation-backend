@@ -337,6 +337,35 @@ describe('Tuấn Anh T12 workflow exports', () => {
     expect(builder).toContain('sourceCustomer.companyWebsite');
   });
 
+ 
+  it('sends only catalog item IDs and quantities to WF12 pricing and draft APIs', () => {
+    const wf12 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+    );
+    const parser = wf12.nodes.find(
+      (node) => node.name === 'Code: Parse Line Items',
+    )?.parameters?.jsCode ?? '';
+    const promptBuilder = wf12.nodes.find(
+      (node) => node.name === 'Code: Normalize Requirements',
+    )?.parameters?.jsCode ?? '';
+
+    expect(promptBuilder).toContain(
+      '"lineItems":[{"catalogItemId":"...","quantity":1}]',
+    );
+    expect(parser).toContain(
+      'lineItems:ctx.catalogItems.map(x=>({catalogItemId:x.catalogItemId,quantity:x.quantity}))',
+    );
+    expect(parser).not.toContain('description:x.name');
+
+    for (const name of [
+      'HTTP Request: Backend Pricing Validation',
+      'HTTP Request: Save Draft',
+    ]) {
+      const node = wf12.nodes.find((item) => item.name === name);
+      expect(node?.parameters?.jsonBody).toContain('proposalDraft.lineItems');
+    }
+  });
+
   it('preserves WF11 identifiers across the attendee-context HTTP node for downstream saves', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
