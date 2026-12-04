@@ -338,6 +338,36 @@ describe('Tuấn Anh T12 workflow exports', () => {
   });
 
  
+
+  it('preserves the WF12 proposal draft after the pricing HTTP response replaces input data', () => {
+    const wf12 = readWorkflow(
+      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+    );
+    const approval = wf12.nodes.find(
+      (node) => node.name === 'Code: Determine Approval Requirement',
+    )?.parameters?.jsCode ?? '';
+    const saveDraft = wf12.nodes.find(
+      (node) => node.name === 'HTTP Request: Save Draft',
+    )?.parameters?.jsonBody ?? '';
+
+    expect(approval).toContain(
+      "const parsed=$node['Code: Parse Line Items'].json",
+    );
+    expect(approval).toContain('...parsed');
+    expect(approval).toContain('pricingResult:result');
+    expect(approval).toContain('Parsed proposal draft is missing required fields');
+    expect(() => compileFunction(approval)).not.toThrow();
+
+    for (const field of [
+      'proposalDraft.title',
+      'proposalDraft.executiveSummary',
+      'proposalDraft.body',
+      'proposalDraft.lineItems',
+    ]) {
+      expect(saveDraft).toContain(field);
+    }
+  });
+
   it('sends only catalog item IDs and quantities to WF12 pricing and draft APIs', () => {
     const wf12 = readWorkflow(
       'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
