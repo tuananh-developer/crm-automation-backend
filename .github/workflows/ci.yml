@@ -159,3 +159,4 @@ jobs:
           test -s "$RUNNER_TEMP/deploy-target/deploy/configure-tailscale-serve.sh"
           test -s "$RUNNER_TEMP/deploy-target/deploy/.env.production"
           test -s "$RUNNER_TEMP/deploy-target/deploy/rabbitmq/definitions.json"
+          test -s "$RUNNER_TEMP/deploy-target/deploy/postgres-init/10-create-app-user.sh"
