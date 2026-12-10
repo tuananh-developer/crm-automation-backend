@@ -1,11 +1,10 @@
 /**
  * Fail-closed validation for production persistence and transport settings.
  *
- * Production uses managed PostgreSQL by default. A single-EC2 deployment may
- * explicitly opt into private local services independently (for example,
- * Neon PostgreSQL + Docker-private RabbitMQ) with
- * ALLOW_LOCAL_INFRA_IN_PRODUCTION=true. Local services must use Compose DNS
- * names, strong credentials, and must never publish their ports to the host.
+ * Production can use managed services or private Docker Compose services.
+ * The single-EC2 deployment explicitly opts into private PostgreSQL and
+ * RabbitMQ with ALLOW_LOCAL_INFRA_IN_PRODUCTION=true. Local services must use
+ * Compose DNS names, strong credentials, and must never publish ports to the host.
  */
 type Environment = Record<string, unknown>;
 
