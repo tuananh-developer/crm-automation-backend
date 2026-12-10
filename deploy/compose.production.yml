@@ -141,10 +141,10 @@ services:
       PORT: 3000
       NODE_OPTIONS: --max-old-space-size=768
       ALLOW_LOCAL_INFRA_IN_PRODUCTION: "true"
-      USE_LOCAL_DB: "false"
+      USE_LOCAL_DB: "true"
       USE_LOCAL_AMQP: "true"
       USE_CLOUD_AMQP: "false"
-      DB_SSL: "true"
+      DB_SSL: "false"
       FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL to the Vercel production URL}
       BACKEND_INTERNAL_URL: http://backend:3000
       N8N_BASE_URL: http://n8n:5678
