@@ -30,7 +30,7 @@ docker info >/dev/null 2>&1 || {
   exit 1
 }
 
-for required_file in "$COMPOSE_FILE" "$DEPLOY_DIR/Caddyfile" "$DEPLOY_DIR/check-env.sh" "$DEPLOY_DIR/configure-tailscale-serve.sh" "$DEPLOY_DIR/rabbitmq/definitions.json"; do
+for required_file in "$COMPOSE_FILE" "$DEPLOY_DIR/Caddyfile" "$DEPLOY_DIR/check-env.sh" "$DEPLOY_DIR/configure-tailscale-serve.sh" "$DEPLOY_DIR/rabbitmq/definitions.json" "$DEPLOY_DIR/postgres-init/10-create-app-user.sh"; do
   [[ -s "$required_file" ]] || {
     echo "Deployment bundle is incomplete: $required_file" >&2
     exit 1
