@@ -51,20 +51,23 @@ fi
 if (( TOTAL_RAM_MIB < 6144 )); then
   N8N_MEM_LIMIT="1280m"
   BACKEND_MEM_LIMIT="1024m"
+  POSTGRES_MEM_LIMIT="512m"
   RABBITMQ_MEM_LIMIT="384m"
   CADDY_MEM_LIMIT="128m"
 elif (( TOTAL_RAM_MIB < 8192 )); then
   N8N_MEM_LIMIT="1536m"
   BACKEND_MEM_LIMIT="1280m"
+  POSTGRES_MEM_LIMIT="512m"
   RABBITMQ_MEM_LIMIT="512m"
   CADDY_MEM_LIMIT="128m"
 else
   N8N_MEM_LIMIT="2g"
   BACKEND_MEM_LIMIT="1280m"
+  POSTGRES_MEM_LIMIT="512m"
   RABBITMQ_MEM_LIMIT="512m"
   CADDY_MEM_LIMIT="128m"
 fi
-echo "Container memory limits: n8n=$N8N_MEM_LIMIT, backend=$BACKEND_MEM_LIMIT, RabbitMQ=$RABBITMQ_MEM_LIMIT, Caddy=$CADDY_MEM_LIMIT"
+echo "Container memory limits: n8n=$N8N_MEM_LIMIT, backend=$BACKEND_MEM_LIMIT, PostgreSQL=$POSTGRES_MEM_LIMIT, RabbitMQ=$RABBITMQ_MEM_LIMIT, Caddy=$CADDY_MEM_LIMIT"
 
 if (( FREE_DISK_GIB < 10 )); then
   echo "At least 10 GiB of free root disk is recommended before pulling production images." >&2
@@ -104,17 +107,7 @@ else
   read -r -p "Frontend origin [$FRONTEND_DEFAULT]: " FRONTEND_URL
   FRONTEND_URL="${FRONTEND_URL:-$FRONTEND_DEFAULT}"
 
-  read -r -s -p "Neon PostgreSQL DATABASE_URL (input hidden): " DATABASE_URL
-  echo
-  [[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] || {
-    echo "DATABASE_URL must start with postgres:// or postgresql://." >&2
-    exit 1
-  }
-  [[ "$DATABASE_URL" == *sslmode=require* || "$DATABASE_URL" == *sslmode=verify-full* ]] || {
-    echo "DATABASE_URL must include sslmode=require or sslmode=verify-full." >&2
-    exit 1
-  }
-
+  # Database credentials are generated locally; PostgreSQL runs on this EC2 host.
   read -r -p "AI provider [openrouter/openai/gemini/deepseek/anthropic/custom] [openrouter]: " AI_PROVIDER
   AI_PROVIDER="${AI_PROVIDER:-openrouter}"
   case "$AI_PROVIDER" in
@@ -140,6 +133,8 @@ else
   echo
   [[ -n "$AI_API_KEY" ]] || { echo "AI_API_KEY is required." >&2; exit 1; }
 
+  POSTGRES_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+  LOCAL_DB_PASSWORD="$(openssl rand -hex 32)"
   LOCAL_RABBITMQ_PASSWORD="$(openssl rand -hex 32)"
   JWT_SECRET="$(openssl rand -hex 32)"
   N8N_API_KEY="$(openssl rand -hex 32)"
@@ -158,12 +153,20 @@ BACKEND_IMAGE_TAG=latest
 N8N_MEM_LIMIT=$N8N_MEM_LIMIT
 BACKEND_MEM_LIMIT=$BACKEND_MEM_LIMIT
 RABBITMQ_MEM_LIMIT=$RABBITMQ_MEM_LIMIT
+POSTGRES_MEM_LIMIT=$POSTGRES_MEM_LIMIT
 CADDY_MEM_LIMIT=$CADDY_MEM_LIMIT
 
-DATABASE_URL=$DATABASE_URL
 NODE_ENV=production
 ALLOW_LOCAL_INFRA_IN_PRODUCTION=true
-USE_LOCAL_DB=false
+USE_LOCAL_DB=true
+DATABASE_URL=
+LOCAL_DB_HOST=postgres
+LOCAL_DB_PORT=5432
+LOCAL_DB_NAME=crm_backend
+LOCAL_DB_USER=crm_app
+LOCAL_DB_PASSWORD=$LOCAL_DB_PASSWORD
+POSTGRES_ADMIN_USER=crm_admin
+POSTGRES_ADMIN_PASSWORD=$POSTGRES_ADMIN_PASSWORD
 USE_LOCAL_AMQP=true
 USE_CLOUD_AMQP=false
 RABBITMQ_URL=
@@ -277,7 +280,7 @@ chmod 0600 "$ENV_FILE"
 
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 
-echo "Pulling prebuilt backend and supporting service images..."
+echo "Pulling prebuilt backend, PostgreSQL, and supporting service images..."
 docker pull "$IMAGE"
 "${COMPOSE[@]}" pull
 
