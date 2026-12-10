@@ -7,6 +7,28 @@ x-default-logging: &default-logging
     max-file: "5"
 
 services:
+  postgres:
+    logging: *default-logging
+    image: postgres:18.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LOCAL_DB_NAME:?Set LOCAL_DB_NAME}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?Set POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      LOCAL_DB_USER: ${LOCAL_DB_USER:?Set LOCAL_DB_USER}
+      LOCAL_DB_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres-init/10-create-app-user.sh:/docker-entrypoint-initdb.d/10-create-app-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER} -d ${LOCAL_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    pids_limit: 256
+
   rabbitmq:
     logging: *default-logging
     image: rabbitmq:4.3.6-management-alpine
@@ -96,10 +118,13 @@ services:
       NODE_ENV: production
       PORT: 3000
       ALLOW_LOCAL_INFRA_IN_PRODUCTION: "true"
-      USE_LOCAL_DB: "false"
+      USE_LOCAL_DB: "true"
       USE_LOCAL_AMQP: "true"
       USE_CLOUD_AMQP: "false"
-      DB_SSL: "true"
+      DB_SSL: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
     command: ["node", "deploy/run-migrations.cjs"]
     mem_limit: 512m
     pids_limit: 128
@@ -125,6 +150,8 @@ services:
       N8N_BASE_URL: http://n8n:5678
       N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
     depends_on:
+      postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
       backend-migrate:
@@ -169,6 +196,7 @@ services:
     pids_limit: 128
 
 volumes:
+  postgres_data:
   rabbitmq_data:
   n8n_data:
   caddy_data:
