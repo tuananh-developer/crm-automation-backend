@@ -122,6 +122,8 @@ services:
       USE_LOCAL_AMQP: "true"
       USE_CLOUD_AMQP: "false"
       DB_SSL: "false"
+      POSTGRES_ADMIN_PASSWORD: ""
+      POSTGRES_ADMIN_PASSWORD: ""
     depends_on:
       postgres:
         condition: service_healthy
