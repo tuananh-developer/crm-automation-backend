@@ -1,10 +1,11 @@
-# CRM production deployment: Vercel + EC2 + Neon + Tailscale
+# CRM production deployment: Vercel + EC2 + PostgreSQL + Tailscale
 
 ## Architecture
 
 - Vercel hosts the Next.js frontend and deploys it from the frontend GitHub repository.
-- One Ubuntu EC2 instance runs the NestJS backend, RabbitMQ, n8n, and Caddy as Docker Compose services.
-- Neon PostgreSQL stores CRM business data. n8n uses SQLite on a persistent Docker volume.
+- One Ubuntu EC2 instance runs NestJS Backend, PostgreSQL, RabbitMQ, n8n, and Caddy as Docker Compose services.
+- PostgreSQL stores CRM business data in the persistent `postgres_data` Docker volume; n8n uses SQLite in its own persistent volume.
+- The Frontend stays on Vercel; no frontend container is deployed to EC2.
 - The existing Docker Hub repository `tanhisme/crm-automation-backend` stores the backend runtime image and deployment-config bundle under separate immutable tags.
 - GitHub Actions runs CI, publishes both images, and invokes AWS Systems Manager Run Command. EC2 pulls versioned images from Docker Hub; it does not clone the GitHub repository.
 - Caddy is the public ingress for the API and the n8n webhook/form endpoints only.
@@ -36,7 +37,7 @@ The n8n editor and webhook URLs intentionally use different hostnames. This foll
 - SSM Agent online in Systems Manager and an instance profile with `AmazonSSMManagedInstanceCore`.
 - Tailscale installed by the bootstrap script, with the EC2 device authorized in your tailnet.
 - Tailscale MagicDNS and HTTPS certificates / Serve enabled for your tailnet in the Tailscale admin console.
-- Outbound HTTPS access to AWS Systems Manager, Docker Hub, Tailscale, and Neon.
+- Outbound HTTPS access to AWS Systems Manager, Docker Hub, and Tailscale.
 - Security Group inbound TCP 80 and 443 only. Do not expose 3000, 5672, 15672, 5678, or 5432. Prefer no public SSH rule; use SSM or Tailscale SSH if needed.
 - Use an Elastic IP if using `nip.io` for the public API and webhook hostnames.
 
@@ -63,8 +64,8 @@ Run bootstrap from an interactive terminal (SSH over Tailscale or an SSM Session
 1. Preserves an existing non-placeholder `.env.production`; when migrating an older deployment it renames the legacy `N8N_DOMAIN` value to `N8N_WEBHOOK_DOMAIN`.
 2. Installs and starts Tailscale on the EC2 host. The first run prints a Tailscale login URL; authorize the EC2 device in your tailnet.
 3. Reads the EC2 node's MagicDNS name and configures `N8N_EDITOR_BASE_URL` to use that private Tailscale HTTPS hostname.
-4. Prompts for public API/webhook domains, ACME email, frontend origin, Neon `DATABASE_URL`, and the AI provider, model and API key.
-5. Generates unique RabbitMQ, JWT, n8n API, webhook, and n8n encryption secrets locally on EC2.
+4. Prompts for public API/webhook domains, ACME email, frontend origin, and the AI provider, model and API key.
+5. Generates separate PostgreSQL admin/application passwords plus unique RabbitMQ, JWT, n8n API, webhook, and n8n encryption secrets locally on EC2.
 6. Selects container memory limits based on detected instance RAM and validates the production environment without printing secrets.
 7. Pulls prebuilt images, starts Compose without building, configures Tailscale Serve, and checks the backend health, public API HTTPS, and n8n editor isolation.
 
@@ -116,9 +117,9 @@ EC2 does not need Git, GitHub credentials, or application source code. It only p
 
 ```bash
 sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml ps
-sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml logs --tail=150 backend backend-migrate n8n rabbitmq caddy
+sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml logs --tail=150 backend backend-migrate postgres n8n rabbitmq caddy
 sudo tailscale status
 sudo tailscale serve status
 ```
 
-Back up Neon and keep the EC2 Docker volumes (especially `n8n_data` and `rabbitmq_data`). Do not use `docker compose down -v`.
+Back up PostgreSQL regularly and keep the EC2 Docker volumes (especially `postgres_data`, `n8n_data`, and `rabbitmq_data`). Do not use `docker compose down -v`.

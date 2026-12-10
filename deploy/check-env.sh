@@ -21,6 +21,8 @@ read_env() {
 }
 
 required_secrets=(
+  POSTGRES_ADMIN_PASSWORD
+  LOCAL_DB_PASSWORD
   LOCAL_RABBITMQ_PASSWORD
   JWT_SECRET
   N8N_API_KEY
@@ -42,7 +44,7 @@ for key in "${required_secrets[@]}"; do
   seen_secrets["$value"]="$key"
 done
 
-for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_TAILSCALE_DNS_NAME N8N_EDITOR_BASE_URL FRONTEND_URL ACME_EMAIL LOCAL_RABBITMQ_USER; do
+for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_TAILSCALE_DNS_NAME N8N_EDITOR_BASE_URL FRONTEND_URL ACME_EMAIL POSTGRES_ADMIN_USER LOCAL_DB_HOST LOCAL_DB_PORT LOCAL_DB_NAME LOCAL_DB_USER LOCAL_RABBITMQ_USER; do
   value="$(read_env "$key")"
   if [[ -z "$value" ]]; then
     echo "$key must be set in $ENV_FILE." >&2
@@ -54,8 +56,20 @@ if [[ "$(read_env NODE_ENV)" != "production" ]]; then
   echo "NODE_ENV must be production." >&2
   exit 1
 fi
-if [[ "$(read_env USE_LOCAL_DB)" != "false" || "$(read_env USE_LOCAL_AMQP)" != "true" || "$(read_env ALLOW_LOCAL_INFRA_IN_PRODUCTION)" != "true" ]]; then
-  echo "Expected hybrid mode: managed PostgreSQL + private Compose RabbitMQ." >&2
+if [[ "$(read_env USE_LOCAL_DB)" != "true" || "$(read_env USE_LOCAL_AMQP)" != "true" || "$(read_env ALLOW_LOCAL_INFRA_IN_PRODUCTION)" != "true" ]]; then
+  echo "Expected EC2 mode: private Compose PostgreSQL + private Compose RabbitMQ." >&2
+  exit 1
+fi
+if [[ -n "$(read_env DATABASE_URL)" ]]; then
+  echo "DATABASE_URL must be empty when PostgreSQL runs on EC2." >&2
+  exit 1
+fi
+if [[ "$(read_env LOCAL_DB_HOST)" != "postgres" || "$(read_env LOCAL_DB_PORT)" != "5432" ]]; then
+  echo "LOCAL_DB_HOST/LOCAL_DB_PORT must target the private PostgreSQL service." >&2
+  exit 1
+fi
+if [[ "$(read_env LOCAL_DB_USER)" == "postgres" || "$(read_env LOCAL_DB_USER)" == "$(read_env POSTGRES_ADMIN_USER)" ]]; then
+  echo "Use a non-admin PostgreSQL application role distinct from the bootstrap admin." >&2
   exit 1
 fi
 if [[ "$(read_env USE_CLOUD_AMQP)" != "false" || -n "$(read_env RABBITMQ_URL)" ]]; then
@@ -68,16 +82,6 @@ if [[ "$(read_env LOCAL_RABBITMQ_HOST)" != "rabbitmq" ]]; then
 fi
 if [[ "$(read_env LOCAL_RABBITMQ_USER)" == "guest" ]]; then
   echo "Do not use RabbitMQ's default guest account." >&2
-  exit 1
-fi
-
-database_url="$(read_env DATABASE_URL)"
-if [[ "$database_url" != postgres://* && "$database_url" != postgresql://* ]]; then
-  echo "DATABASE_URL must be a PostgreSQL connection string." >&2
-  exit 1
-fi
-if [[ "$database_url" != *sslmode=require* && "$database_url" != *sslmode=verify-full* ]]; then
-  echo "DATABASE_URL must require TLS (sslmode=require or verify-full)." >&2
   exit 1
 fi
 

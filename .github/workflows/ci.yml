@@ -110,7 +110,7 @@ jobs:
             -e 's#^N8N_TAILSCALE_DNS_NAME=.*#N8N_TAILSCALE_DNS_NAME=crm-automation-ec2.example.ts.net#' \
             -e 's#^N8N_EDITOR_BASE_URL=.*#N8N_EDITOR_BASE_URL=https://crm-automation-ec2.example.ts.net:8443/#' \
             deploy/.env.production
-          for key in LOCAL_RABBITMQ_PASSWORD JWT_SECRET N8N_API_KEY N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY; do
+          for key in POSTGRES_ADMIN_PASSWORD LOCAL_DB_PASSWORD LOCAL_RABBITMQ_PASSWORD JWT_SECRET N8N_API_KEY N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY; do
             value="$(openssl rand -hex 32)"
             sed -i "s|^${key}=.*|${key}=${value}|" deploy/.env.production
           done
@@ -118,8 +118,6 @@ jobs:
             -e 's#api.203.0.113.10.nip.io#api.127.0.0.1.nip.io#g' \
             -e 's#hooks.203.0.113.10.nip.io#hooks.127.0.0.1.nip.io#g' \
             -e 's#you@example.com#ci@example.test#g' \
-            -e 's#crm_role#ci_crm#g' \
-            -e 's#REPLACE_WITH_DATABASE_PASSWORD#ci-database-password#g' \
             deploy/.env.production
           chmod 600 deploy/.env.production
       - name: Validate local Compose and split environment loading
@@ -161,3 +159,4 @@ jobs:
           test -s "$RUNNER_TEMP/deploy-target/deploy/configure-tailscale-serve.sh"
           test -s "$RUNNER_TEMP/deploy-target/deploy/.env.production"
           test -s "$RUNNER_TEMP/deploy-target/deploy/rabbitmq/definitions.json"
+          test -s "$RUNNER_TEMP/deploy-target/deploy/postgres-init/10-create-app-user.sh"
