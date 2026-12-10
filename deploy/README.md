@@ -117,7 +117,7 @@ EC2 does not need Git, GitHub credentials, or application source code. It only p
 
 ```bash
 sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml ps
-sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml logs --tail=150 backend backend-migrate n8n rabbitmq caddy
+sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml logs --tail=150 backend backend-migrate postgres n8n rabbitmq caddy
 sudo tailscale status
 sudo tailscale serve status
 ```
