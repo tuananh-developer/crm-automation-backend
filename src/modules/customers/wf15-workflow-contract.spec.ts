@@ -450,7 +450,9 @@ describe('WF15 Account Management Workflow Contract', () => {
 
     const node8 = wf.nodes.find((n) => n.name === '8. Call AI Explanation');
     const promptContent =
-      node8?.parameters?.messages?.values?.[0]?.content ?? '';
+      node8?.parameters?.jsonBody ??
+      node8?.parameters?.messages?.values?.[0]?.content ??
+      '';
     expect(promptContent).not.toContain('${{');
     expect(promptContent).toContain('recommendedActions');
 
