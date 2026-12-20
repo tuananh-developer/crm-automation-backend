@@ -129,4 +129,74 @@ describe('n8n provider-agnostic AI workflow contract', () => {
       }),
     ).toBe('{"status":"QUALIFIED"}');
   });
+
+  it.each([
+    'integrations/n8n/workflows/wf06-churn-monitoring.json',
+    'integrations/n8n/workflows/wf07-customer-segmentation.json',
+    'integrations/n8n/workflows/wf15-account-management.json',
+  ])(
+    '%s omits sampling parameters for Anthropic payloads (e.g. Claude Opus 4.7+) while keeping temperature for OpenAI-compatible payloads',
+    (path) => {
+      const workflow = readWorkflow(path);
+      const aiRequest = workflow.nodes.find(
+        (node) =>
+          node.type === 'n8n-nodes-base.httpRequest' &&
+          node.parameters?.url?.includes('$env.AI_BASE_URL'),
+      );
+      const rawJsonBody = aiRequest?.parameters?.jsonBody ?? '';
+      const expr = rawJsonBody.replace(/^=\{\{\s*/, '').replace(/\s*\}\}$/, '');
+
+      /* eslint-disable @typescript-eslint/no-implied-eval */
+      const evaluateBody = new Function(
+        '$env',
+        '$json',
+        '$',
+        `return (${expr});`,
+      ) as (
+        env: Record<string, string | undefined>,
+        json: Record<string, unknown>,
+        lookup: (name: string) => { item: { json: Record<string, unknown> } },
+      ) => Record<string, unknown>;
+      /* eslint-enable @typescript-eslint/no-implied-eval */
+
+      const mockJson = {
+        customerId: 'cust-1',
+        score: 72,
+        status: 'AT_RISK',
+        breakdown: {},
+        evidence: [],
+        missingData: [],
+        snapshotId: 'snap-1',
+      };
+      const mockLookup = () => ({
+        item: { json: { customerId: 'cust-1', customerName: 'Acme Corp' } },
+      });
+
+      const anthropicPayload = evaluateBody(
+        {
+          AI_PROVIDER: 'anthropic',
+          ANTHROPIC_API_KEY: 'sk-ant-test',
+          AI_MODEL: 'claude-opus-4-7',
+        },
+        mockJson,
+        mockLookup,
+      );
+      expect(anthropicPayload.model).toBe('claude-opus-4-7');
+      expect(anthropicPayload).not.toHaveProperty('temperature');
+      expect(anthropicPayload).not.toHaveProperty('top_p');
+      expect(anthropicPayload).not.toHaveProperty('top_k');
+
+      const openAiPayload = evaluateBody(
+        {
+          AI_PROVIDER: 'openai',
+          OPENAI_API_KEY: 'sk-test',
+          AI_MODEL: 'gpt-4o-mini',
+        },
+        mockJson,
+        mockLookup,
+      );
+      expect(openAiPayload.model).toBe('gpt-4o-mini');
+      expect(typeof openAiPayload.temperature).toBe('number');
+    },
+  );
 });
