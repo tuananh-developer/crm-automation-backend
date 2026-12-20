@@ -166,7 +166,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}",
+        "jsonBody": "={{ (() => { const { leadSource, degradedLeadRead, leadReadError, ...payload } = $json; return JSON.stringify(payload); })() }}",
         "options": {
           "timeout": 15000
         },

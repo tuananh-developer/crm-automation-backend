@@ -25,6 +25,21 @@ describe('T12-WF02 / UC03 n8n authentication contract', () => {
     },
   };
 
+  it('keeps exactly 12 functional nodes with a RabbitMQ trigger on n8n.lead-enrichment.q', () => {
+    expect(workflow.nodes).toHaveLength(12);
+    const triggers = workflow.nodes.filter(
+      (item: any) => item.type === 'n8n-nodes-base.rabbitmqTrigger',
+    );
+    expect(triggers).toHaveLength(1);
+    expect(triggers[0].parameters.queue).toBe('n8n.lead-enrichment.q');
+    expect(triggers[0].credentials).toEqual({
+      rabbitmq: {
+        id: 'CONFIGURE_AFTER_IMPORT',
+        name: 'RabbitMQ account',
+      },
+    });
+  });
+
   it('uses the shared n8n Header Auth credential for every backend request', () => {
     for (const name of [
       'HTTP Request: Get Lead',
@@ -53,10 +68,20 @@ describe('T12-WF02 / UC03 n8n authentication contract', () => {
     expect(callback.parameters.url).toContain(
       '/api/v1/internal/n8n/lead-enrichment/callback',
     );
-    expect(callback.parameters.url).not.toContain('/api/v1/enrichment/callback');
+    expect(callback.parameters.url).not.toContain(
+      '/api/v1/enrichment/callback',
+    );
     expect(callback.retryOnFail).toBe(true);
     expect(callback.maxTries).toBeGreaterThanOrEqual(3);
     expect(callback.parameters.options.timeout).toBeGreaterThan(0);
+
+    // Strip non-DTO top-level audit fields before sending to ValidationPipe(forbidNonWhitelisted)
+    expect(callback.parameters.jsonBody).not.toBe(
+      '={{ JSON.stringify($json) }}',
+    );
+    expect(callback.parameters.jsonBody).toContain('leadSource');
+    expect(callback.parameters.jsonBody).toContain('degradedLeadRead');
+    expect(callback.parameters.jsonBody).toContain('leadReadError');
   });
 
   it('authenticates the shared error callback through the same credential', () => {
@@ -70,7 +95,9 @@ describe('T12-WF02 / UC03 n8n authentication contract', () => {
     expect(callback.parameters.url).toContain(
       '/api/v1/internal/n8n/workflow-executions/failure',
     );
-    expect(callback.parameters.url).not.toContain('/api/v1/enrichment/callback');
+    expect(callback.parameters.url).not.toContain(
+      '/api/v1/enrichment/callback',
+    );
     expect(callback.retryOnFail).toBe(true);
   });
 
