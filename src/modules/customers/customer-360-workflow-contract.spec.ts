@@ -150,5 +150,29 @@ describe('T12-WF05 Customer 360 Workflow Contract', () => {
     it('configures T12 Shared Error Handler for workflow failure recovery', () => {
       expect(workflow.settings?.errorWorkflow).toBe('T12 Shared Error Handler');
     });
+
+    it('uses $execution.id, enables alwaysOutputData/executeOnce on source GET nodes, and omits evaluatedAt from callback payload', () => {
+      const jsonString = JSON.stringify(workflow);
+      expect(jsonString).not.toContain('$exec.id');
+
+      const sourceGetNodes = [
+        'HTTP Request: Get Interactions',
+        'HTTP Request: Get Lead Intelligence History',
+        'HTTP Request: Get Follow-up History',
+        'HTTP Request: Get Segment Memberships',
+        'HTTP Request: Get Issue/Feedback History',
+      ];
+      for (const name of sourceGetNodes) {
+        const node = workflow.nodes.find((n) => n.name === name);
+        expect(node).toBeDefined();
+        expect(node?.alwaysOutputData).toBe(true);
+        expect(node?.executeOnce).toBe(true);
+      }
+
+      const validateNode = workflow.nodes.find(
+        (n) => n.name === 'Code: Validate Customer 360 Output',
+      );
+      expect(validateNode?.parameters?.jsCode).not.toContain('evaluatedAt');
+    });
   });
 });
