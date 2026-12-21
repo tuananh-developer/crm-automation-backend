@@ -1426,6 +1426,54 @@ describe('FeedbackService', () => {
       expect(validFalseOutput[0].json.classificationMode).toBe('GEMINI_AI');
       expect(validFalseOutput[0].json.escalationRequired).toBe(false);
     });
+
+    it('4. omits sampling parameters from Anthropic Messages payload while keeping temperature for OpenAI-compatible providers', () => {
+      const aiNode = workflowJson.nodes.find(
+        (n: any) => n.name === 'HTTP Request: AI Feedback Classification',
+      );
+      expect(aiNode).toBeDefined();
+      const rawExpr = String(aiNode?.parameters?.jsonBody ?? '');
+      expect(rawExpr.startsWith('={{') && rawExpr.endsWith('}}')).toBe(true);
+      const exprBody = rawExpr.slice(3, -2).trim();
+
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const evalBody = new Function('$env', '$', `return (${exprBody});`);
+      const mockLookup = () => ({
+        item: { json: { normalizedSafeContent: 'Great product support.' } },
+      });
+
+      const anthropicPayload = evalBody(
+        {
+          AI_PROVIDER: 'anthropic',
+          AI_MODEL: 'claude-sonnet-4-7',
+          ANTHROPIC_API_KEY: 'test-anthropic-key',
+          ANTHROPIC_VERSION: '2026-10-21',
+          AI_TEMPERATURE: '0.1',
+          AI_MAX_TOKENS: '2048',
+        },
+        mockLookup,
+      ) as Record<string, unknown>;
+
+      expect(anthropicPayload.model).toBe('claude-sonnet-4-7');
+      expect(anthropicPayload.max_tokens).toBe(2048);
+      expect(Array.isArray(anthropicPayload.messages)).toBe(true);
+      expect(anthropicPayload).not.toHaveProperty('temperature');
+      expect(anthropicPayload).not.toHaveProperty('top_p');
+      expect(anthropicPayload).not.toHaveProperty('top_k');
+
+      const openAiCompatPayload = evalBody(
+        {
+          AI_PROVIDER: 'deepseek',
+          AI_MODEL: 'deepseek-chat',
+          DEEPSEEK_API_KEY: 'test-deepseek-key',
+        },
+        mockLookup,
+      ) as Record<string, unknown>;
+
+      expect(openAiCompatPayload.model).toBe('deepseek-chat');
+      expect(openAiCompatPayload.temperature).toBe(0.1);
+      expect(Array.isArray(openAiCompatPayload.messages)).toBe(true);
+    });
   });
 
   describe('getCustomerFeedback & getInternalCustomerFeedback (WF05 & Browser Auth)', () => {
