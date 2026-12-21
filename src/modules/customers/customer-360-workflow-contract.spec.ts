@@ -174,5 +174,54 @@ describe('T12-WF05 Customer 360 Workflow Contract', () => {
       );
       expect(validateNode?.parameters?.jsCode).not.toContain('evaluatedAt');
     });
+
+    it('omits sampling parameters from Anthropic Messages payload while keeping temperature for OpenAI-compatible providers', () => {
+      const aiNode = workflow.nodes.find(
+        (n) => n.name === 'HTTP Request: AI Customer 360 Summary',
+      );
+      expect(aiNode).toBeDefined();
+      const rawExpr = String(aiNode?.parameters?.jsonBody ?? '');
+      expect(rawExpr.startsWith('={{') && rawExpr.endsWith('}}')).toBe(true);
+      const exprBody = rawExpr.slice(3, -2).trim();
+
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const evalBody = new Function('$env', '$json', `return (${exprBody});`);
+
+      const anthropicPayload = evalBody(
+        {
+          AI_PROVIDER: 'anthropic',
+          AI_MODEL: 'claude-sonnet-4-7',
+          ANTHROPIC_API_KEY: 'test-anthropic-key',
+          ANTHROPIC_VERSION: '2026-10-21',
+          AI_TEMPERATURE: '0.2',
+          AI_MAX_TOKENS: '2048',
+        },
+        { prompt: 'Summarize customer 360.' },
+      ) as Record<string, unknown>;
+
+      expect(anthropicPayload).toEqual({
+        model: 'claude-sonnet-4-7',
+        max_tokens: 2048,
+        messages: [{ role: 'user', content: 'Summarize customer 360.' }],
+      });
+      expect(anthropicPayload).not.toHaveProperty('temperature');
+      expect(anthropicPayload).not.toHaveProperty('top_p');
+      expect(anthropicPayload).not.toHaveProperty('top_k');
+
+      const openAiCompatPayload = evalBody(
+        {
+          AI_PROVIDER: 'deepseek',
+          AI_MODEL: 'deepseek-chat',
+          DEEPSEEK_API_KEY: 'test-deepseek-key',
+        },
+        { prompt: 'Summarize customer 360.' },
+      ) as Record<string, unknown>;
+
+      expect(openAiCompatPayload).toEqual({
+        model: 'deepseek-chat',
+        messages: [{ role: 'user', content: 'Summarize customer 360.' }],
+        temperature: 0.2,
+      });
+    });
   });
 });
