@@ -84,6 +84,39 @@ describe('T12-WF02 / UC03 n8n authentication contract', () => {
     expect(callback.parameters.jsonBody).toContain('leadReadError');
   });
 
+  it('skips and records notification explicitly when no recipient exists instead of swallowing HTTP errors', () => {
+    const ifNode = workflow.nodes.find(
+      (item: any) => item.name === 'IF: Partial/Failed',
+    );
+    expect(ifNode).toBeDefined();
+    expect(ifNode.parameters.conditions.combinator).toBe('and');
+    expect(ifNode.parameters.conditions.conditions).toHaveLength(2);
+    expect(
+      JSON.stringify(ifNode.parameters.conditions.conditions[1]),
+    ).toContain('ownerId');
+    expect(
+      JSON.stringify(ifNode.parameters.conditions.conditions[1]),
+    ).toContain('createdBy');
+
+    const notificationNode = workflow.nodes.find(
+      (item: any) => item.name === 'HTTP Request: Backend Notification',
+    );
+    expect(notificationNode.onError).toBeUndefined();
+    expect(notificationNode.retryOnFail).toBe(true);
+
+    const buildSummary = workflow.nodes.find(
+      (item: any) => item.name === 'Code: Build Run Summary',
+    );
+    expect(buildSummary.parameters.jsCode).toContain('SKIPPED_NO_RECIPIENT');
+    expect(buildSummary.parameters.jsCode).toContain('NOT_REQUIRED');
+
+    const finalize = workflow.nodes.find(
+      (item: any) => item.name === 'Code: Finalize Execution Output',
+    );
+    expect(finalize.parameters.jsCode).toContain('notificationStatus');
+    expect(workflow.settings?.errorWorkflow).toBe('T12 Shared Error Handler');
+  });
+
   it('authenticates the shared error callback through the same credential', () => {
     const callback = errorWorkflow.nodes.find(
       (item: any) => item.name === 'HTTP Request: Record Workflow Failure',
