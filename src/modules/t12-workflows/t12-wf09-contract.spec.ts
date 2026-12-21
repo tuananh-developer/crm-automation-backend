@@ -152,5 +152,19 @@ describe('T12-WF09 Workflow & Contract Verification', () => {
         expect(node.maxTries).toBeGreaterThanOrEqual(3);
       }
     });
+
+    it('uses provider-friendly AI timeout and omits non-whitelisted evaluatedAt from callback payload', () => {
+      const aiNode = workflowJson.nodes.find(
+        (n: any) => n.name === 'HTTP Request: AI Summarizer',
+      );
+      expect(aiNode?.parameters?.options?.timeout).toBeGreaterThanOrEqual(
+        60000,
+      );
+
+      const parseNode = workflowJson.nodes.find(
+        (n: any) => n.name === 'Code: Parse and Validate Summary/Actions',
+      );
+      expect(parseNode?.parameters?.jsCode).not.toContain('evaluatedAt');
+    });
   });
 });
