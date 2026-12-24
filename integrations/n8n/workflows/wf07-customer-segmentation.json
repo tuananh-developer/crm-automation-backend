@@ -225,29 +225,38 @@
     },
     {
       "parameters": {
-        "resource": "text",
-        "operation": "message",
-        "modelId": "={{ $env.AI_MODEL || 'gpt-4o-mini' }}",
-        "messages": {
-          "values": [
+        "method": "POST",
+        "url": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env. If multiple AI keys are configured, provider selection must be explicit.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const bases = { openrouter: 'https://openrouter.ai/api/v1', openai: 'https://api.openai.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', deepseek: 'https://api.deepseek.com', anthropic: 'https://api.anthropic.com/v1' };\n  const base = String($env.AI_BASE_URL || bases[provider] || '').trim();\n  if (!base) throw new Error('Set AI_BASE_URL in .env for custom provider \"' + provider + '\".');\n  if (!['openai', 'anthropic'].includes(format)) throw new Error('AI_API_FORMAT must be \"openai\" or \"anthropic\".');\n  return base.replace(/\\/+$/, '') + (format === 'anthropic' ? '/messages' : '/chat/completions');\n})() }}",
+        "options": {
+          "timeout": 45000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "role": "system",
-              "content": "You are a CRM analytics assistant. Generate insights ONLY based on the provided statistics. Do not invent numbers, causes, or trends. Each insight must cite the specific statistic field it references. Return JSON array of insights: [{\"insight\": \"...\", \"evidence\": \"field_name=value\", \"confidence\": 0.0-1.0}]"
+              "name": "Content-Type",
+              "value": "application/json"
             },
             {
-              "role": "user",
-              "content": "={{ JSON.stringify($json) }}"
+              "name": "Authorization",
+              "value": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const key = ($env.AI_API_KEY || keys[provider] || '').trim();\n  if (!key) throw new Error('Missing API key for AI_PROVIDER=\"' + provider + '\". Add the provider key to .env.');\n  return 'Bearer ' + key;\n})() }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "={{ (() => {\n  const provider = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' || provider === 'claude' || (!provider && !$env.AI_API_KEY && $env.ANTHROPIC_API_KEY) ? 'anthropic' : 'openai')).trim().toLowerCase();\n  return format === 'anthropic' ? ($env.ANTHROPIC_VERSION || '2023-06-01') : '';\n})() }}"
             }
           ]
         },
-        "options": {
-          "temperature": 0.3
-        }
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const systemPrompt = \"You are a CRM analytics assistant. Generate insights ONLY based on the provided statistics. Do not invent numbers, causes, or trends. Each insight must cite the exact statistic field and value it references. Return only a valid JSON array with this shape: [{\\\"insight\\\": string, \\\"evidence\\\": \\\"field_name=value\\\", \\\"confidence\\\": number}]. If the statistics do not support an insight, return an empty array.\";\n  const userContent = JSON.stringify($json);\n  if (!userContent || userContent === 'null') throw new Error('AI input is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, system: systemPrompt, messages: [{ role: 'user', content: userContent }] };\n  }\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.3 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  return { model, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }], temperature };\n})() }}",
+        "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from the backend .env. For Gemini set AI_PROVIDER=gemini and GEMINI_API_KEY. No n8n OpenAI credential is required.",
+        "notesInFlow": true
       },
       "id": "node-9-ai-insights",
       "name": "9. Generate AI Insights",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
       "position": [
         2010,
         300
@@ -258,12 +267,15 @@
           "id": "CONFIGURE_AFTER_IMPORT",
           "name": "OpenAI API"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const input = $('8. Normalize Statistics').item.json;\nconst aiResponse = $json;\nlet rawText = '';\nif (typeof aiResponse === 'string') rawText = aiResponse;\nelse if (aiResponse && aiResponse.text) rawText = aiResponse.text;\nelse if (aiResponse && aiResponse.content) rawText = aiResponse.content;\nelse rawText = JSON.stringify(aiResponse);\nrawText = rawText.replace(/```json\\s*/gi, '').replace(/```\\s*/g, '').trim();\nlet insights = [];\ntry {\n  const parsed = JSON.parse(rawText);\n  insights = Array.isArray(parsed) ? parsed : (parsed.insights || []);\n} catch {\n  insights = [];\n}\nconst evidenceValues = new Map(Object.entries(input).filter(([key]) => ['total', 'processed', 'matched', 'unmatched', 'matchRate'].includes(key)).map(([key, value]) => [key, String(value)]));\nconst validInsights = insights.filter(ins => {\n  if (!ins || typeof ins !== 'object' || typeof ins.insight !== 'string' || !ins.insight.trim()) return false;\n  if (typeof ins.evidence !== 'string' || typeof ins.confidence !== 'number' || ins.confidence < 0 || ins.confidence > 1) return false;\n  const [field, ...valueParts] = ins.evidence.split('=');\n  return evidenceValues.has(field) && valueParts.join('=') === evidenceValues.get(field);\n});\nreturn {\n  json: {\n    segmentId: input.segmentId,\n    segmentName: input.segmentName,\n    workflowRunId: input.workflowRunId,\n    total: input.total,\n    processed: input.processed,\n    matched: input.matched,\n    unmatched: input.unmatched,\n    matchRate: input.matchRate,\n    aiInsights: validInsights,\n    rejectedInsights: insights.length - validInsights.length,\n    validatedAt: new Date().toISOString()\n  }\n};"
+        "jsCode": "function extractAiText(response) {\n  if (typeof response === 'string') return response;\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) throw new Error(providerError.message || JSON.stringify(providerError));\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (typeof response.text === 'string') return response.text;\n  if (typeof response.content === 'string') return response.content;\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  const geminiText = response.candidates?.[0]?.content?.parts\n    ?.map((part) => part.text || '').join('');\n  if (geminiText) return geminiText;\n  if (typeof response.summary === 'string' || Array.isArray(response.insights)) {\n    return JSON.stringify(response);\n  }\n  return '';\n}\n\nconst input = $('8. Normalize Statistics').item.json;\nconst aiResponse = $json;\nlet rawText = '';\ntry {\n  rawText = extractAiText(aiResponse);\n} catch {\n  rawText = '';\n}\nrawText = rawText.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, '').replace(/\\s*\\x60\\x60\\x60$/i, '').trim();\nlet insights = [];\ntry {\n  const parsed = JSON.parse(rawText);\n  insights = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.insights) ? parsed.insights : []);\n} catch {\n  insights = [];\n}\nconst evidenceValues = new Map(Object.entries(input).filter(([key]) => ['total', 'processed', 'matched', 'unmatched', 'matchRate'].includes(key)).map(([key, value]) => [key, String(value)]));\nconst validInsights = insights.filter(ins => {\n  if (!ins || typeof ins !== 'object' || typeof ins.insight !== 'string' || !ins.insight.trim()) return false;\n  if (typeof ins.evidence !== 'string' || typeof ins.confidence !== 'number' || ins.confidence < 0 || ins.confidence > 1) return false;\n  const [field, ...valueParts] = ins.evidence.split('=');\n  return evidenceValues.has(field) && valueParts.join('=') === evidenceValues.get(field);\n});\nreturn {\n  json: {\n    segmentId: input.segmentId,\n    segmentName: input.segmentName,\n    workflowRunId: input.workflowRunId,\n    total: input.total,\n    processed: input.processed,\n    matched: input.matched,\n    unmatched: input.unmatched,\n    matchRate: input.matchRate,\n    aiInsights: validInsights,\n    rejectedInsights: insights.length - validInsights.length,\n    validatedAt: new Date().toISOString()\n  }\n};"
       },
       "id": "node-10-validate-insights",
       "name": "10. Validate Insights",
