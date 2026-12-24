@@ -108,6 +108,8 @@ services:
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://host.docker.internal:3000}
+      # WF06 and other internal n8n workflows use the API-prefixed backend URL.
+      - CRM_API_BASE_URL=${BACKEND_INTERNAL_URL:-http://host.docker.internal:3000}/api/v1
       - N8N_API_KEY=${N8N_API_KEY}
       - N8N_WEBHOOK_SECRET=${N8N_WEBHOOK_SECRET}
     extra_hosts:
