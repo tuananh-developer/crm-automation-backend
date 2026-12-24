@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 type WorkflowNode = {
   name: string;
   type: string;
+  credentials?: Record<string, unknown>;
   parameters?: {
     url?: string;
     jsonBody?: string;
@@ -22,6 +23,8 @@ type WorkflowExport = {
 const AI_WORKFLOWS = [
   'integrations/n8n/workflows/wf01-lead-qualification.json',
   'integrations/n8n/workflows/wf05-customer-360.json',
+  'integrations/n8n/workflows/wf06-churn-monitoring.json',
+  'integrations/n8n/workflows/wf07-customer-segmentation.json',
   'integrations/n8n/workflows/wf08-data-cleaning.json',
   'integrations/n8n/workflows/wf09-conversation-summarizer.json',
   'integrations/n8n/workflows/wf10-next-best-action.json',
@@ -50,6 +53,7 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     expect(aiRequest).toBeDefined();
     expect(aiRequest?.parameters?.url).toContain('$env.AI_API_FORMAT');
     expect(aiRequest?.parameters?.jsonBody).toContain('$env.AI_MODEL');
+    expect(aiRequest?.credentials?.openAiApi).toBeUndefined();
 
     const headers = aiRequest?.parameters?.headerParameters?.parameters ?? [];
     expect(headers.find((header) => header.name === 'Authorization')?.value).toContain(
