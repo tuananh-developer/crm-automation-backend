@@ -17,7 +17,10 @@
       "name": "1. Daily Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [250, 300]
+      "position": [
+        250,
+        300
+      ]
     },
     {
       "parameters": {
@@ -44,7 +47,10 @@
       "name": "2. Get Customer Cohort",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [470, 300],
+      "position": [
+        470,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000
@@ -58,7 +64,10 @@
       "name": "3. Split Customer Batch",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [690, 300]
+      "position": [
+        690,
+        300
+      ]
     },
     {
       "parameters": {
@@ -68,7 +77,10 @@
       "name": "4. Prepare Customer Context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [910, 300]
+      "position": [
+        910,
+        300
+      ]
     },
     {
       "parameters": {
@@ -95,7 +107,10 @@
       "name": "5. Get Customer Profile",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1130, 300],
+      "position": [
+        1130,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000
@@ -108,7 +123,10 @@
       "name": "6. Normalize Feature Snapshot",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1350, 300]
+      "position": [
+        1350,
+        300
+      ]
     },
     {
       "parameters": {
@@ -139,7 +157,10 @@
       "name": "7. Backend Churn Assessment",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1570, 300],
+      "position": [
+        1570,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000
@@ -152,52 +173,72 @@
       "name": "8. Validate Assessment Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1790, 300]
+      "position": [
+        1790,
+        300
+      ]
     },
     {
       "parameters": {
-        "resource": "text",
-        "operation": "message",
-        "modelId": "={{ $env.AI_MODEL || 'gpt-4o-mini' }}",
-        "messages": {
-          "values": [
+        "method": "POST",
+        "url": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env. If multiple AI keys are configured, provider selection must be explicit.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const bases = { openrouter: 'https://openrouter.ai/api/v1', openai: 'https://api.openai.com/v1', gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', deepseek: 'https://api.deepseek.com', anthropic: 'https://api.anthropic.com/v1' };\n  const base = String($env.AI_BASE_URL || bases[provider] || '').trim();\n  if (!base) throw new Error('Set AI_BASE_URL in .env for custom provider \"' + provider + '\".');\n  if (!['openai', 'anthropic'].includes(format)) throw new Error('AI_API_FORMAT must be \"openai\" or \"anthropic\".');\n  return base.replace(/\\/+$/, '') + (format === 'anthropic' ? '/messages' : '/chat/completions');\n})() }}",
+        "options": {
+          "timeout": 45000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "role": "system",
-              "content": "Explain the churn assessment using only the score, risk level, and evidence provided by the backend. Do not invent evidence or change the assessment. Return a JSON object with {\"summary\": string, \"evidence\": string[], \"confidence\": number}."
+              "name": "Content-Type",
+              "value": "application/json"
             },
             {
-              "role": "user",
-              "content": "={{ JSON.stringify($json) }}"
+              "name": "Authorization",
+              "value": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const key = ($env.AI_API_KEY || keys[provider] || '').trim();\n  if (!key) throw new Error('Missing API key for AI_PROVIDER=\"' + provider + '\". Add the provider key to .env.');\n  return 'Bearer ' + key;\n})() }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "={{ (() => {\n  const provider = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' || provider === 'claude' || (!provider && !$env.AI_API_KEY && $env.ANTHROPIC_API_KEY) ? 'anthropic' : 'openai')).trim().toLowerCase();\n  return format === 'anthropic' ? ($env.ANTHROPIC_VERSION || '2023-06-01') : '';\n})() }}"
             }
           ]
         },
-        "options": {
-          "temperature": 0.2,
-          "timeout": 30000
-        }
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const systemPrompt = \"Explain the churn assessment using only the score, risk level, and evidence provided by the backend. Do not invent evidence or change the assessment. Return only a valid JSON object with this shape: {\\\"summary\\\": string, \\\"evidence\\\": string[], \\\"confidence\\\": number}. Each evidence item must exactly match one evidence item supplied in the input. If there is insufficient evidence, return an empty evidence array and confidence 0.\";\n  const userContent = JSON.stringify($json);\n  if (!userContent || userContent === 'null') throw new Error('AI input is empty.');\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, system: systemPrompt, messages: [{ role: 'user', content: userContent }] };\n  }\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.2 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  return { model, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }], temperature };\n})() }}",
+        "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from the backend .env. For Gemini set AI_PROVIDER=gemini and GEMINI_API_KEY. No n8n OpenAI credential is required.",
+        "notesInFlow": true
       },
       "id": "node-9-ai-explanation",
       "name": "9. AI Explanation",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
-      "position": [2010, 300],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        2010,
+        300
+      ],
       "onError": "continueRegularOutput",
       "credentials": {
         "openAiApi": {
           "id": "CONFIGURE_AFTER_IMPORT",
           "name": "WF06 OpenAI API"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
     },
     {
       "parameters": {
-        "jsCode": "const official = $('8. Validate Assessment Result').first().json;\nconst response = $input.first().json || {};\nlet parsed = response;\ntry { if (typeof response === 'string') parsed = JSON.parse(response); else if (typeof response.text === 'string') parsed = JSON.parse(response.text); } catch { parsed = {}; }\nconst summary = typeof parsed.summary === 'string' ? parsed.summary : '';\nconst claims = Array.isArray(parsed.evidence) ? parsed.evidence : [];\nconst allowedEvidence = new Set(official.evidence.map(item => JSON.stringify(item)));\nconst evidence = claims.filter(item => typeof item === 'string' && allowedEvidence.has(item));\nconst confidence = typeof parsed.confidence === 'number' && parsed.confidence >= 0 && parsed.confidence <= 1 ? parsed.confidence : 0;\nreturn [{ json: { ...official, explanation: summary, explanationEvidence: evidence, explanationConfidence: confidence } }];"
+        "jsCode": "function extractAiText(response) {\n  if (typeof response === 'string') return response;\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) throw new Error(providerError.message || JSON.stringify(providerError));\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (typeof response.text === 'string') return response.text;\n  if (typeof response.content === 'string') return response.content;\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  const geminiText = response.candidates?.[0]?.content?.parts\n    ?.map((part) => part.text || '').join('');\n  if (geminiText) return geminiText;\n  if (typeof response.summary === 'string' || Array.isArray(response.insights)) {\n    return JSON.stringify(response);\n  }\n  return '';\n}\n\nconst official = $('8. Validate Assessment Result').first().json;\nconst response = $input.first().json || {};\nlet parsed = {};\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    const cleaned = rawText.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, '').replace(/\\s*\\x60\\x60\\x60$/i, '').trim();\n    parsed = JSON.parse(cleaned);\n  }\n} catch {\n  parsed = {};\n}\nconst summary = typeof parsed.summary === 'string' ? parsed.summary : '';\nconst claims = Array.isArray(parsed.evidence) ? parsed.evidence : [];\nconst allowedEvidence = new Set(official.evidence.map(item => JSON.stringify(item)));\nconst evidence = claims.filter(item => typeof item === 'string' && allowedEvidence.has(item));\nconst confidence = typeof parsed.confidence === 'number' && parsed.confidence >= 0 && parsed.confidence <= 1 ? parsed.confidence : 0;\nreturn [{ json: { ...official, explanation: summary, explanationEvidence: evidence, explanationConfidence: confidence } }];"
       },
       "id": "node-10-validate-ai",
       "name": "10. Validate AI Explanation",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2230, 300]
+      "position": [
+        2230,
+        300
+      ]
     },
     {
       "parameters": {
@@ -235,7 +276,10 @@
       "name": "11. Gate Retention",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [2450, 300]
+      "position": [
+        2450,
+        300
+      ]
     },
     {
       "parameters": {
@@ -266,7 +310,10 @@
       "name": "12. Create Retention Task",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2670, 300],
+      "position": [
+        2670,
+        300
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000
