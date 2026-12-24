@@ -188,6 +188,24 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
     return found;
   }
 
+  it('uses the shared provider-agnostic AI HTTP request without an n8n OpenAI credential', () => {
+    const aiNode = getNode('9. AI Explanation');
+    expect(aiNode.type).toBe('n8n-nodes-base.httpRequest');
+    expect(aiNode.parameters?.url).toContain('$env.AI_BASE_URL');
+    expect(aiNode.parameters?.url).toContain('$env.AI_API_FORMAT');
+    expect(aiNode.parameters?.jsonBody).toContain('$env.AI_MODEL');
+    expect(aiNode.parameters?.jsonBody).toContain('$env.GEMINI_MODEL');
+    expect(aiNode.parameters?.headerParameters?.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Authorization',
+          value: expect.stringContaining('$env.GEMINI_API_KEY'),
+        }),
+      ]),
+    );
+    expect((aiNode as WorkflowNode & { credentials?: unknown }).credentials).toBeUndefined();
+  });
+
   it('has exactly 12 reachable functional nodes and one schedule trigger', () => {
     const functionalNodes = workflow.nodes.filter(
       (node) => node.type !== 'n8n-nodes-base.stickyNote',
