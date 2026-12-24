@@ -8,23 +8,27 @@ Every workflow uses a validated trigger, a stable workflow/run correlation ID, a
 
 | ID | Workflow | Trigger | Primary inputs | Persisted output/result | Owner |
 |---|---|---|---|---|---|
-| T12-WF01 | AI CRM Lead Qualification Agent | RabbitMQ `lead.qualification.requested` | Lead ID, run/event ID, Lead profile and interaction context | Qualification result, workflow status, optional deduplicated ReviewTask | Tuấn Anh |
-| T12-WF02 | AI Lead Enrichment Agent | RabbitMQ `lead.enrichment.requested` | Lead ID, run/event ID, normalized domain/contact fields | Enrichment history with provider provenance and `SUCCESS/PARTIAL/FAILED` | Trường Linh |
-| T12-WF03 | AI Lead Scoring Agent | RabbitMQ `lead.scoring.requested` | Lead ID, qualification/enrichment/interaction signals | Canonical backend score, label, features and policy version | Trường Linh |
-| T12-WF04 | AI CRM Follow-up Agent | RabbitMQ `lead.follow_up.triggered` | Required persisted `executionId`, enrollment/step/Lead context | Communication delivery result and updated FollowUpExecution/enrollment state | Trọng |
-| T12-WF05 | AI Customer 360 Agent | Authenticated NestJS request | Customer ID and authorized request context | Aggregated CRM 360 result/snapshot, source coverage | Trường Linh |
-| T12-WF06 | AI Churn Monitoring Agent | Schedule Trigger | Eligible customers and persisted CRM signals | CustomerChurnAssessment, optional CustomerTask/notification | Trọng |
-| T12-WF07 | AI Customer Segmentation Agent | Schedule Trigger or authorized request | Segment rules and eligible cohort | Backend-evaluated membership, run summary and stats | Trọng |
-| T12-WF08 | AI CRM Data Cleaning Agent | RabbitMQ `data.cleaning.requested` after NestJS scan request | WorkflowRun ID, scope/filter, scoped Lead batch | Findings/report and audited safe corrections selected by user | Tuấn Anh |
-| T12-WF09 | AI CRM Conversation Summarizer | Authenticated NestJS transcript request | Transcript/meeting/customer/Lead references, redacted text | ConversationTranscript, ConversationSummary, ConversationActionItem | Trường Linh |
-| T12-WF10 | AI Next Best Action Agent | Authenticated NestJS request | Customer/Lead context, history and allowed-action policy | Evidence-linked recommendations and review request when required | Tuấn Anh |
-| T12-WF11 | AI Sales Meeting Agent | Authenticated meeting/transcript request | Meeting metadata, transcript, permitted attendee/customer context | SalesMeeting, transcript, summary and action items | Tuấn Anh |
-| T12-WF12 | AI Quote & Proposal Agent | Authenticated Sales request | Customer/Lead, catalog item IDs, quantity and pricing context | Draft Quote/QuoteItems with backend-calculated totals and approval state | Tuấn Anh |
-| T12-WF13 | AI Renewal Management Agent | Scheduled due-renewal scan | CustomerContract, renewal date, consent/policy/template | RenewalAttempt and task; message through Communication API when allowed | Trọng |
-| T12-WF14 | AI Customer Feedback Agent | Feedback received through backend ingress | Customer reference, channel, rating/text and source metadata | CustomerFeedback, sentiment/category/urgency and optional CustomerTask | Trường Linh |
-| T12-WF15 | AI Account Management Agent | Weekly Schedule Trigger | Strategic customer profile, interaction/feedback/issue/follow-up evidence | CustomerHealthAssessment, account summary, optional CustomerTask/notification | Trọng |
+| WF01 | AI CRM Lead Qualification Agent | RabbitMQ `lead.qualification.requested` | Lead ID, run/event ID, Lead profile and interaction context | Qualification result, workflow status, optional deduplicated ReviewTask | Tuấn Anh |
+| WF02 | AI Lead Enrichment Agent | RabbitMQ `lead.enrichment.requested` | Lead ID, run/event ID, normalized domain/contact fields | Enrichment history with provider provenance and `SUCCESS/PARTIAL/FAILED` | Trường Linh |
+| WF03 | AI Lead Scoring Agent | RabbitMQ `lead.scoring.requested` | Lead ID, qualification/enrichment/interaction signals | Canonical backend score, label, features and policy version | Trường Linh |
+| WF04 | AI CRM Follow-up Agent | RabbitMQ `lead.follow_up.triggered` | Required persisted `executionId`, enrollment/step/Lead context | Communication delivery result and updated FollowUpExecution/enrollment state | Trọng |
+| WF05 | AI Customer 360 Agent | Authenticated NestJS request | Customer ID and authorized request context | Aggregated CRM 360 result/snapshot, source coverage | Trường Linh |
+| WF06 | AI Churn Monitoring Agent | Schedule Trigger | Eligible customers and persisted CRM signals | CustomerChurnAssessment, optional CustomerTask/notification | Trọng |
+| WF07 | AI Customer Segmentation Agent | Schedule Trigger or authorized request | Segment rules and eligible cohort | Backend-evaluated membership, run summary and stats | Trọng |
+| WF08 | AI CRM Data Cleaning Agent | RabbitMQ `data.cleaning.requested` after NestJS scan request | WorkflowRun ID, scope/filter, scoped Lead batch | Findings/report and audited safe corrections selected by user | Tuấn Anh |
+| WF09 | AI CRM Conversation Summarizer | Authenticated NestJS transcript request | Transcript/meeting/customer/Lead references, redacted text | ConversationTranscript, ConversationSummary, ConversationActionItem | Trường Linh |
+| WF10 | AI Next Best Action Agent | Authenticated NestJS request | Customer/Lead context, history and allowed-action policy | Evidence-linked recommendations and review request when required | Tuấn Anh |
+| WF11 | AI Sales Meeting Agent | Authenticated meeting/transcript request | Meeting metadata, transcript, permitted attendee/customer context | SalesMeeting, transcript, summary and action items | Tuấn Anh |
+| WF12 | AI Quote & Proposal Agent | Authenticated Sales request | Customer/Lead, catalog item IDs, quantity and pricing context | Draft Quote/QuoteItems with backend-calculated totals and approval state | Tuấn Anh |
+| WF13 | AI Renewal Management Agent | Scheduled due-renewal scan | CustomerContract, renewal date, consent/policy/template | RenewalAttempt and task; message through Communication API when allowed | Trọng |
+| WF14 | AI Customer Feedback Agent | Feedback received through backend ingress | Customer reference, channel, rating/text and source metadata | CustomerFeedback, sentiment/category/urgency and optional CustomerTask | Trường Linh |
+| WF15 | AI Account Management Agent | Weekly Schedule Trigger | Strategic customer profile, interaction/feedback/issue/follow-up evidence | CustomerHealthAssessment, account summary, optional CustomerTask/notification | Trọng |
 
 Node-by-node specifications are in `03_T12_15_WORKFLOWS_DESIGN.md` and the matching activity diagrams.
+
+## Canonical workflow naming
+
+Use only `WF01` through `WF15` for n8n workflow identity. Display names must use `WFnn - Human-readable name`; export files must use `wfNN-short-name.json`. UC codes identify application use cases, not n8n workflows. Do not create parallel exports using `ucNN-` or `t12-wfNN-` filenames.
 
 ## 3. Data and side-effect ownership
 

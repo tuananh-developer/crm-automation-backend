@@ -73,10 +73,10 @@ function runCodeNode(
   );
 }
 
-describe('T12-WF04 Follow-up Execution Workflow Contract (UC06)', () => {
+describe('WF04 - Follow-up Execution Workflow Contract', () => {
   const workflowPath = resolve(
     process.cwd(),
-    'integrations/n8n/workflows/uc06-follow-up-execution.json',
+    'integrations/n8n/workflows/wf04-follow-up-execution.json',
   );
   const fixturePath = resolve(
     process.cwd(),
@@ -102,7 +102,7 @@ describe('T12-WF04 Follow-up Execution Workflow Contract (UC06)', () => {
   }
 
   it('has exactly 12 reachable functional nodes, one webhook trigger, and no direct SMTP node or leaked secrets', () => {
-    expect(workflow.name).toBe('T12-WF04 — AI CRM Follow-up Agent');
+    expect(workflow.name).toBe('WF04 — AI CRM Follow-up Agent');
 
     const functionalNodes = workflow.nodes.filter(
       (node) => node.type !== 'n8n-nodes-base.stickyNote',

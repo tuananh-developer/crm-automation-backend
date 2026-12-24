@@ -24,7 +24,7 @@ These are the required completed workflow designs. The exported n8n JSON and run
 14. AI Customer Feedback Agent
 15. AI Account Management Agent
 
-Application use cases use IDs `UC01`–`UC12`; Topic 12 workflows use IDs `T12-WF01`–`T12-WF15`. These are separate namespaces. UC10 = Data Cleaning, UC11 = View Dashboard, UC12 = Manage Users.
+Application use cases use IDs `UC01`–`UC12`; the 15 n8n automation workflows use only IDs `WF01`–`WF15`. These are separate namespaces. Every n8n workflow name is `WFnn - Human-readable name`, and every export filename is `wfNN-short-name.json`; never use a UC ID or `T12-` prefix as a workflow name. UC10 = Data Cleaning, UC11 = View Dashboard, UC12 = Manage Users.
 
 ## 2. Team assignment — five workflows each
 
@@ -32,9 +32,9 @@ The owner split is the agreed implementation and acceptance responsibility.
 
 | Owner | Workflow IDs | Topic 12 agents |
 |---|---|---|
-| Tuấn Anh | T12-WF01, WF08, WF10, WF11, WF12 | Qualification; Data Cleaning; Next Best Action; Sales Meeting; Quote & Proposal |
-| Trường Linh | T12-WF02, WF03, WF05, WF09, WF14 | Enrichment; Lead Scoring; Customer 360; Conversation Summarizer; Customer Feedback |
-| Trọng | T12-WF04, WF06, WF07, WF13, WF15 | Follow-up; Churn Monitoring; Customer Segmentation; Renewal Management; Account Management |
+| Tuấn Anh | WF01, WF08, WF10, WF11, WF12 | Qualification; Data Cleaning; Next Best Action; Sales Meeting; Quote & Proposal |
+| Trường Linh | WF02, WF03, WF05, WF09, WF14 | Enrichment; Lead Scoring; Customer 360; Conversation Summarizer; Customer Feedback |
+| Trọng | WF04, WF06, WF07, WF13, WF15 | Follow-up; Churn Monitoring; Customer Segmentation; Renewal Management; Account Management |
 
 Each owner is accountable for five workflow deliverables. Each workflow is specified below with **exactly 12 functional n8n nodes**, including its trigger. Sticky Notes are not functional nodes and must not be used to inflate the count.
 
@@ -53,7 +53,7 @@ Each owner is accountable for five workflow deliverables. Each workflow is speci
 
 ## 4. The 15 workflows — exact 12-node blueprint each
 
-### T12-WF01 — AI CRM Lead Qualification Agent
+### WF01 — AI CRM Lead Qualification Agent
 **Owner:** Tuấn Anh. **Related UC:** UC02.
 
 1. **RabbitMQ Trigger** — consume `lead.qualification.requested` from the dedicated `n8n.lead-qualification.q` queue. The queue is bound to the exact routing key and receives only qualification requests.
@@ -69,7 +69,7 @@ Each owner is accountable for five workflow deliverables. Each workflow is speci
 11. **HTTP Request: Notify Reviewer** — request an idempotent backend notification. `ReviewTask` creation/lifecycle remains backend-owned and must not be duplicated in n8n.
 12. **Code: Build Final Result** — produce a concise execution summary with status and correlation IDs.
 
-### T12-WF02 — AI Lead Enrichment Agent
+### WF02 — AI Lead Enrichment Agent
 **Owner:** Trường Linh. **Related UC:** UC03.
 
 1. **RabbitMQ Trigger** — consume `lead.enrichment.requested` from `n8n.lead-enrichment.q`.
@@ -85,7 +85,7 @@ Each owner is accountable for five workflow deliverables. Each workflow is speci
 11. **Code: Build Run Summary** — include provider mode (real/mock), status and correlation IDs.
 12. **Code: Finalize Execution Output** — return a final structured output for n8n execution/logging.
 
-### T12-WF03 — AI Lead Scoring Agent
+### WF03 — AI Lead Scoring Agent
 **Owner:** Trường Linh. **Related UC:** UC04.
 
 1. **RabbitMQ Trigger** — consume `lead.scoring.requested` from `n8n.lead-scoring.q`.
@@ -101,7 +101,7 @@ Each owner is accountable for five workflow deliverables. Each workflow is speci
 11. **IF: Hot Lead** — identify leads over the agreed high-priority threshold.
 12. **HTTP Request: Backend Next-Action/Notification** — notify or create a recommendation through the canonical backend API; do not send email directly from n8n.
 
-### T12-WF04 — AI CRM Follow-up Agent
+### WF04 — AI CRM Follow-up Agent
 **Owner:** Trọng. **Related UCs:** UC05 and UC06.
 
 The numbered flow below documents the end-to-end responsibility stages; backend-owned stages are not n8n nodes. The final exported WF04 graph must still meet the repository's 12-functional-node acceptance criterion without duplicating backend-owned business rules. Trọng remains responsible for the final graph and runtime evidence.
@@ -121,7 +121,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 
 **PR #72 implementation boundary for UC06:** `FollowUpService` resolves the `FollowUpStep` templates, renders the recipient/subject/message and persists them in `FollowUpExecution.requestPayload` before dispatch. The n8n send handoff supplies only `executionId`; it calls `POST /api/v1/internal/communication/follow-ups/:executionId/send` with no message body and an `Idempotency-Key` equal to that ID. `CommunicationService` loads the persisted payload, owns SMTP delivery and persists `CommunicationDelivery`; the result returns through the original n8n webhook response and is consumed by `FollowUpService`. There is no separate delivery-callback route in this implementation. The previous n8n-side message-rendering step is therefore superseded. This backend change does not transfer WF04 ownership: **Trọng remains accountable for the final WF04 export, exactly 12 real functional n8n nodes, import/runtime evidence and workflow acceptance**. Backend stages described here do not count toward the n8n node total.
 
-### T12-WF05 — AI Customer 360 Agent
+### WF05 — AI Customer 360 Agent
 **Owner:** Trường Linh. **Workflow export:** `t12-wf05-customer-360.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after the caller is authenticated, authorized for the Customer, and correlated to a `WorkflowRun`; browsers never call n8n directly.
@@ -137,7 +137,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **Code: Validate Customer 360 Output** — require structured fields and disclose unavailable sources.
 12. **HTTP Request: Save Snapshot** — save the summary via the NestJS workflow/result API; use `WorkflowRun.output_payload` if appropriate.
 
-### T12-WF06 — AI Churn Monitoring Agent
+### WF06 — AI Churn Monitoring Agent
 **Owner:** Trọng. **Workflow export:** `t12-wf06-churn-monitoring.json`.
 
 1. **Schedule Trigger** — run on a configurable daily schedule.
@@ -153,7 +153,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **IF: High Risk and Sufficient Evidence** — route only canonical high-risk customers with sufficient evidence to retention action.
 12. **HTTP Request: Ensure CustomerTask** — call the NestJS operational-task API to create/reuse one retention task for the canonical assessment. This is a `CustomerTask`, not a `ReviewTask`; the backend creates or reuses it idempotently and records the Customer/assessment source reference.
 
-### T12-WF07 — AI Customer Segmentation Agent
+### WF07 — AI Customer Segmentation Agent
 **Owner:** Trọng. **Related UC:** UC09. **Workflow export:** `t12-wf07-customer-segmentation.json`.
 
 1. **Schedule Trigger** — periodically refresh active segments. If an on-demand refresh is later required, NestJS should publish a separate command/trigger path only after the team explicitly changes this workflow's trigger design and node-count acceptance criteria.
@@ -169,7 +169,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **HTTP Request: Save Workflow Summary** — record run/result in NestJS.
 12. **HTTP Request: Notify on Anomaly** — report unexpected changes through backend notifications if thresholds are exceeded.
 
-### T12-WF08 — AI CRM Data Cleaning Agent
+### WF08 — AI CRM Data Cleaning Agent
 **Owner:** Tuấn Anh. **Related UC:** UC10.
 
 1. **RabbitMQ Trigger** — consume `data.cleaning.requested` from `n8n.data-cleaning.q`, which is bound to that routing key. The user starts scans through NestJS, which creates the run and publishes the event; users do not call n8n directly.
@@ -185,7 +185,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **IF: Manual Review Needed** — route unsafe or ambiguous findings to human review.
 12. **HTTP Request: Backend Notify Reviewer** — request an idempotent notification if supported; actual record mutation occurs only after backend revalidation and approval.
 
-### T12-WF09 — AI CRM Conversation Summarizer
+### WF09 — AI CRM Conversation Summarizer
 **Owner:** Trường Linh. **Workflow export:** `t12-wf09-conversation-summarizer.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after transcript source/access validation, scope authorization, and `WorkflowRun` correlation; browsers/ingestion sources never call n8n directly.
@@ -201,7 +201,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **HTTP Request: Notify Owner** — request in-app notification through NestJS.
 12. **Code: Build Final Summary** — return result IDs and final status.
 
-### T12-WF10 — AI Next Best Action Agent
+### WF10 — AI Next Best Action Agent
 **Owner:** Tuấn Anh. **Workflow export:** `t12-wf10-next-best-action.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after requester identity and Lead/Customer access authorization; browsers never call n8n directly.
@@ -217,7 +217,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **IF: Human Approval Required** — route actions with risk or low confidence to review.
 12. **HTTP Request: Create Review/Notification** — ask backend to create an approval task; do not execute high-impact actions automatically.
 
-### T12-WF11 — AI Sales Meeting Agent
+### WF11 — AI Sales Meeting Agent
 **Owner:** Tuấn Anh. **Workflow export:** `t12-wf11-sales-meeting.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after meeting-source/attendee authorization and `WorkflowRun` correlation; UI/source connectors do not call n8n directly.
@@ -233,7 +233,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **HTTP Request: Notify Owner/Attendees** — use backend notification/communication APIs.
 12. **Code: Finalize Meeting Report** — return summary and created record references.
 
-### T12-WF12 — AI Quote & Proposal Agent
+### WF12 — AI Quote & Proposal Agent
 **Owner:** Tuấn Anh. **Workflow export:** `t12-wf12-quote-proposal.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after Sales authorization and customer/lead scope validation; browsers never call n8n directly.
@@ -249,7 +249,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **IF: Approval Required** — route drafts that require approval.
 12. **HTTP Request: Create Approval Task** — ask NestJS to create the task; do not send an unapproved quote to a customer.
 
-### T12-WF13 — AI Renewal Management Agent
+### WF13 — AI Renewal Management Agent
 **Owner:** Trọng. **Workflow export:** `t12-wf13-renewal-management.json`.
 
 1. **Schedule Trigger** — daily renewal scan.
@@ -265,7 +265,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **HTTP Request: Create/Ensure Renewal Approval Task (no branch)** — create/reuse one owner task and keep the draft pending; do not send.
 12. **HTTP Request: Record Renewal Attempt** — persist `SENT`, `FAILED`, or `PENDING_APPROVAL`/not-sent status idempotently for audit; do not call a no-send path successful delivery.
 
-### T12-WF14 — AI Customer Feedback Agent
+### WF14 — AI Customer Feedback Agent
 **Owner:** Trường Linh. **Workflow export:** `t12-wf14-customer-feedback.json`.
 
 1. **Webhook Trigger** — receive a protected internal dispatch from NestJS after the feedback source is validated, rate-limited, authorized/scoped, and correlated to a `WorkflowRun`; the form/API calls NestJS, never n8n directly.
@@ -281,7 +281,7 @@ The numbered flow below documents the end-to-end responsibility stages; backend-
 11. **HTTP Request: Backend Acknowledge/Notify** — ask NestJS to send an acknowledgment or owner notification.
 12. **HTTP Request: Feedback Callback/Log** — record completion status through an idempotent backend API.
 
-### T12-WF15 — AI Account Management Agent
+### WF15 — AI Account Management Agent
 **Owner:** Trọng. **Workflow export:** `t12-wf15-account-management.json`.
 
 1. **Schedule Trigger** — weekly strategic-account review.

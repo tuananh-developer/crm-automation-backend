@@ -35,11 +35,11 @@ type WorkflowExport = {
 };
 
 const workflows = [
-  'integrations/n8n/workflows/uc02-ai-lead-qualification.json',
-  'integrations/n8n/workflows/uc10-ai-crm-data-cleaning.json',
-  'integrations/n8n/workflows/t12-wf10-next-best-action.json',
-  'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
-  'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+  'integrations/n8n/workflows/wf01-lead-qualification.json',
+  'integrations/n8n/workflows/wf08-data-cleaning.json',
+  'integrations/n8n/workflows/wf10-next-best-action.json',
+  'integrations/n8n/workflows/wf11-sales-meeting.json',
+  'integrations/n8n/workflows/wf12-quote-proposal.json',
 ];
 
 function readWorkflow(path: string): WorkflowExport {
@@ -54,7 +54,7 @@ function readFixture<T>(path: string): T {
   ) as T;
 }
 
-describe('Tuấn Anh T12 workflow exports', () => {
+describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
   it.each(workflows)(
     '%s has exactly 12 reachable functional nodes and one trigger',
     (path) => {
@@ -121,7 +121,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('uses key-value JSON parameters for the WF10 entity profile request body', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const profile = workflow.nodes.find(
       (node) => node.name === 'HTTP Request: Get Entity Profile',
@@ -149,7 +149,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('keeps the WF10 candidate-action Code node valid JavaScript', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const code = workflow.nodes.find(
       (node) => node.name === 'Code: Generate Candidate Actions',
@@ -160,7 +160,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('captures WF10 execution identity in the first Code node and reuses it downstream', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const validate = workflow.nodes.find(
       (node) => node.name === 'Code: Validate Entity Reference',
@@ -195,7 +195,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('does not auto-apply incomplete phone numbers in WF08', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/uc10-ai-crm-data-cleaning.json',
+      'integrations/n8n/workflows/wf08-data-cleaning.json',
     );
     const code = workflow.nodes.find(
       (node) => node.name === 'Code: Detect Deterministic Issues',
@@ -295,7 +295,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('passes the backend-redacted transcript returned by WF11 to the configured AI provider', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const builder = wf11.nodes.find(
       (node) => node.name === 'Code: Build Meeting Prompt',
@@ -306,7 +306,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('uses n8n execution metadata in every WF12 backend callback', () => {
     const wf12 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+      'integrations/n8n/workflows/wf12-quote-proposal.json',
     );
     const callbackNames = [
       'HTTP Request: Get Customer Context',
@@ -327,7 +327,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('unwraps the nested backend entity for WF12 proposal context', () => {
     const wf12 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+      'integrations/n8n/workflows/wf12-quote-proposal.json',
     );
     const builder = wf12.nodes.find(
       (node) => node.name === 'Code: Normalize Requirements',
@@ -343,7 +343,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('preserves the WF12 proposal draft after the pricing HTTP response replaces input data', () => {
     const wf12 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+      'integrations/n8n/workflows/wf12-quote-proposal.json',
     );
     const approval = wf12.nodes.find(
       (node) => node.name === 'Code: Determine Approval Requirement',
@@ -372,7 +372,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('sends only catalog item IDs and quantities to WF12 pricing and draft APIs', () => {
     const wf12 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+      'integrations/n8n/workflows/wf12-quote-proposal.json',
     );
     const parser = wf12.nodes.find(
       (node) => node.name === 'Code: Parse Line Items',
@@ -400,7 +400,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('preserves WF11 identifiers across the attendee-context HTTP node for downstream saves', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const builder = wf11.nodes.find(
       (node) => node.name === 'Code: Build Meeting Prompt',
@@ -426,7 +426,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('extracts explicit Decision and Risk transcript labels as structured findings', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const parser = wf11.nodes.find(
       (node) => node.name === 'Code: Parse and Validate Meeting Output',
@@ -467,7 +467,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('recovers explicit decision and risk labels when AI returns empty findings', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const builder = wf11.nodes.find(
       (node) => node.name === 'Code: Build Meeting Prompt',
@@ -487,7 +487,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('sends only backend-supported action item fields from WF11', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const parser = wf11.nodes.find(
       (node) => node.name === 'Code: Parse and Validate Meeting Output',
@@ -504,7 +504,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('uses n8n execution metadata in every WF11 backend callback', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const callbackNames = [
       'HTTP Request: Save Redacted Meeting Transcript',
@@ -525,7 +525,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('returns native objects from every WF11 HTTP Request JSON body expression', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const jsonBodyNodes = wf11.nodes.filter(
       (node) =>
@@ -543,17 +543,17 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('routes WF11 failures to the shared error handler', () => {
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     expect(wf11.settings?.errorWorkflow).toBe('T12 Shared Error Handler');
   });
 
   it('keeps execution identity in the WF10 and WF11 lease-renewing context URLs', () => {
     const wf10 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const wf11 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
     );
     const wf10Url = wf10.nodes.find(
       (node) => node.name === 'HTTP Request: Get Follow-up and Segment Context',
@@ -569,7 +569,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('keeps WF10 AI context free of free-form CRM explanations and labels', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const builder = workflow.nodes.find(
       (node) => node.name === 'Code: Generate Candidate Actions',
@@ -593,7 +593,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('routes WF10 approval using the backend policy and forwards the execution identity', () => {
     const workflow = readWorkflow(
-      'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+      'integrations/n8n/workflows/wf10-next-best-action.json',
     );
     const condition = workflow.nodes.find(
       (node) => node.name === 'IF: Human Approval Required',
@@ -624,7 +624,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
 
   it('keeps the WF12 catalog lease heartbeat URL inside one n8n expression', () => {
     const wf12 = readWorkflow(
-      'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+      'integrations/n8n/workflows/wf12-quote-proposal.json',
     );
     const catalogUrl = wf12.nodes.find(
       (node) => node.name === 'HTTP Request: Get Product and Pricing Catalog',
@@ -636,23 +636,23 @@ describe('Tuấn Anh T12 workflow exports', () => {
   it('keeps direct contact identifiers and free-form communication content out of AI prompts', () => {
     const checks = [
       [
-        'integrations/n8n/workflows/uc02-ai-lead-qualification.json',
+        'integrations/n8n/workflows/wf01-lead-qualification.json',
         'Code: Normalize Qualification Input',
       ],
       [
-        'integrations/n8n/workflows/t12-wf10-next-best-action.json',
+        'integrations/n8n/workflows/wf10-next-best-action.json',
         'Code: Generate Candidate Actions',
       ],
       [
-        'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
+        'integrations/n8n/workflows/wf11-sales-meeting.json',
         'Code: Build Meeting Prompt',
       ],
       [
-        'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+        'integrations/n8n/workflows/wf12-quote-proposal.json',
         'Code: Normalize Requirements',
       ],
       [
-        'integrations/n8n/workflows/uc10-ai-crm-data-cleaning.json',
+        'integrations/n8n/workflows/wf08-data-cleaning.json',
         'Code: Build Duplicate and AI Context',
       ],
     ] as const;
@@ -665,7 +665,7 @@ describe('Tuấn Anh T12 workflow exports', () => {
       expect(code).not.toMatch(
         /(?:lead|sourceProfile|sourceCustomer|meeting\.(?:lead|customer|attendees))\.(?:email|phone|firstName|lastName|name)\b/i,
       );
-      if (path.endsWith('uc10-ai-crm-data-cleaning.json')) {
+      if (path.endsWith('wf08-data-cleaning.json')) {
         expect(code).not.toMatch(/l\.(?:firstName|lastName|email|phone)\b/);
       }
     }

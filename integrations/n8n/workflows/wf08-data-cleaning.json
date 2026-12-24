@@ -1,5 +1,5 @@
 {
-  "name": "T12-WF08 - AI CRM Data Cleaning Agent",
+  "name": "WF08 - Data Cleaning",
   "nodes": [
     {
       "parameters": {

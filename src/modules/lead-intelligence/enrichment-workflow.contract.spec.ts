@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-describe('T12-WF02 / UC03 n8n authentication contract', () => {
+describe('WF02 - Lead Enrichment n8n authentication contract', () => {
   const workflowPath = resolve(
     process.cwd(),
-    'integrations/n8n/workflows/uc03-ai-lead-enrichment.json',
+    'integrations/n8n/workflows/wf02-lead-enrichment.json',
   );
   const errorWorkflowPath = resolve(
     process.cwd(),

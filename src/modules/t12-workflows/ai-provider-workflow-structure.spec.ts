@@ -20,15 +20,15 @@ type WorkflowExport = {
 };
 
 const AI_WORKFLOWS = [
-  'integrations/n8n/workflows/uc02-ai-lead-qualification.json',
-  'integrations/n8n/workflows/t12-wf05-customer-360.json',
-  'integrations/n8n/workflows/uc10-ai-crm-data-cleaning.json',
-  'integrations/n8n/workflows/t12-wf09-conversation-summarizer.json',
-  'integrations/n8n/workflows/t12-wf10-next-best-action.json',
-  'integrations/n8n/workflows/t12-wf11-sales-meeting.json',
-  'integrations/n8n/workflows/t12-wf12-quote-proposal.json',
+  'integrations/n8n/workflows/wf01-lead-qualification.json',
+  'integrations/n8n/workflows/wf05-customer-360.json',
+  'integrations/n8n/workflows/wf08-data-cleaning.json',
+  'integrations/n8n/workflows/wf09-conversation-summarizer.json',
+  'integrations/n8n/workflows/wf10-next-best-action.json',
+  'integrations/n8n/workflows/wf11-sales-meeting.json',
+  'integrations/n8n/workflows/wf12-quote-proposal.json',
   'integrations/n8n/workflows/wf13-renewal-management.json',
-  'integrations/n8n/workflows/t12-wf14-customer-feedback.json',
+  'integrations/n8n/workflows/wf14-customer-feedback.json',
 ] as const;
 
 function readWorkflow(path: string): WorkflowExport {

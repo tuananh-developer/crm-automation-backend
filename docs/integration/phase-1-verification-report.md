@@ -70,7 +70,7 @@ The following entities are referenced in API contract and workflow design but **
 
 | Workflow | File | Nodes | Status |
 |----------|------|-------|--------|
-| UC06 Follow-up | `integrations/n8n/workflows/uc06-follow-up-execution.json` | 6 nodes (Webhook, IF, Code, EmailSend, 2x RespondToWebhook) | INCOMPLETE — design requires 12 nodes; direct SMTP in n8n violates boundary (should use backend Communication API) |
+| UC06 Follow-up | `integrations/n8n/workflows/wf04-follow-up-execution.json` | 6 nodes (Webhook, IF, Code, EmailSend, 2x RespondToWebhook) | INCOMPLETE — design requires 12 nodes; direct SMTP in n8n violates boundary (should use backend Communication API) |
 
 **Note:** The existing n8n workflow sends email directly via SMTP, which violates the boundary principle that "n8n should not send SMTP directly." This needs to be addressed.
 

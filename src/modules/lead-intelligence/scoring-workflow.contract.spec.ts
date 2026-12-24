@@ -36,10 +36,10 @@ import type { Notification } from '../notifications/entities/notification.entity
 import type { RabbitMQService } from '../../infrastructure/rabbitmq/rabbitmq.service.js';
 
 /* eslint-disable @typescript-eslint/no-implied-eval */
-describe('UC04 AI Lead Scoring Workflow Contract & Integration', () => {
+describe('WF03 - Lead Scoring Workflow Contract & Integration', () => {
   const workflowPath = path.resolve(
     process.cwd(),
-    'integrations/n8n/workflows/uc04-ai-lead-scoring.json',
+    'integrations/n8n/workflows/wf03-lead-scoring.json',
   );
 
   describe('n8n Workflow Structure, Queue Binding & Security Contract', () => {

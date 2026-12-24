@@ -78,7 +78,7 @@
 | 11 | Advance/Complete (success) | HTTP Request | Outcome data | Backend advances step or completes enrollment | Success response | Error response | NEEDS_IMPLEMENTATION |
 | 12 | Handle Delivery Failure (failure) | HTTP Request | Outcome data | Backend applies retry or records terminal failure | Failure response | Terminal error | NEEDS_IMPLEMENTATION |
 
-**Note:** Existing n8n workflow (`uc06-follow-up-execution.json`) only has 6 nodes. Needs full 12-node rebuild per design spec.
+**Note:** Existing n8n workflow (`wf04-follow-up-execution.json`) only has 6 nodes. Needs full 12-node rebuild per design spec.
 
 ## 3. WF06 — AI Churn Monitoring Agent
 

@@ -4,10 +4,10 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { N8nAuthGuard } from '../lead-intelligence/guards/n8n-auth.guard.js';
 
-describe('T12-WF09 Workflow & Contract Verification', () => {
+describe('WF09 - Workflow & Contract Verification', () => {
   const workflowPath = resolve(
     process.cwd(),
-    'integrations/n8n/workflows/t12-wf09-conversation-summarizer.json',
+    'integrations/n8n/workflows/wf09-conversation-summarizer.json',
   );
   let workflowJson: any;
 

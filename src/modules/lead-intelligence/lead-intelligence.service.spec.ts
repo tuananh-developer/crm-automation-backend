@@ -2206,7 +2206,7 @@ describe('LeadIntelligenceService', () => {
 
     const workflowPath = path.resolve(
       process.cwd(),
-      'integrations/n8n/workflows/uc03-ai-lead-enrichment.json',
+      'integrations/n8n/workflows/wf02-lead-enrichment.json',
     );
     const workflowJson = JSON.parse(fs.readFileSync(workflowPath, 'utf-8')) as {
       nodes: N8nWorkflowNode[];
