@@ -1287,13 +1287,129 @@ describe('FeedbackService', () => {
       expect(validResult[0].json.feedbackId).toBe('fb-1');
     });
 
-    it('2. configures Save Feedback callback node to stop workflow on error instead of continuing to escalation', () => {
+    it('2. configures Ensure CustomerTask fail-fast and places Save Feedback after escalation work', () => {
       const saveFeedbackNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: Save Feedback',
       );
       expect(saveFeedbackNode).toBeDefined();
       expect(saveFeedbackNode.onError).toBe('stopWorkflow');
       expect(saveFeedbackNode.onError).not.toBe('continueRegularOutput');
+      expect(String(saveFeedbackNode.parameters.url)).toContain(
+        "$('Code: Determine Priority/SLA').item.json.feedbackId",
+      );
+      expect(String(saveFeedbackNode.parameters.jsonBody)).toContain(
+        "$('Code: Determine Priority/SLA').item.json",
+      );
+
+      const ensureTaskNode = workflowJson.nodes.find(
+        (n: any) => n.name === 'HTTP Request: Ensure CustomerTask',
+      );
+      expect(ensureTaskNode).toBeDefined();
+      expect(ensureTaskNode.onError).toBe('stopWorkflow');
+      expect(ensureTaskNode.onError).not.toBe('continueRegularOutput');
+
+      const priorityConns =
+        workflowJson.connections['Code: Determine Priority/SLA']?.main?.[0] ??
+        [];
+      expect(priorityConns.map((c: any) => c.node)).toEqual([
+        'IF: Escalation Required',
+      ]);
+
+      const ifBranches =
+        workflowJson.connections['IF: Escalation Required']?.main ?? [];
+      expect(ifBranches[0]?.map((c: any) => c.node)).toEqual([
+        'HTTP Request: Ensure CustomerTask',
+      ]);
+      expect(ifBranches[1]?.map((c: any) => c.node)).toEqual([
+        'HTTP Request: Save Feedback',
+      ]);
+
+      const ensureTaskConns =
+        workflowJson.connections['HTTP Request: Ensure CustomerTask']
+          ?.main?.[0] ?? [];
+      expect(ensureTaskConns.map((c: any) => c.node)).toEqual([
+        'HTTP Request: Save Feedback',
+      ]);
+
+      const saveFeedbackConns =
+        workflowJson.connections['HTTP Request: Save Feedback']?.main?.[0] ??
+        [];
+      expect(saveFeedbackConns.map((c: any) => c.node)).toEqual([
+        'HTTP Request: Backend Acknowledge/Notify',
+      ]);
+    });
+
+    it('2b. aborts before Save Feedback when Ensure CustomerTask fails so task-creation failure cannot produce terminal SUCCESS', () => {
+      const simulatePostSlaGraph = ({
+        escalationRequired,
+        ensureTaskShouldFail,
+      }: {
+        escalationRequired: boolean;
+        ensureTaskShouldFail: boolean;
+      }) => {
+        const visited: string[] = [];
+        const connections = workflowJson.connections as Record<
+          string,
+          { main?: Array<Array<{ node: string }>> }
+        >;
+        const nodeByName = new Map<string, any>(
+          workflowJson.nodes.map((n: any) => [n.name, n]),
+        );
+
+        let currentNode: string | null = 'IF: Escalation Required';
+        while (currentNode) {
+          visited.push(currentNode);
+          const def = nodeByName.get(currentNode);
+          if (currentNode === 'IF: Escalation Required') {
+            const branchIndex = escalationRequired ? 0 : 1;
+            currentNode =
+              connections[currentNode]?.main?.[branchIndex]?.[0]?.node ?? null;
+            continue;
+          }
+          if (
+            currentNode === 'HTTP Request: Ensure CustomerTask' &&
+            ensureTaskShouldFail
+          ) {
+            if (def?.onError !== 'continueRegularOutput') {
+              throw new Error('CustomerTask creation failed (HTTP 500)');
+            }
+          }
+          currentNode = connections[currentNode]?.main?.[0]?.[0]?.node ?? null;
+        }
+        return visited;
+      };
+
+      expect(() =>
+        simulatePostSlaGraph({
+          escalationRequired: true,
+          ensureTaskShouldFail: true,
+        }),
+      ).toThrow('CustomerTask creation failed');
+
+      // When escalation succeeds, Save Feedback commits AFTER Ensure CustomerTask
+      const escalatedPath = simulatePostSlaGraph({
+        escalationRequired: true,
+        ensureTaskShouldFail: false,
+      });
+      expect(escalatedPath).toEqual([
+        'IF: Escalation Required',
+        'HTTP Request: Ensure CustomerTask',
+        'HTTP Request: Save Feedback',
+        'HTTP Request: Backend Acknowledge/Notify',
+        'HTTP Request: Feedback Callback/Log',
+      ]);
+
+      // Non-escalation skips Ensure CustomerTask and still commits Save Feedback
+      const nonEscalatedPath = simulatePostSlaGraph({
+        escalationRequired: false,
+        ensureTaskShouldFail: true,
+      });
+      expect(nonEscalatedPath).toEqual([
+        'IF: Escalation Required',
+        'HTTP Request: Save Feedback',
+        'HTTP Request: Backend Acknowledge/Notify',
+        'HTTP Request: Feedback Callback/Log',
+      ]);
     });
 
     it('3. strictly validates AI boolean escalationRequired without coercing string "false" to true', () => {

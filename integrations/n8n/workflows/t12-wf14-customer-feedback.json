@@ -150,7 +150,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/feedback/' + $json.feedbackId + '/callback' }}",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -167,7 +167,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ feedbackId: $json.feedbackId, workflowRunId: $json.workflowRunId, status: $json.status, sentiment: $json.sentiment, category: $json.category, urgency: $json.urgency, escalationRequired: $json.escalationRequired, classificationMode: $json.classificationMode, provider: $json.provider, rawAIOutput: $json.rawAIOutput, ...($json.errorMessage ? { errorMessage: $json.errorMessage } : {}) }) }}",
+        "jsonBody": "={{ JSON.stringify({ feedbackId: $('Code: Determine Priority/SLA').item.json.feedbackId, workflowRunId: $('Code: Determine Priority/SLA').item.json.workflowRunId, status: $('Code: Determine Priority/SLA').item.json.status, sentiment: $('Code: Determine Priority/SLA').item.json.sentiment, category: $('Code: Determine Priority/SLA').item.json.category, urgency: $('Code: Determine Priority/SLA').item.json.urgency, escalationRequired: $('Code: Determine Priority/SLA').item.json.escalationRequired, classificationMode: $('Code: Determine Priority/SLA').item.json.classificationMode, provider: $('Code: Determine Priority/SLA').item.json.provider, rawAIOutput: $('Code: Determine Priority/SLA').item.json.rawAIOutput, ...($('Code: Determine Priority/SLA').item.json.errorMessage ? { errorMessage: $('Code: Determine Priority/SLA').item.json.errorMessage } : {}) }) }}",
         "options": {
           "timeout": 10000
         }
@@ -178,7 +178,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        1640,
+        2080,
         300
       ]
     },
@@ -198,7 +198,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        1860,
+        1640,
         300
       ]
     },
@@ -226,13 +226,13 @@
           "timeout": 10000
         }
       },
-      "onError": "continueRegularOutput",
+      "onError": "stopWorkflow",
       "id": "node-10-ensure-customertask",
       "name": "HTTP Request: Ensure CustomerTask",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        2080,
+        1860,
         200
       ]
     },
@@ -362,17 +362,6 @@
       "main": [
         [
           {
-            "node": "HTTP Request: Save Feedback",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request: Save Feedback": {
-      "main": [
-        [
-          {
             "node": "IF: Escalation Required",
             "type": "main",
             "index": 0
@@ -391,7 +380,7 @@
         ],
         [
           {
-            "node": "HTTP Request: Backend Acknowledge/Notify",
+            "node": "HTTP Request: Save Feedback",
             "type": "main",
             "index": 0
           }
@@ -399,6 +388,17 @@
       ]
     },
     "HTTP Request: Ensure CustomerTask": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request: Save Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request: Save Feedback": {
       "main": [
         [
           {
