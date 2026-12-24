@@ -150,43 +150,62 @@ function safeFilename(value) {
 function findCredentialForNode(node, currentNode, availableCredentials) {
   const resolved = {};
   const unresolved = [];
+  const credentialFallbacks = [];
 
   for (const [credentialType, sourceReference] of Object.entries(
     node.credentials || {},
   )) {
-    // Prefer the credential already attached to the corresponding node in
-    // this n8n instance. Its ID is instance-specific and must be preserved.
+    // Prefer the credential ID already attached to the corresponding node.
+    // Credential display names can change without changing their instance ID.
     const existingReference = currentNode?.credentials?.[credentialType];
     if (existingReference?.id) {
       resolved[credentialType] = existingReference;
       continue;
     }
 
-    // On a first import, resolve by credential name + type. The public API
-    // returns metadata only; it does not expose credential secret values.
+    // First try the export's credential name + type. If the name differs,
+    // a sole credential of the required type is safe to map by its real ID.
+    // Never guess when multiple credentials of that type exist.
     const credentialName = sourceReference?.name;
-    const matches = availableCredentials.filter(
+    const exactMatches = availableCredentials.filter(
       (credential) =>
         credential.type === credentialType &&
         credential.name === credentialName,
     );
+    const typeMatches =
+      exactMatches.length > 0
+        ? exactMatches
+        : availableCredentials.filter(
+            (credential) => credential.type === credentialType,
+          );
+    const usedTypeFallback = exactMatches.length === 0;
 
-    if (matches.length === 1) {
+    if (typeMatches.length === 1) {
+      const matchedCredential = typeMatches[0];
       resolved[credentialType] = {
-        id: matches[0].id,
-        name: matches[0].name,
+        id: matchedCredential.id,
+        name: matchedCredential.name,
       };
+
+      if (usedTypeFallback) {
+        credentialFallbacks.push({
+          nodeName: node.name,
+          credentialType,
+          sourceCredentialName: credentialName || '(unnamed)',
+          matchedCredentialName: matchedCredential.name,
+        });
+      }
     } else {
       unresolved.push({
         nodeName: node.name,
         credentialType,
         credentialName: credentialName || '(unnamed)',
-        reason: matches.length > 1 ? 'ambiguous match' : 'not found',
+        reason: typeMatches.length > 1 ? 'ambiguous match' : 'not found',
       });
     }
   }
 
-  return { resolved, unresolved };
+  return { resolved, unresolved, credentialFallbacks };
 }
 
 function prepareWorkflow(
@@ -201,18 +220,21 @@ function prepareWorkflow(
     (existing?.nodes || []).map((node) => [node.name, node]),
   );
   const unresolvedCredentials = [];
+  const credentialFallbacks = [];
 
   const nodes = source.nodes.map((node) => {
     const nextNode = structuredClone(node);
     if (!node.credentials) return nextNode;
 
-    const { resolved, unresolved } = findCredentialForNode(
-      node,
-      existingNodes.get(node.name),
-      credentials,
-    );
+    const { resolved, unresolved, credentialFallbacks: nodeFallbacks } =
+      findCredentialForNode(
+        node,
+        existingNodes.get(node.name),
+        credentials,
+      );
 
     unresolvedCredentials.push(...unresolved);
+    credentialFallbacks.push(...nodeFallbacks);
     if (Object.keys(resolved).length > 0) {
       nextNode.credentials = resolved;
     } else {
@@ -256,7 +278,7 @@ function prepareWorkflow(
     }
   }
 
-  return { workflow, unresolvedCredentials };
+  return { workflow, unresolvedCredentials, credentialFallbacks };
 }
 
 async function loadWorkflowFiles() {
@@ -372,14 +394,15 @@ async function main() {
         );
       }
 
-      const { workflow, unresolvedCredentials } = prepareWorkflow(
-        source,
-        existing,
-        credentials,
-        workflowIdByName,
-        knownIds,
-        repositoryWorkflowNames,
-      );
+      const { workflow, unresolvedCredentials, credentialFallbacks } =
+        prepareWorkflow(
+          source,
+          existing,
+          credentials,
+          workflowIdByName,
+          knownIds,
+          repositoryWorkflowNames,
+        );
 
       // n8n versions may expose publication state as activeVersionId;
       // older instances use active or activeVersion. Check all supported shapes
@@ -408,6 +431,12 @@ async function main() {
       console.log(
         `[${action}] ${source.name} (${filename})${existing ? ` id=${existing.id}` : ''}`,
       );
+
+      for (const item of credentialFallbacks) {
+        console.log(
+          `       Credential mapped by type: ${item.credentialType} "${item.sourceCredentialName}" -> "${item.matchedCredentialName}" on node "${item.nodeName}" (instance ID preserved).`,
+        );
+      }
 
       for (const item of unresolvedCredentials) {
         console.warn(
