@@ -12,8 +12,7 @@
  * - never publish newly created workflows
  * - never delete workflows that are not present in the repository
  */
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -141,10 +140,6 @@ async function listAll(resource) {
   }
 
   throw new Error(`Pagination safety limit exceeded for ${resource}.`);
-}
-
-function safeFilename(value) {
-  return value.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 100);
 }
 
 function findCredentialForNode(node, currentNode, availableCredentials) {
@@ -361,7 +356,6 @@ async function main() {
   let updated = 0;
   let skipped = 0;
   let failed = 0;
-  let backupDirectory;
 
   for (const { filename, source } of repositoryWorkflows) {
     const candidateNames = [
@@ -449,21 +443,6 @@ async function main() {
       }
 
       if (existing) {
-        if (!backupDirectory) {
-          backupDirectory = await mkdtemp(
-            join(tmpdir(), 'crm-n8n-workflow-backup-'),
-          );
-        }
-        const backupPath = join(
-          backupDirectory,
-          `${safeFilename(existing.name)}-${existing.id}.json`,
-        );
-        await writeFile(
-          backupPath,
-          `${JSON.stringify(existing, null, 2)}\n`,
-          { flag: 'wx' },
-        );
-
         await apiRequest(
           'PUT',
           `workflows/${encodeURIComponent(existing.id)}`,
@@ -514,9 +493,6 @@ async function main() {
     console.log(
       `\nSync complete: ${created} created, ${updated} updated, ${skipped} skipped, ${failed} failed.`,
     );
-    if (backupDirectory) {
-      console.log(`Pre-update workflow backups: ${backupDirectory}`);
-    }
     console.log(
       'New workflows remain unpublished. Configure any reported credentials, verify the workflow, then publish it in n8n.',
     );
