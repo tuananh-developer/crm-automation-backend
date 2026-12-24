@@ -121,6 +121,17 @@ describe('WF05 Customer 360 Workflow Contract', () => {
     });
   });
 
+  it('does not invent a WARM lead score when no persisted lead score exists', () => {
+    const mergeNode = workflow.nodes.find(
+      (n) => n.name === 'Code: Merge Customer Timeline',
+    );
+    const jsCode = mergeNode?.parameters?.jsCode || '';
+
+    expect(jsCode).toContain('N/A — No recorded lead score');
+    expect(jsCode).toContain("scores[0].score ?? 'N/A'");
+    expect(jsCode).not.toContain("scores[0]?.label || 'WARM'");
+  });
+
   describe('Lease Renewal, Fencing & Terminal Callback Error Handling', () => {
     it('renews execution lease in Get Segment Memberships before AI provider synthesis', () => {
       const segmentsNode = workflow.nodes.find(
