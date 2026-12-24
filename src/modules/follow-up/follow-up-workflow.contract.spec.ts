@@ -102,7 +102,7 @@ describe('WF04 - Follow-up Execution Workflow Contract', () => {
   }
 
   it('has exactly 12 reachable functional nodes, one webhook trigger, and no direct SMTP node or leaked secrets', () => {
-    expect(workflow.name).toBe('WF04 — AI CRM Follow-up Agent');
+    expect(workflow.name).toBe('WF04 - Follow-up Execution');
 
     const functionalNodes = workflow.nodes.filter(
       (node) => node.type !== 'n8n-nodes-base.stickyNote',
