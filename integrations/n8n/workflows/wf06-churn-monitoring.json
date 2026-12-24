@@ -217,12 +217,6 @@
         300
       ],
       "onError": "continueRegularOutput",
-      "credentials": {
-        "openAiApi": {
-          "id": "CONFIGURE_AFTER_IMPORT",
-          "name": "WF06 OpenAI API"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 2,
       "waitBetweenTries": 1000
