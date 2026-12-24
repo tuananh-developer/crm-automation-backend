@@ -5,16 +5,21 @@ This runbook is the operational acceptance procedure for WF01, WF08, WF10, WF11,
 ## 1. Import order and shared configuration
 
 1. Import `integrations/n8n/workflows/t12-error-handler.json` first.
-2. Import the business workflow exports:
-   - WF01: `uc02-ai-lead-qualification.json`
-   - WF04: `uc06-follow-up-execution.json`
+2. Import the 15 business workflow exports in WF-number order:
+   - WF01: `wf01-lead-qualification.json`
+   - WF02: `wf02-lead-enrichment.json`
+   - WF03: `wf03-lead-scoring.json`
+   - WF04: `wf04-follow-up-execution.json`
+   - WF05: `wf05-customer-360.json`
    - WF06: `wf06-churn-monitoring.json`
    - WF07: `wf07-customer-segmentation.json`
-   - WF08: `uc10-ai-crm-data-cleaning.json`
-   - WF10: `t12-wf10-next-best-action.json`
-   - WF11: `t12-wf11-sales-meeting.json`
-   - WF12: `t12-wf12-quote-proposal.json`
+   - WF08: `wf08-data-cleaning.json`
+   - WF09: `wf09-conversation-summarizer.json`
+   - WF10: `wf10-next-best-action.json`
+   - WF11: `wf11-sales-meeting.json`
+   - WF12: `wf12-quote-proposal.json`
    - WF13: `wf13-renewal-management.json`
+   - WF14: `wf14-customer-feedback.json`
    - WF15: `wf15-account-management.json`
 3. For WF11, the export references **T12 Shared Error Handler** by name. Use the repository sync script (`pnpm n8n:sync:check` followed by `pnpm n8n:sync`): it synchronizes the Error Handler first and resolves the name to the n8n instance-specific workflow ID. Verify WF11 Settings still points to **T12 Shared Error Handler** after sync. For WF01/WF08/WF10/WF12, select the imported shared handler in Workflow Settings unless their exports declare the reference. Never assign the Error Handler to itself.
 4. Configure `BACKEND_INTERNAL_URL` in the n8n runtime environment. Create one n8n **HTTP Header Auth** credential named `CRM Internal Webhook Header` with header name `X-N8N-API-KEY` and the exact same secret value as backend `N8N_API_KEY`; after import, select this credential wherever a workflow node shows the `CONFIGURE_AFTER_IMPORT` placeholder. WF02 (UC03) and the shared Error Handler use this credential for backend requests and failure callbacks; do not rely on `$env.N8N_API_KEY` inside HTTP header expressions. Configure `AI_PROVIDER`, `AI_MODEL`, optional `AI_BASE_URL`, `AI_API_FORMAT`, and the matching provider API key in the repository-root `.env`; keep all keys out of workflow exports. Configure the RabbitMQ credential separately. Never commit credential values or n8n instance credential IDs to workflow JSON.

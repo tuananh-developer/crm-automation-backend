@@ -115,8 +115,8 @@ Before running `pnpm migration:run`, back up the target database and confirm the
 
 ## Workflow exports included
 
-- WF08 `uc10-ai-crm-data-cleaning.json` — callback corrected to the existing `/api/v1/data-cleaning/callback` route.
-- WF11 `t12-wf11-sales-meeting.json` and WF12 `t12-wf12-quote-proposal.json` — updated to match internal routes in this patch.
+- WF08 `wf08-data-cleaning.json` — callback corrected to the existing `/api/v1/data-cleaning/callback` route.
+- WF11 `wf11-sales-meeting.json` and WF12 `wf12-quote-proposal.json` — updated to match internal routes in this patch.
 - WF01 is intentionally not overwritten; retain the already-installed WF01 backend patch.
 - WF10 workflow JSON matches internal route names and sends its n8n execution ID for claim-lease renewal.
 - `t12-error-handler.json` is the shared failure callback workflow; it must be imported and selected manually as each business workflow's Error Workflow after import.

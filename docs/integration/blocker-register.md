@@ -72,7 +72,7 @@
 
 ## B3. Email Sending (n8n SMTP) Verification
 
-### Current n8n Workflow: `uc06-follow-up-execution.json`
+### Current n8n Workflow: `wf04-follow-up-execution.json`
 
 | Node | Type | Details |
 |------|------|---------|
@@ -161,7 +161,7 @@
 | B8 | WF07 | Save Workflow Summary endpoint not found | No dedicated endpoint; WorkflowRun has `output_payload` (jsonb, nullable) | Confirm: reuse `WorkflowRun.output_payload` or create dedicated endpoint | None | Backend | Decision documented | PENDING_BACKEND |
 | B9 | All | Correlation ID not implemented | No middleware, no field in WorkflowRun, CORS headers don't include X-Correlation-ID | Add correlationId field to WorkflowRun, add middleware, update CORS | None | Backend | Correlation ID propagates through all HTTP/RabbitMQ calls | PENDING_BACKEND |
 | B10 | WF04, WF07 | Idempotency not implemented | Only in lead-intelligence and data-cleaning; not in follow-up or customers | Implement idempotency checks in follow-up and segmentation services | None | Backend | Duplicate requests return existing result, no side effects | PENDING_BACKEND |
-| B11 | WF04 | n8n sends SMTP directly | `uc06-follow-up-execution.json` has `n8n-nodes-base.emailSend` node | Replace SMTP node with HTTP Request to Communication API (once B1 resolved) | B1 | Integration | n8n calls backend API, no direct SMTP | PENDING_BACKEND |
+| B11 | WF04 | n8n sends SMTP directly | `wf04-follow-up-execution.json` has `n8n-nodes-base.emailSend` node | Replace SMTP node with HTTP Request to Communication API (once B1 resolved) | B1 | Integration | n8n calls backend API, no direct SMTP | PENDING_BACKEND |
 | B12 | All | No test environment | No running server or test DB available | Set up test environment with seeded data | None | DevOps/Backend | Test environment accessible | NEEDS_CONFIRMATION |
 
 ## Updated Phase 1 Completion Status
