@@ -19,6 +19,21 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, '..');
+const LEGACY_WORKFLOW_NAMES_BY_CANONICAL = new Map([
+  ['WF01 - Lead Qualification', ['T12-WF01 - AI CRM Lead Qualification Agent']],
+  ['WF02 - Lead Enrichment', ['T12-WF02 — AI Lead Enrichment Agent']],
+  ['WF03 - Lead Scoring', ['T12-WF03 — AI Lead Scoring Agent']],
+  ['WF04 - Follow-up Execution', ['T12-WF04 — AI CRM Follow-up Agent']],
+  ['WF05 - Customer 360', ['T12-WF05 — AI Customer 360 Agent']],
+  ['WF08 - Data Cleaning', ['T12-WF08 - AI CRM Data Cleaning Agent']],
+  ['WF09 - Conversation Summarizer', ['T12-WF09 — AI CRM Conversation Summarizer']],
+  ['WF10 - Next Best Action', ['T12-WF10 - AI Next Best Action Agent']],
+  ['WF11 - Sales Meeting', ['T12-WF11 - AI Sales Meeting Agent']],
+  ['WF12 - Quote & Proposal', ['T12-WF12 - AI Quote and Proposal Agent']],
+  ['WF13 - Renewal Management', ['T12-WF13 - AI Renewal Management Agent']],
+  ['WF14 - Customer Feedback', ['T12-WF14 — AI Customer Feedback Agent']],
+]);
+
 const WORKFLOW_DIR = resolve(
   REPOSITORY_ROOT,
   'integrations/n8n/workflows',
@@ -327,7 +342,17 @@ async function main() {
   let backupDirectory;
 
   for (const { filename, source } of repositoryWorkflows) {
-    const matches = workflowsByName.get(source.name) || [];
+    const candidateNames = [
+      source.name,
+      ...(LEGACY_WORKFLOW_NAMES_BY_CANONICAL.get(source.name) || []),
+    ];
+    const matches = [
+      ...new Map(
+        candidateNames
+          .flatMap((name) => workflowsByName.get(name) || [])
+          .map((workflow) => [String(workflow.id), workflow]),
+      ).values(),
+    ];
     if (matches.length > 1) {
       console.error(
         `[SKIP] ${source.name}: ${matches.length} workflows with the same name exist in n8n. Rename/remove duplicates before syncing.`,
@@ -415,6 +440,13 @@ async function main() {
           `workflows/${encodeURIComponent(existing.id)}`,
           workflow,
         );
+        if (listedExisting.name !== source.name) {
+          workflowsByName.delete(listedExisting.name);
+          workflowIdByName.delete(listedExisting.name);
+          const renamedListing = { ...listedExisting, name: source.name };
+          workflowsByName.set(source.name, [renamedListing]);
+          workflowIdByName.set(source.name, String(existing.id));
+        }
         updated += 1;
       } else {
         const createdWorkflow = await apiRequest(
