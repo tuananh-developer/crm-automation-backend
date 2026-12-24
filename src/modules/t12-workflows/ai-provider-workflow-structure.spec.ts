@@ -22,6 +22,8 @@ type WorkflowExport = {
 const AI_WORKFLOWS = [
   'integrations/n8n/workflows/wf01-lead-qualification.json',
   'integrations/n8n/workflows/wf05-customer-360.json',
+  'integrations/n8n/workflows/wf06-churn-monitoring.json',
+  'integrations/n8n/workflows/wf07-customer-segmentation.json',
   'integrations/n8n/workflows/wf08-data-cleaning.json',
   'integrations/n8n/workflows/wf09-conversation-summarizer.json',
   'integrations/n8n/workflows/wf10-next-best-action.json',
