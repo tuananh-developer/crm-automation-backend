@@ -211,7 +211,7 @@
       "id": "node-9-ai-explanation",
       "name": "9. AI Explanation",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
+      "typeVersion": 4.2,
       "position": [
         2010,
         300
