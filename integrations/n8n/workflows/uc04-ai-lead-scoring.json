@@ -223,7 +223,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// 9. Code: Validate Canonical Score — validate response shape, score boundaries, label and policy version\nconst response = $input.first().json;\nconst prep = $('Code: Aggregate Features').first().json;\n\nconst leadId = prep.leadId;\nconst workflowRunId = prep.workflowRunId;\n\nif (typeof response.score !== \"number\" || isNaN(response.score) || response.score < 0 || response.score > 100) {\n  throw new Error(\"Invalid score received from scoring policy: \" + response.score);\n}\n\nif (![\"HOT\", \"WARM\", \"COLD\"].includes(response.label)) {\n  throw new Error(\"Invalid score label received from scoring policy: \" + response.label);\n}\n\nif (!response.policyVersion) {\n  throw new Error(\"Missing policyVersion in scoring policy response\");\n}\n\nconst resolvedModelProvider =\n  (response.modelInfo && response.modelInfo.provider) || \"crm-scoring-policy\";\nconst resolvedModelName =\n  (response.modelInfo && response.modelInfo.model) || \"deterministic-scoring-v1\";\nconst resolvedModelVersion =\n  (response.modelInfo && (response.modelInfo.modelVersion || response.modelInfo.version)) ||\n  response.policyVersion;\n\nconst scoringFeatures = {\n  ...(response.scoringFeatures || {}),\n  ...(prep.contextAudit ? { contextAudit: prep.contextAudit } : {})\n};\n\nreturn [{\n  json: {\n    leadId,\n    workflowRunId,\n    status: \"SUCCESS\",\n    score: response.score,\n    label: response.label,\n    policyVersion: response.policyVersion,\n    modelProvider: resolvedModelProvider,\n    modelName: resolvedModelName,\n    modelVersion: resolvedModelVersion,\n    reason: response.reason || (\"[Canonical Policy - \" + response.label + \" \" + response.score + \"/100]\"),\n    scoringFeatures,\n    inputSnapshot: {\n      leadId,\n      workflowRunId,\n      contextAudit: prep.contextAudit || null\n    },\n    outputSnapshot: {\n      score: response.score,\n      label: response.label,\n      policyVersion: response.policyVersion,\n      breakdown: response.breakdown || null\n    },\n    modelInfo: {\n      provider: resolvedModelProvider,\n      model: resolvedModelName,\n      modelVersion: resolvedModelVersion,\n      version: resolvedModelVersion\n    },\n    evaluatedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "// 9. Code: Validate Canonical Score — validate response shape, score boundaries, label and policy version\nconst response = $input.first().json;\nconst prep = $('Code: Aggregate Features').first().json;\n\nconst leadId = prep.leadId;\nconst workflowRunId = prep.workflowRunId;\n\nif (typeof response.score !== \"number\" || isNaN(response.score) || response.score < 0 || response.score > 100) {\n  throw new Error(\"Invalid score received from scoring policy: \" + response.score);\n}\n\nif (![\"HOT\", \"WARM\", \"COLD\"].includes(response.label)) {\n  throw new Error(\"Invalid score label received from scoring policy: \" + response.label);\n}\n\nif (!response.policyVersion) {\n  throw new Error(\"Missing policyVersion in scoring policy response\");\n}\n\nconst resolvedModelProvider =\n  (response.modelInfo && response.modelInfo.provider) || \"crm-scoring-policy\";\nconst resolvedModelName =\n  (response.modelInfo && response.modelInfo.model) || \"deterministic-scoring-v1\";\nconst resolvedModelVersion =\n  (response.modelInfo && (response.modelInfo.modelVersion || response.modelInfo.version)) ||\n  response.policyVersion;\n\nconst scoringFeatures = {\n  ...(response.scoringFeatures || {}),\n  ...(prep.contextAudit ? { contextAudit: prep.contextAudit } : {})\n};\n\nreturn [{\n  json: {\n    leadId,\n    workflowRunId,\n    status: \"SUCCESS\",\n    score: response.score,\n    label: response.label,\n    policyVersion: response.policyVersion,\n    modelProvider: resolvedModelProvider,\n    modelName: resolvedModelName,\n    modelVersion: resolvedModelVersion,\n    reason: response.reason || (\"[Canonical Policy - \" + response.label + \" \" + response.score + \"/100]\"),\n    scoringFeatures,\n    inputSnapshot: {\n      leadId,\n      workflowRunId,\n      contextAudit: prep.contextAudit || null\n    },\n    outputSnapshot: {\n      score: response.score,\n      label: response.label,\n      policyVersion: response.policyVersion,\n      breakdown: response.breakdown || null\n    },\n    modelInfo: {\n      provider: resolvedModelProvider,\n      model: resolvedModelName,\n      modelVersion: resolvedModelVersion,\n      version: resolvedModelVersion\n    }\n  }\n}];"
       },
       "id": "node-9-validate-canonical-score",
       "name": "Code: Validate Canonical Score",
@@ -290,6 +290,16 @@
               "operator": {
                 "type": "string",
                 "operation": "equals"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ Boolean($('HTTP Request: Get Lead').item.json?.ownerId || $('HTTP Request: Get Lead').item.json?.createdBy || $('Code: Aggregate Features').item.json?.lead?.ownerId || $('Code: Aggregate Features').item.json?.lead?.createdBy) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
               }
             }
           ],
@@ -466,6 +476,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "T12 Shared Error Handler"
   }
 }

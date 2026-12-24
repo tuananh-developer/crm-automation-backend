@@ -184,6 +184,67 @@ describe('UC04 AI Lead Scoring Workflow Contract & Integration', () => {
       expect(notifyNode.parameters.jsonBody).toContain('wf04:');
       expect(notifyNode.parameters.jsonBody).toContain(':hot:');
     });
+
+    it('omits non-whitelisted fields from ScoringCallbackDto payload, skips unassigned hot-lead notification, and configures shared error handler', async () => {
+      const wf = JSON.parse(fs.readFileSync(workflowPath, 'utf8'));
+      const validateScoreNode = wf.nodes.find(
+        (n: { name: string }) => n.name === 'Code: Validate Canonical Score',
+      );
+      expect(validateScoreNode).toBeDefined();
+      expect(validateScoreNode.parameters.jsCode).not.toContain('evaluatedAt');
+
+      const runValidateScore = new Function(
+        '$input',
+        '$',
+        validateScoreNode.parameters.jsCode as string,
+      ) as (
+        $input: { first: () => { json: unknown } },
+        $: (name: string) => { first: () => { json: unknown } },
+      ) => Array<{ json: Record<string, unknown> }>;
+
+      const out = runValidateScore(
+        {
+          first: () => ({
+            json: {
+              score: 82,
+              label: 'HOT',
+              policyVersion: '1.0',
+              reason: 'Strong engagement',
+            },
+          }),
+        },
+        () => ({
+          first: () => ({
+            json: {
+              leadId: '11111111-1111-4111-8111-111111111111',
+              workflowRunId: '22222222-2222-4222-8222-222222222222',
+              contextAudit: { degradedRead: false },
+            },
+          }),
+        }),
+      );
+
+      const dtoInstance = plainToInstance(ScoringCallbackDto, out[0].json);
+      const errors = await validate(dtoInstance, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
+      expect(errors).toEqual([]);
+
+      const ifHotNode = wf.nodes.find(
+        (n: { name: string }) => n.name === 'IF: Hot Lead',
+      );
+      expect(ifHotNode?.parameters?.conditions?.combinator).toBe('and');
+      expect(ifHotNode?.parameters?.conditions?.conditions).toHaveLength(2);
+      expect(
+        JSON.stringify(ifHotNode?.parameters?.conditions?.conditions[1]),
+      ).toContain('ownerId');
+      expect(
+        JSON.stringify(ifHotNode?.parameters?.conditions?.conditions[1]),
+      ).toContain('createdBy');
+
+      expect(wf.settings?.errorWorkflow).toBe('T12 Shared Error Handler');
+    });
   });
 
   describe('n8n Runtime Execution: Aggregate Features & Degraded Read Policy', () => {
