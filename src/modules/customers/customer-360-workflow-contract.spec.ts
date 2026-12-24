@@ -21,7 +21,7 @@ describe('WF05 Customer 360 Workflow Contract', () => {
   });
 
   it('conforms to the 12-functional-node T12 blueprint with one trigger and no leaked secrets', () => {
-    expect(workflow.name).toBe('WF05 — AI Customer 360 Agent');
+    expect(workflow.name).toBe('WF05 - Customer 360');
     const functionalNodes = workflow.nodes.filter(
       (n) => n.type !== 'n8n-nodes-base.stickyNote',
     );

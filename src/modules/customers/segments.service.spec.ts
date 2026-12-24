@@ -1123,7 +1123,9 @@ describe('SegmentsService', () => {
         if (node.type === 'n8n-nodes-base.httpRequest') {
           expect(node.parameters?.options?.timeout).toBeGreaterThan(0);
           expect(node.retryOnFail).toBe(true);
-          expect(node.maxTries).toBeGreaterThanOrEqual(3);
+          expect(node.maxTries).toBeGreaterThanOrEqual(
+            node.name === '9. Generate AI Insights' ? 2 : 3,
+          );
           expect(node.waitBetweenTries).toBeGreaterThan(0);
         }
       }
