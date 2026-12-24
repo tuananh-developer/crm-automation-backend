@@ -30,6 +30,7 @@ import {
   CommunicationDelivery,
   CommunicationDeliveryStatus,
 } from './entities/communication-delivery.entity.js';
+import { buildFollowUpEmailHtml } from './follow-up-email.template.js';
 
 export const SMTP_TRANSPORT_FACTORY = 'SMTP_TRANSPORT_FACTORY';
 const MAX_DELIVERY_ATTEMPTS = 4;
@@ -112,7 +113,7 @@ export class CommunicationService {
         to: claimed.claim.payload.recipient,
         subject: claimed.claim.payload.subject,
         text: claimed.claim.payload.message,
-        html: this.buildSafeHtml(claimed.claim.payload.message),
+        html: buildFollowUpEmailHtml(claimed.claim.payload.message),
       });
       sendResult = sent;
     } catch (error: unknown) {
@@ -554,16 +555,6 @@ export class CommunicationService {
         }),
       )
       .digest('hex');
-  }
-
-  private buildSafeHtml(message: string): string {
-    const escaped = message
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-    return `<!doctype html><html><body><p>${escaped.replace(/\r?\n/g, '<br>')}</p></body></html>`;
   }
 
   private classifyFailure(error: unknown): {
