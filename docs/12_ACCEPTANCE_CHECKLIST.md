@@ -35,7 +35,7 @@ Use this checklist to judge whether the implementation meets the completed-syste
 
 ## D. APIs and event contracts
 
-- [ ] Enrichment routes use `/api/v1/leads/:leadId/enrichments` and history/latest semantics are tested.
+- [x] Enrichment routes use `/api/v1/leads/:leadId/enrichments` and history/latest semantics are tested.
 - [x] Follow-up endpoints use the `/api/v1/follow-ups/...` family.
 - [x] `lead.follow_up.triggered` contains required `data.executionId` referencing a persisted FollowUpExecution.
 - [ ] Each independent RabbitMQ consumer has a dedicated durable queue/exact binding.
@@ -50,7 +50,7 @@ For each row, verify the named JSON, exact trigger, all 12 nodes, branch connect
 | ID | Workflow | Owner | 12 nodes | Import/runtime | Integration tests |
 |---|---|---|---|---|---|
 | WF01 | Lead Qualification | Tuấn Anh | [x] | [ ] | [ ] |
-| WF02 | Lead Enrichment | Trường Linh | [ ] | [ ] | [ ] |
+| WF02 | Lead Enrichment | Trường Linh | [x] | [x] | [ ] |
 | WF03 | Lead Scoring | Trường Linh | [ ] | [ ] | [ ] |
 | WF04 | Follow-up | Trọng | [x] | [ ] | [x] |
 | WF05 | Customer 360 | Trường Linh | [ ] | [ ] | [ ] |

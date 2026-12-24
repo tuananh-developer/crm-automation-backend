@@ -166,7 +166,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}",
+        "jsonBody": "={{ (() => { const { leadSource, degradedLeadRead, leadReadError, ...payload } = $json; return JSON.stringify(payload); })() }}",
         "options": {
           "timeout": 15000
         },
@@ -208,6 +208,16 @@
                 "type": "string",
                 "operation": "notEquals"
               }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ Boolean($('HTTP Request: Get Lead').item.json?.ownerId || $('HTTP Request: Get Lead').item.json?.createdBy || $('Code: Extract Domain').item.json?.lead?.ownerId || $('Code: Extract Domain').item.json?.lead?.createdBy) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -244,7 +254,6 @@
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth"
       },
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000,
@@ -265,7 +274,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// 11. Code: Build Run Summary — include provider mode (real/mock), status, leadSource audit, and correlation IDs\nconst val = $('Code: Validate Completeness').first().json;\n\nreturn [{\n  json: {\n    leadId: val.leadId,\n    workflowRunId: val.workflowRunId,\n    status: val.status,\n    providerMode: 'MOCK',\n    provider: val.provider,\n    companyName: val.companyName,\n    industry: val.industry,\n    companySize: val.companySize,\n    hasCriticalFields: Boolean(val.companyName && val.industry),\n    leadSource: val.leadSource || 'BACKEND_INTERNAL_API',\n    degradedLeadRead: Boolean(val.degradedLeadRead),\n    leadReadError: val.leadReadError || null,\n    errorMessage: val.errorMessage || null,\n    completedAt: new Date().toISOString()\n  }\n}];"
+        "jsCode": "// 11. Code: Build Run Summary — include provider mode (real/mock), status, leadSource audit, notification outcome, and correlation IDs\nconst val = $('Code: Validate Completeness').first().json;\nconst leadHttp = $('HTTP Request: Get Lead').first()?.json || {};\nconst extractedLead = $('Code: Extract Domain').first()?.json?.lead || {};\nconst notificationRecipientUserId =\n  leadHttp.ownerId ||\n  leadHttp.createdBy ||\n  extractedLead.ownerId ||\n  extractedLead.createdBy ||\n  null;\nconst notificationNeeded = val.status !== 'SUCCESS';\nconst inputPayload = $input.first()?.json || {};\nconst notificationId =\n  notificationNeeded && notificationRecipientUserId && inputPayload.id\n    ? inputPayload.id\n    : null;\nconst notificationStatus = !notificationNeeded\n  ? 'NOT_REQUIRED'\n  : notificationRecipientUserId\n    ? 'SENT'\n    : 'SKIPPED_NO_RECIPIENT';\nconst notificationReason =\n  notificationStatus === 'SKIPPED_NO_RECIPIENT'\n    ? 'Lead has neither ownerId nor createdBy'\n    : null;\n\nreturn [{\n  json: {\n    leadId: val.leadId,\n    workflowRunId: val.workflowRunId,\n    status: val.status,\n    providerMode: 'MOCK',\n    provider: val.provider,\n    companyName: val.companyName,\n    industry: val.industry,\n    companySize: val.companySize,\n    hasCriticalFields: Boolean(val.companyName && val.industry),\n    leadSource: val.leadSource || 'BACKEND_INTERNAL_API',\n    degradedLeadRead: Boolean(val.degradedLeadRead),\n    leadReadError: val.leadReadError || null,\n    notificationStatus,\n    notificationId,\n    notificationRecipientUserId,\n    notificationReason,\n    errorMessage: val.errorMessage || null,\n    completedAt: new Date().toISOString()\n  }\n}];"
       },
       "id": "node-11-build-run-summary",
       "name": "Code: Build Run Summary",
@@ -278,7 +287,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// 12. Code: Finalize Execution Output — return a final structured output for n8n execution/logging\nconst summary = $input.first().json;\n\nreturn [{\n  json: {\n    success: summary.status === 'SUCCESS' || summary.status === 'PARTIAL',\n    leadId: summary.leadId,\n    workflowRunId: summary.workflowRunId,\n    status: summary.status,\n    providerMode: summary.providerMode,\n    summary: `[Enrichment ${summary.status}] Company: ${summary.companyName || 'N/A'}, Size: ${summary.companySize || 'N/A'}`,\n    audit: {\n      executedAt: summary.completedAt,\n      workflow: 'T12-WF02',\n      agent: 'AI Lead Enrichment Agent',\n      leadSource: summary.leadSource || 'BACKEND_INTERNAL_API',\n      degradedLeadRead: Boolean(summary.degradedLeadRead),\n      leadReadError: summary.leadReadError || null\n    }\n  }\n}];"
+        "jsCode": "// 12. Code: Finalize Execution Output — return a final structured output for n8n execution/logging\nconst summary = $input.first().json;\n\nreturn [{\n  json: {\n    success: summary.status === 'SUCCESS' || summary.status === 'PARTIAL',\n    leadId: summary.leadId,\n    workflowRunId: summary.workflowRunId,\n    status: summary.status,\n    providerMode: summary.providerMode,\n    notificationStatus: summary.notificationStatus,\n    summary: `[Enrichment ${summary.status}] Company: ${summary.companyName || 'N/A'}, Size: ${summary.companySize || 'N/A'}`,\n    audit: {\n      executedAt: summary.completedAt,\n      workflow: 'T12-WF02',\n      agent: 'AI Lead Enrichment Agent',\n      leadSource: summary.leadSource || 'BACKEND_INTERNAL_API',\n      degradedLeadRead: Boolean(summary.degradedLeadRead),\n      leadReadError: summary.leadReadError || null,\n      notificationStatus: summary.notificationStatus,\n      notificationId: summary.notificationId || null,\n      notificationRecipientUserId: summary.notificationRecipientUserId || null,\n      notificationReason: summary.notificationReason || null\n    }\n  }\n}];"
       },
       "id": "node-12-finalize-execution-output",
       "name": "Code: Finalize Execution Output",
@@ -421,6 +430,7 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "T12 Shared Error Handler"
   }
 }
