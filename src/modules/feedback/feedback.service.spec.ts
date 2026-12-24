@@ -1220,10 +1220,10 @@ describe('FeedbackService', () => {
     });
   });
 
-  describe('T12-WF14 n8n Workflow Contract & Runtime Verification', () => {
+  describe('WF14 n8n Workflow Contract & Runtime Verification', () => {
     const workflowPath = path.resolve(
       process.cwd(),
-      'integrations/n8n/workflows/t12-wf14-customer-feedback.json',
+      'integrations/n8n/workflows/wf14-customer-feedback.json',
     );
     const workflowJson = JSON.parse(fs.readFileSync(workflowPath, 'utf8'));
 

@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-describe('T12-WF05 Customer 360 Workflow Contract', () => {
+describe('WF05 Customer 360 Workflow Contract', () => {
   const workflowPath = path.resolve(
     process.cwd(),
-    'integrations/n8n/workflows/t12-wf05-customer-360.json',
+    'integrations/n8n/workflows/wf05-customer-360.json',
   );
 
   let workflow: {
@@ -21,7 +21,7 @@ describe('T12-WF05 Customer 360 Workflow Contract', () => {
   });
 
   it('conforms to the 12-functional-node T12 blueprint with one trigger and no leaked secrets', () => {
-    expect(workflow.name).toBe('T12-WF05 — AI Customer 360 Agent');
+    expect(workflow.name).toBe('WF05 — AI Customer 360 Agent');
     const functionalNodes = workflow.nodes.filter(
       (n) => n.type !== 'n8n-nodes-base.stickyNote',
     );
