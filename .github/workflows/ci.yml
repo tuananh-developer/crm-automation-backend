@@ -124,8 +124,15 @@ jobs:
         run: |
           cp .env.example .env
           cp .env.n8n.example .env.n8n
-          token="$(openssl rand -hex 32)"
-          sed -i "s#^N8N_RUNNERS_AUTH_TOKEN=.*#N8N_RUNNERS_AUTH_TOKEN=${token}#" .env.n8n
+          # Supply ephemeral values for required secrets/credentials in the CI-only files.
+          for key in LOCAL_DB_USER LOCAL_DB_PASSWORD LOCAL_RABBITMQ_USER LOCAL_RABBITMQ_PASSWORD N8N_API_KEY N8N_WEBHOOK_SECRET; do
+            value="$(openssl rand -hex 16)"
+            sed -i "s#^${key}=.*#${key}=${value}#" .env
+          done
+          for key in N8N_RUNNERS_AUTH_TOKEN N8N_ENCRYPTION_KEY; do
+            value="$(openssl rand -hex 32)"
+            sed -i "s#^${key}=.*#${key}=${value}#" .env.n8n
+          done
           bash -n scripts/compose.sh
           ./scripts/compose.sh config --quiet
       - name: Validate shell scripts and production environment

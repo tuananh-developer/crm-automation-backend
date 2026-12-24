@@ -9,12 +9,12 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_USER: ${LOCAL_DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${LOCAL_DB_NAME:-crm_backend}
+      POSTGRES_USER: ${LOCAL_DB_USER:?Set LOCAL_DB_USER in .env}
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in .env}
+      POSTGRES_DB: ${LOCAL_DB_NAME:?Set LOCAL_DB_NAME in .env}
 
     ports:
-      - '${DB_PORT:-5432}:5432'
+      - '${LOCAL_DB_PORT:?Set LOCAL_DB_PORT in .env}:5432'
 
     volumes:
       - pgdata:/var/lib/postgresql
@@ -23,7 +23,7 @@ services:
       test:
         [
           'CMD-SHELL',
-          'pg_isready -U ${LOCAL_DB_USER:-postgres} -d ${LOCAL_DB_NAME:-crm_backend}',
+          'pg_isready -U ${LOCAL_DB_USER:?Set LOCAL_DB_USER in .env} -d ${LOCAL_DB_NAME:?Set LOCAL_DB_NAME in .env}',
         ]
       interval: 5s
       timeout: 5s
@@ -36,12 +36,12 @@ services:
     restart: unless-stopped
 
     environment:
-      RABBITMQ_DEFAULT_USER: ${LOCAL_RABBITMQ_USER:-guest}
-      RABBITMQ_DEFAULT_PASS: ${LOCAL_RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_DEFAULT_USER: ${LOCAL_RABBITMQ_USER:?Set LOCAL_RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${LOCAL_RABBITMQ_PASSWORD:?Set LOCAL_RABBITMQ_PASSWORD in .env}
 
     ports:
-      - '${LOCAL_RABBITMQ_PORT:-5672}:5672'
-      - '${LOCAL_RABBITMQ_MGMT_PORT:-15672}:15672'
+      - '${LOCAL_RABBITMQ_PORT:?Set LOCAL_RABBITMQ_PORT in .env}:5672'
+      - '${LOCAL_RABBITMQ_MGMT_PORT:?Set LOCAL_RABBITMQ_MGMT_PORT in .env}:15672'
 
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
@@ -55,26 +55,26 @@ services:
       retries: 10
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.39.8}
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:?Set N8N_VERSION in .env.n8n}
     container_name: crm_n8n
     restart: unless-stopped
 
     ports:
-      - '${N8N_PORTS:-5678}:5678'
+      - '${N8N_PORTS:?Set N8N_PORTS in .env.n8n}:5678'
 
     environment:
       - GENERIC_TIMEZONE=Asia/Ho_Chi_Minh # Định múi giờ cho các node Schedule/Cron trong Workflow
       - TZ=Asia/Ho_Chi_Minh
 
       - DB_TYPE=postgresdb
-      - DB_POSTGRESDB_DATABASE=${N8N_DB_NAME:-crm_db}
+      - DB_POSTGRESDB_DATABASE=${N8N_DB_NAME:?Set N8N_DB_NAME in .env.n8n}
       - DB_POSTGRESDB_HOST=postgres
       - DB_POSTGRESDB_PORT=5432
-      - DB_POSTGRESDB_USER=${LOCAL_DB_USER:-postgres}
-      - DB_POSTGRESDB_PASSWORD=${LOCAL_DB_PASSWORD:-postgres}
+      - DB_POSTGRESDB_USER=${LOCAL_DB_USER:?Set LOCAL_DB_USER in .env}
+      - DB_POSTGRESDB_PASSWORD=${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in .env}
       - N8N_BASIC_AUTH_ACTIVE=false
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
-      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-crm-automation-n8n-encryption-key-2026}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env.n8n}
 
       # Use an isolated sidecar for JavaScript and native Python Code nodes.
       - N8N_RUNNERS_MODE=external
@@ -98,18 +98,20 @@ services:
       - AI_BASE_URL=${AI_BASE_URL:-}
       - AI_MODEL=${AI_MODEL:-}
       - AI_API_KEY=${AI_API_KEY:-}
-      - AI_TEMPERATURE=${AI_TEMPERATURE:-}
-      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-4096}
-      - ANTHROPIC_VERSION=${ANTHROPIC_VERSION:-2023-06-01}
+      - AI_TEMPERATURE=${AI_TEMPERATURE:?Set AI_TEMPERATURE in .env}
+      - AI_MAX_TOKENS=${AI_MAX_TOKENS:?Set AI_MAX_TOKENS in .env}
+      - ANTHROPIC_VERSION=${ANTHROPIC_VERSION:?Set ANTHROPIC_VERSION in .env}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://host.docker.internal:3000}
-      - N8N_API_KEY=${N8N_API_KEY}
-      - N8N_WEBHOOK_SECRET=${N8N_WEBHOOK_SECRET}
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:?Set BACKEND_INTERNAL_URL in .env.n8n}
+      # WF06 and other internal n8n workflows use the API-prefixed backend URL.
+      - CRM_API_BASE_URL=${BACKEND_INTERNAL_URL:?Set BACKEND_INTERNAL_URL in .env.n8n}/api/v1
+      - N8N_API_KEY=${N8N_API_KEY:?Set N8N_API_KEY in .env}
+      - N8N_WEBHOOK_SECRET=${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET in .env}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
@@ -121,7 +123,7 @@ services:
         condition: service_healthy
 
   task-runners:
-    image: n8nio/runners:${N8N_VERSION:-2.39.8}
+    image: n8nio/runners:${N8N_VERSION:?Set N8N_VERSION in .env.n8n}
     container_name: crm_n8n_runners
     restart: unless-stopped
     environment:

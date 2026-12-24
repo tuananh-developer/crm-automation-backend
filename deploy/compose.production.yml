@@ -21,12 +21,12 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./postgres-init/10-create-app-user.sh:/docker-entrypoint-initdb.d/10-create-app-user.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER} -d ${LOCAL_DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:?Set POSTGRES_ADMIN_USER in deploy/.env.production} -d ${LOCAL_DB_NAME:?Set LOCAL_DB_NAME in deploy/.env.production}"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 20s
-    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    mem_limit: ${POSTGRES_MEM_LIMIT:?Set POSTGRES_MEM_LIMIT in deploy/.env.production}
     pids_limit: 256
 
   rabbitmq:
@@ -48,7 +48,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-    mem_limit: ${RABBITMQ_MEM_LIMIT:-512m}
+    mem_limit: ${RABBITMQ_MEM_LIMIT:?Set RABBITMQ_MEM_LIMIT in deploy/.env.production}
     pids_limit: 256
 
   n8n:
@@ -91,9 +91,9 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
-      AI_TEMPERATURE: ${AI_TEMPERATURE:-}
-      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-4096}
-      ANTHROPIC_VERSION: ${ANTHROPIC_VERSION:-2023-06-01}
+      AI_TEMPERATURE: ${AI_TEMPERATURE:?Set AI_TEMPERATURE in deploy/.env.production}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:?Set AI_MAX_TOKENS in deploy/.env.production}
+      ANTHROPIC_VERSION: ${ANTHROPIC_VERSION:?Set ANTHROPIC_VERSION in deploy/.env.production}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -105,12 +105,12 @@ services:
       - "127.0.0.1:5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
-    mem_limit: ${N8N_MEM_LIMIT:-2g}
+    mem_limit: ${N8N_MEM_LIMIT:?Set N8N_MEM_LIMIT in deploy/.env.production}
     pids_limit: 512
 
   backend-migrate:
     logging: *default-logging
-    image: tanhisme/crm-automation-backend:${BACKEND_IMAGE_TAG:-latest}
+    image: tanhisme/crm-automation-backend:${BACKEND_IMAGE_TAG:?Set BACKEND_IMAGE_TAG in deploy/.env.production}
     restart: "no"
     env_file:
       - .env.production
@@ -132,7 +132,7 @@ services:
 
   backend:
     logging: *default-logging
-    image: tanhisme/crm-automation-backend:${BACKEND_IMAGE_TAG:-latest}
+    image: tanhisme/crm-automation-backend:${BACKEND_IMAGE_TAG:?Set BACKEND_IMAGE_TAG in deploy/.env.production}
     restart: unless-stopped
     init: true
     env_file:
@@ -170,7 +170,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 45s
-    mem_limit: ${BACKEND_MEM_LIMIT:-1280m}
+    mem_limit: ${BACKEND_MEM_LIMIT:?Set BACKEND_MEM_LIMIT in deploy/.env.production}
     pids_limit: 256
 
   caddy:
@@ -194,7 +194,7 @@ services:
         condition: service_healthy
       n8n:
         condition: service_started
-    mem_limit: ${CADDY_MEM_LIMIT:-128m}
+    mem_limit: ${CADDY_MEM_LIMIT:?Set CADDY_MEM_LIMIT in deploy/.env.production}
     pids_limit: 128
 
 volumes:
