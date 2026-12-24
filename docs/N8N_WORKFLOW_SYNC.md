@@ -102,9 +102,12 @@ From the backend repository root, use the commands above. Both scripts read
   `settings.errorWorkflow` are converted from the repository's workflow name
   to the ID assigned by this n8n instance.
 - Credential references are mapped to credentials already present in the
-  target n8n instance, preferring the credential attached to the same node and
-  otherwise matching by credential type and exact credential name. Credential
-  secret values are never read or copied.
+  target n8n instance. The sync preserves an ID already attached to the same
+  node, otherwise it prefers an exact credential type + name match. If the
+  exported name differs, the sync may use the real instance ID only when
+  exactly one credential of the required type exists; multiple candidates are
+  treated as ambiguous and are never guessed. The log identifies any
+  type-only fallback. Credential secret values are never read or copied.
 - If a credential cannot be mapped, a newly created workflow is left
   unpublished and the script reports the node that needs one-time credential
   setup in the n8n UI. A published existing workflow is skipped rather than
