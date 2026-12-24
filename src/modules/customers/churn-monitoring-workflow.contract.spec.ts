@@ -25,6 +25,9 @@ type WorkflowNode = {
     method?: string;
     jsCode?: string;
     jsonBody?: string;
+    headerParameters?: {
+      parameters?: Array<{ name: string; value?: string }>;
+    };
     options?: { timeout?: number };
     conditions?: {
       conditions?: Array<{ leftValue?: string; rightValue?: unknown }>;
