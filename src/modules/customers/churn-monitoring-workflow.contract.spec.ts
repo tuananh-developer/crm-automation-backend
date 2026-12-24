@@ -73,7 +73,7 @@ function runCodeNode(
   );
 }
 
-describe('T12-WF06 Churn Monitoring Workflow Contract & Controller Integration', () => {
+describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () => {
   const workflowPath = resolve(
     process.cwd(),
     'integrations/n8n/workflows/wf06-churn-monitoring.json',
