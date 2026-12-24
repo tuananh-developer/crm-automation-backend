@@ -1,17 +1,23 @@
 import { buildFollowUpEmailHtml } from './follow-up-email.template.js';
 
 describe('buildFollowUpEmailHtml', () => {
-  it('uses the shared responsive email layout and escapes message content', () => {
+  it('renders the branded Signal Desk email shell around escaped message content', () => {
     const html = buildFollowUpEmailHtml(
       'Hello <script>alert("x")</script> & welcome\r\nThanks',
     );
 
-    expect(html).toContain('class="email-shell"');
-    expect(html).toContain('max-width:600px');
-    expect(html).toContain('background-color:#f3f6f5');
-    expect(html).toContain('background-color:#0f766e');
-    expect(html).toContain('This message was sent as part of a customer follow-up.');
-    expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; welcome<br />Thanks');
+    expect(html).toContain('SIGNAL DESK');
+    expect(html).toContain('CRM OPERATIONS');
+    expect(html).toContain('Customer communication');
+    expect(html).toContain('A note from our team');
+    expect(html).toContain('max-width:640px');
+    expect(html).toContain('background-color:#17263b');
+    expect(html).toContain('background-color:#3478a8');
+    expect(html).toContain('background-color:#f1f5f9');
+    expect(html).toContain('padding:42px 46px 44px');
+    expect(html).toContain(
+      '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; welcome<br />Thanks',
+    );
     expect(html).not.toContain('<script>');
   });
 
