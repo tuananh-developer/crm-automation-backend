@@ -256,7 +256,7 @@
       "id": "node-9-ai-insights",
       "name": "9. Generate AI Insights",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.1,
+      "typeVersion": 4.2,
       "position": [
         2010,
         300
