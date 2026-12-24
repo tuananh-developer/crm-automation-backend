@@ -174,6 +174,7 @@ describe('SegmentsService', () => {
       create: jest.fn(),
       findOne: jest.fn(),
       save: jest.fn(),
+      createQueryBuilder: jest.fn(),
     };
 
     service = new SegmentsService(
@@ -750,6 +751,146 @@ describe('SegmentsService', () => {
     });
   });
 
+  describe('WF07 CRM workflow controls', () => {
+    it('creates a pending run and enqueues the webhook in one transaction', async () => {
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
+      (workflowRunRepository.findOne as jest.Mock).mockResolvedValue(null);
+      (workflowRunRepository.create as jest.Mock).mockImplementation(
+        (value) => ({ ...value, id: 'wf07-run-1' }),
+      );
+      (workflowRunRepository.save as jest.Mock).mockImplementation((value) =>
+        Promise.resolve(value),
+      );
+      const dispatcher = {
+        enqueue: jest.fn().mockResolvedValue({ id: 'outbox-1' }),
+      };
+      const dataSource = {
+        transaction: jest.fn((callback) =>
+          callback({ getRepository: jest.fn(() => workflowRunRepository) }),
+        ),
+      };
+      const transactionalService = new SegmentsService(
+        customersRepository as Repository<Customer>,
+        segmentsRepository as Repository<Segment>,
+        customerSegmentsRepository as Repository<CustomerSegment>,
+        usersRepository as Repository<User>,
+        workflowRunRepository as Repository<WorkflowRun>,
+        dataSource as never,
+        { get: jest.fn().mockReturnValue('test-n8n-secret') } as never,
+        dispatcher,
+      );
+
+      const result = await transactionalService.triggerSegmentWorkflow(
+        'segment-1',
+        adminActor,
+        'client-key-1',
+      );
+
+      expect(result).toMatchObject({
+        workflowRunId: 'wf07-run-1',
+        status: WorkflowStatus.PENDING,
+      });
+      expect(workflowRunRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workflowName: 'WF07_CUSTOMER_SEGMENTATION',
+          idempotencyKey: 'wf07:user-1:segment-1:client-key-1',
+          status: WorkflowStatus.PENDING,
+        }),
+      );
+      expect(dispatcher.enqueue).toHaveBeenCalledWith(
+        expect.anything(),
+        'N8N_WF07_WEBHOOK_URL',
+        'wf07-customer-segmentation',
+        expect.objectContaining({
+          segmentId: 'segment-1',
+          workflowRunId: 'wf07-run-1',
+        }),
+      );
+    });
+
+    it('rejects inactive segments and hides segments owned by another Sales user', async () => {
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue({
+        ...mockSegment,
+        isActive: false,
+      });
+
+      await expect(
+        service.triggerSegmentWorkflow('segment-1', adminActor, 'key-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
+      await expect(
+        service.triggerSegmentWorkflow('segment-1', salesActor, 'key-2'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(workflowRunRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('returns only the sanitized persisted execution summary', async () => {
+      const run = {
+        id: 'wf07-run-1',
+        status: WorkflowStatus.SUCCESS,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        createdAt: new Date(),
+        errorMessage: null,
+        inputPayload: { secret: 'private-input' },
+        outputPayload: {
+          statistics: {
+            total: 10,
+            processed: 10,
+            matched: 4,
+            unmatched: 6,
+            matchRate: '40%',
+          },
+          aiInsights: [
+            {
+              insight: 'Four customers matched',
+              evidence: 'matched=4',
+              confidence: 0.9,
+            },
+          ],
+          rejectedInsights: 2,
+          anomalyDetected: false,
+          receivedAt: '2026-12-25T00:00:00.000Z',
+          secret: 'private-output',
+        },
+      };
+      const queryBuilder = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(run),
+      };
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
+      (workflowRunRepository.createQueryBuilder as jest.Mock).mockReturnValue(
+        queryBuilder,
+      );
+
+      const result = await service.getSegmentWorkflowSummary(
+        'segment-1',
+        adminActor,
+      );
+
+      expect(result).toMatchObject({
+        workflowRunId: 'wf07-run-1',
+        status: WorkflowStatus.SUCCESS,
+        summary: {
+          statistics: { total: 10, matched: 4, unmatched: 6, matchRate: '40%' },
+          rejectedInsights: 2,
+          anomalyDetected: false,
+          receivedAt: '2026-12-25T00:00:00.000Z',
+        },
+      });
+      expect(result).not.toHaveProperty('inputPayload');
+      expect(result).not.toHaveProperty('outputPayload');
+      expect(result?.summary).not.toHaveProperty('secret');
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        'run.createdAt',
+        'DESC',
+      );
+    });
+  });
+
   describe('workflow callbacks', () => {
     it('creates one run for an idempotency key', async () => {
       (workflowRunRepository.findOne as jest.Mock).mockResolvedValue(null);
@@ -1085,23 +1226,24 @@ describe('SegmentsService', () => {
       return found;
     }
 
-    it('has exactly 12 reachable functional nodes, one schedule trigger, and no HTTP calls inside Code nodes', () => {
+    it('has 13 reachable functional nodes, one schedule trigger and one webhook trigger, and no HTTP calls inside Code nodes', () => {
       const functionalNodes = workflow.nodes.filter(
         (node) => node.type !== 'n8n-nodes-base.stickyNote',
       );
-      expect(functionalNodes).toHaveLength(12);
+      expect(functionalNodes).toHaveLength(13);
 
       const triggers = functionalNodes.filter((node) =>
         /^(?:webhook|.*Trigger)$/i.test(node.type.split('.').at(-1) ?? ''),
       );
-      expect(triggers).toHaveLength(1);
-      expect(triggers[0]?.type).toBe('n8n-nodes-base.scheduleTrigger');
+      expect(triggers).toHaveLength(2);
+      expect(triggers.map((t) => t.type).sort()).toEqual([
+        'n8n-nodes-base.scheduleTrigger',
+        'n8n-nodes-base.webhook',
+      ]);
 
       const names = new Set(functionalNodes.map((node) => node.name));
-      const trigger = triggers[0];
-      if (!trigger) throw new Error('No trigger found');
       const visited = new Set<string>();
-      const pending: string[] = [trigger.name];
+      const pending: string[] = triggers.map((t) => t.name);
       while (pending.length > 0) {
         const current = pending.pop();
         if (!current || visited.has(current)) continue;
@@ -1112,7 +1254,7 @@ describe('SegmentsService', () => {
           }
         }
       }
-      expect(visited.size).toBe(12);
+      expect(visited.size).toBe(13);
 
       for (const node of functionalNodes) {
         if (node.type === 'n8n-nodes-base.code') {

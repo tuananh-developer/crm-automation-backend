@@ -11,7 +11,10 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { N8nAuthGuard } from '../lead-intelligence/guards/n8n-auth.guard.js';
 import { CustomersService } from './customers.service.js';
-import { CreateChurnAssessmentDto } from './dto/create-churn-assessment.dto.js';
+import {
+  CreateChurnAssessmentDto,
+  ChurnWorkflowCallbackDto,
+} from './dto/create-churn-assessment.dto.js';
 import { QueryCustomerTaskDto } from './dto/query-customer-task.dto.js';
 import { CreateCustomerTaskDto } from './dto/create-customer-task.dto.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
@@ -55,6 +58,17 @@ export class InternalChurnController {
       workflowRunId: dto.workflowRunId ?? null,
       policyVersion: dto.policyVersion,
     });
+  }
+
+  @Post('customers/:customerId/churn-workflow-callback')
+  @ApiOperation({
+    summary: 'Persist WF06 completion, AI explanation, and retention outcome',
+  })
+  completeChurnWorkflow(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() dto: ChurnWorkflowCallbackDto,
+  ) {
+    return this.customersService.handleChurnWorkflowCallback(customerId, dto);
   }
 }
 

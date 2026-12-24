@@ -206,27 +206,29 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
         }),
       ]),
     );
-    expect((aiNode as WorkflowNode & { credentials?: unknown }).credentials).toBeUndefined();
+    expect(
+      (aiNode as WorkflowNode & { credentials?: unknown }).credentials,
+    ).toBeUndefined();
   });
 
-  it('has exactly 12 reachable functional nodes and one schedule trigger', () => {
+  it('has 15 reachable functional nodes with one schedule trigger and one authenticated webhook trigger', () => {
     const functionalNodes = workflow.nodes.filter(
       (node) => node.type !== 'n8n-nodes-base.stickyNote',
     );
-    expect(functionalNodes).toHaveLength(12);
+    expect(functionalNodes).toHaveLength(15);
 
     const triggers = functionalNodes.filter((node) =>
       /^(?:webhook|.*Trigger)$/i.test(node.type.split('.').at(-1) ?? ''),
     );
-    expect(triggers).toHaveLength(1);
-    expect(triggers[0]?.type).toBe('n8n-nodes-base.scheduleTrigger');
-
-    const trigger = triggers[0];
-    if (!trigger) throw new Error('No trigger found');
+    expect(triggers).toHaveLength(2);
+    expect(triggers.map((t) => t.type).sort()).toEqual([
+      'n8n-nodes-base.scheduleTrigger',
+      'n8n-nodes-base.webhook',
+    ]);
 
     const names = new Set(functionalNodes.map((node) => node.name));
     const visited = new Set<string>();
-    const pending: string[] = [trigger.name];
+    const pending: string[] = triggers.map((t) => t.name);
     while (pending.length > 0) {
       const current = pending.pop();
       if (!current || visited.has(current)) continue;
@@ -237,7 +239,7 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
         }
       }
     }
-    expect(visited.size).toBe(12);
+    expect(visited.size).toBe(15);
   });
 
   it('executes WF06 nodes through InternalChurnController without a caller-supplied score and creates an idempotent retention task for HIGH risk', async () => {

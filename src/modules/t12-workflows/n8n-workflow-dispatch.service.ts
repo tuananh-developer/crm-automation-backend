@@ -9,6 +9,8 @@ import {
 export type N8nWebhookKey =
   | 'N8N_BASE_URL'
   | 'N8N_WF05_WEBHOOK_URL'
+  | 'N8N_WF06_WEBHOOK_URL'
+  | 'N8N_WF07_WEBHOOK_URL'
   | 'N8N_WF09_WEBHOOK_URL'
   | 'N8N_WF14_WEBHOOK_URL';
 
@@ -31,6 +33,8 @@ export class N8nWorkflowDispatchService {
         'internal/t12-wf12-quote-proposal',
       ],
       N8N_WF05_WEBHOOK_URL: ['t12-wf05-customer-360'],
+      N8N_WF06_WEBHOOK_URL: ['wf06-churn-monitoring'],
+      N8N_WF07_WEBHOOK_URL: ['wf07-customer-segmentation'],
       N8N_WF09_WEBHOOK_URL: ['internal/t12-wf09-conversation-summarizer'],
       N8N_WF14_WEBHOOK_URL: ['t12-wf14-customer-feedback'],
     };

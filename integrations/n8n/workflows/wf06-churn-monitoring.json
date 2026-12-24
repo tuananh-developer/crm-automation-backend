@@ -24,6 +24,30 @@
     },
     {
       "parameters": {
+        "httpMethod": "POST",
+        "path": "wf06-churn-monitoring",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "node-0-webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
+    },
+    {
+      "parameters": {
         "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers?page=1&limit=100",
         "sendHeaders": true,
         "headerParameters": {
@@ -71,7 +95,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const customer = $input.first().json || {};\nconst customerId = customer.id;\nconst executionId = String($execution.id || '');\nif (!customerId || !executionId) throw new Error('Missing customerId or n8n execution ID');\nreturn [{ json: { customerId, customerName: customer.name || null, correlationId: 'wf06:' + executionId + ':' + customerId } }];"
+        "jsCode": "const raw = $input.first().json || {};\nconst customer = raw.body || raw;\nconst customerId = customer.customerId || customer.id;\nconst workflowRunId = customer.workflowRunId || null;\nconst executionId = String($execution.id || '');\nif (!customerId || !executionId) throw new Error('Missing customerId or n8n execution ID');\nreturn [{ json: { customerId, workflowRunId, customerName: customer.name || null, correlationId: 'wf06:' + executionId + ':' + customerId } }];"
       },
       "id": "node-4-prepare-customer",
       "name": "4. Prepare Customer Context",
@@ -134,7 +158,7 @@
         "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers/{{ $json.customerId }}/churn-assessments",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ asOfDate: $json.asOfDate, evidence: $json.evidence, coverage: $json.coverage, metadata: { correlationId: $json.correlationId, source: 'WF06' } }) }}",
+        "jsonBody": "={{ JSON.stringify({ asOfDate: $json.asOfDate, evidence: $json.evidence, coverage: $json.coverage, workflowRunId: $('4. Prepare Customer Context').first().json.workflowRunId || undefined, metadata: { correlationId: $json.correlationId, source: 'WF06' } }) }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -223,7 +247,7 @@
     },
     {
       "parameters": {
-        "jsCode": "function extractAiText(response) {\n  if (typeof response === 'string') return response;\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) throw new Error(providerError.message || JSON.stringify(providerError));\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (typeof response.text === 'string') return response.text;\n  if (typeof response.content === 'string') return response.content;\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  const geminiText = response.candidates?.[0]?.content?.parts\n    ?.map((part) => part.text || '').join('');\n  if (geminiText) return geminiText;\n  if (typeof response.summary === 'string' || Array.isArray(response.insights)) {\n    return JSON.stringify(response);\n  }\n  return '';\n}\n\nconst official = $('8. Validate Assessment Result').first().json;\nconst response = $input.first().json || {};\nlet parsed = {};\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    const cleaned = rawText.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, '').replace(/\\s*\\x60\\x60\\x60$/i, '').trim();\n    parsed = JSON.parse(cleaned);\n  }\n} catch {\n  parsed = {};\n}\nconst summary = typeof parsed.summary === 'string' ? parsed.summary : '';\nconst claims = Array.isArray(parsed.evidence) ? parsed.evidence : [];\nconst allowedEvidence = new Set(official.evidence.map(item => JSON.stringify(item)));\nconst evidence = claims.filter(item => typeof item === 'string' && allowedEvidence.has(item));\nconst confidence = typeof parsed.confidence === 'number' && parsed.confidence >= 0 && parsed.confidence <= 1 ? parsed.confidence : 0;\nreturn [{ json: { ...official, explanation: summary, explanationEvidence: evidence, explanationConfidence: confidence } }];"
+        "jsCode": "function extractAiText(response) {\n  if (typeof response === 'string') return response;\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) throw new Error(providerError.message || JSON.stringify(providerError));\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (typeof response.text === 'string') return response.text;\n  if (typeof response.content === 'string') return response.content;\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  const geminiText = response.candidates?.[0]?.content?.parts\n    ?.map((part) => part.text || '').join('');\n  if (geminiText) return geminiText;\n  if (typeof response.summary === 'string' || Array.isArray(response.insights)) {\n    return JSON.stringify(response);\n  }\n  return '';\n}\n\nconst official = $('8. Validate Assessment Result').first().json;\nconst response = $input.first().json || {};\nlet parsed = {};\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    const cleaned = rawText.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, '').replace(/\\s*\\x60\\x60\\x60$/i, '').trim();\n    parsed = JSON.parse(cleaned);\n  }\n} catch {\n  parsed = {};\n}\nconst summary = typeof parsed.summary === 'string' ? parsed.summary : '';\nconst claims = Array.isArray(parsed.evidence) ? parsed.evidence : [];\nconst allowedEvidence = new Set(official.evidence.map(item => JSON.stringify(item)));\nconst evidence = claims.filter(item => typeof item === 'string' && allowedEvidence.has(item));\nconst confidence = typeof parsed.confidence === 'number' && parsed.confidence >= 0 && parsed.confidence <= 1 ? parsed.confidence : 0;\nreturn [{ json: { ...official, workflowRunId: $('4. Prepare Customer Context').first().json.workflowRunId || null, explanation: summary, explanationEvidence: evidence, explanationConfidence: confidence } }];"
       },
       "id": "node-10-validate-ai",
       "name": "10. Validate AI Explanation",
@@ -311,9 +335,84 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-workflow-run",
+              "leftValue": "={{ Boolean($('4. Prepare Customer Context').first().json.workflowRunId) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-13-has-workflow-run",
+      "name": "13. Has WorkflowRun",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2890,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers/{{ $('10. Validate AI Explanation').first().json.customerId }}/churn-workflow-callback",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflowRunId: $('4. Prepare Customer Context').first().json.workflowRunId, assessmentId: $('10. Validate AI Explanation').first().json.assessmentId, status: 'SUCCESS', explanation: $('10. Validate AI Explanation').first().json.explanation, explanationEvidence: $('10. Validate AI Explanation').first().json.explanationEvidence, explanationConfidence: $('10. Validate AI Explanation').first().json.explanationConfidence, retentionTaskCreated: Boolean($json.id && $json.taskType === 'RETENTION'), taskId: ($json.id && $json.taskType === 'RETENTION') ? $json.id : undefined }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-api-key",
+              "value": "={{ $env.N8N_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-14-complete-workflow-run",
+      "name": "14. Complete Churn Workflow Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3110,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
     }
   ],
   "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "4. Prepare Customer Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "1. Daily Schedule": {
       "main": [
         [
@@ -429,6 +528,35 @@
         [
           {
             "node": "12. Create Retention Task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "13. Has WorkflowRun",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12. Create Retention Task": {
+      "main": [
+        [
+          {
+            "node": "13. Has WorkflowRun",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13. Has WorkflowRun": {
+      "main": [
+        [
+          {
+            "node": "14. Complete Churn Workflow Run",
             "type": "main",
             "index": 0
           }

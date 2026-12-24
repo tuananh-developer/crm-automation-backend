@@ -29,6 +29,7 @@ import { FollowUpExecution } from '../follow-up/entities/follow-up-execution.ent
 import { UserRole } from '../users/enums/user.enum.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 
+import { ChurnWorkflowCallbackDto } from './dto/create-churn-assessment.dto.js';
 import {
   hasSamePayload,
   isPostgresUniqueViolation,
@@ -1077,8 +1078,10 @@ export class CustomersService {
       workflowRun.finishedAt = new Date();
       workflowRun.claimExpiresAt = null;
       workflowRun.errorMessage = dto.errorMessage ?? null;
-      const configuredProvider =
-        this.configService?.get<string>('AI_PROVIDER')?.trim().toLowerCase();
+      const configuredProvider = this.configService
+        ?.get<string>('AI_PROVIDER')
+        ?.trim()
+        .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
         claude: 'anthropic',
@@ -1575,8 +1578,342 @@ export class CustomersService {
 
     return this.churnAssessmentsRepository.find({
       where: { customerId },
+      relations: { tasks: true },
       order: { assessedAt: 'DESC' },
     });
+  }
+
+  async triggerChurnMonitoring(
+    customerId: string,
+    actor: AuthenticatedUser,
+    clientProvidedKey?: string,
+  ): Promise<{
+    message: string;
+    workflowRunId: string;
+    status: WorkflowStatus;
+  }> {
+    await this.assertCustomerAccess(customerId, actor);
+
+    const n8nApiKey =
+      this.configService?.get<string>('N8N_API_KEY') ||
+      this.configService?.get<string>('N8N_WEBHOOK_SECRET');
+
+    if (!n8nApiKey) {
+      throw new InternalServerErrorException(
+        'Webhook authentication secret (N8N_API_KEY / N8N_WEBHOOK_SECRET) is not configured',
+      );
+    }
+
+    const trimmedKey =
+      typeof clientProvidedKey === 'string' ? clientProvidedKey.trim() : '';
+    if (!trimmedKey) {
+      throw new BadRequestException(
+        'Idempotency-Key header is required and cannot be empty',
+      );
+    }
+    if (trimmedKey.length > 120) {
+      throw new BadRequestException(
+        'Idempotency-Key header must be at most 120 characters',
+      );
+    }
+
+    const idempotencyKey = `wf06:${actor.id}:${customerId}:${trimmedKey}`;
+    const dispatcher = this.dispatcher ?? new N8nWorkflowDispatchService();
+
+    let savedRun: WorkflowRun;
+    if (this.dataSource) {
+      try {
+        savedRun = await this.dataSource.transaction(async (manager) => {
+          const workflowRunsRepo = manager.getRepository(WorkflowRun);
+          const existingRun = await workflowRunsRepo.findOne({
+            where: { idempotencyKey },
+          });
+          if (existingRun) {
+            if (existingRun.workflowName !== 'WF06_CHURN_MONITORING') {
+              throw new ConflictException(
+                `Idempotency key is already used by another workflow: ${existingRun.workflowName}`,
+              );
+            }
+            return existingRun;
+          }
+
+          const workflowRun = workflowRunsRepo.create({
+            workflowName: 'WF06_CHURN_MONITORING',
+            customerId,
+            triggeredByUserId: actor.id,
+            status: WorkflowStatus.PENDING,
+            startedAt: new Date(),
+            idempotencyKey,
+            inputPayload: {
+              customerId,
+              triggeredByUserId: actor.id,
+              requestedAt: new Date().toISOString(),
+            },
+          });
+
+          const run = await workflowRunsRepo.save(workflowRun);
+
+          await dispatcher.enqueue(
+            manager,
+            'N8N_WF06_WEBHOOK_URL',
+            'wf06-churn-monitoring',
+            {
+              customerId,
+              workflowRunId: run.id,
+              triggeredByUserId: actor.id,
+              timestamp: new Date().toISOString(),
+            },
+          );
+
+          return run;
+        });
+      } catch (error) {
+        if (!isPostgresUniqueViolation(error) || !this.workflowRunsRepository) {
+          throw error;
+        }
+        const concurrentRun = await this.workflowRunsRepository.findOne({
+          where: { idempotencyKey },
+        });
+        if (!concurrentRun) {
+          throw error;
+        }
+        if (concurrentRun.workflowName !== 'WF06_CHURN_MONITORING') {
+          throw new ConflictException(
+            `Idempotency key is already used by another workflow: ${concurrentRun.workflowName}`,
+          );
+        }
+        savedRun = concurrentRun;
+      }
+    } else {
+      if (!this.workflowRunsRepository) {
+        throw new InternalServerErrorException(
+          'WorkflowRun repository is not configured',
+        );
+      }
+      const existingRun = await this.workflowRunsRepository.findOne({
+        where: { idempotencyKey },
+      });
+      if (existingRun) {
+        if (existingRun.workflowName !== 'WF06_CHURN_MONITORING') {
+          throw new ConflictException(
+            `Idempotency key is already used by another workflow: ${existingRun.workflowName}`,
+          );
+        }
+        savedRun = existingRun;
+      } else {
+        const workflowRun = this.workflowRunsRepository.create({
+          workflowName: 'WF06_CHURN_MONITORING',
+          customerId,
+          triggeredByUserId: actor.id,
+          status: WorkflowStatus.PENDING,
+          startedAt: new Date(),
+          idempotencyKey,
+          inputPayload: {
+            customerId,
+            triggeredByUserId: actor.id,
+            requestedAt: new Date().toISOString(),
+          },
+        });
+        savedRun = await this.workflowRunsRepository.save(workflowRun);
+      }
+    }
+
+    return {
+      message: 'WF06 churn monitoring workflow queued',
+      workflowRunId: savedRun.id,
+      status: savedRun.status,
+    };
+  }
+
+  async getChurnWorkflowStatus(
+    customerId: string,
+    actor: AuthenticatedUser,
+    runId?: string,
+  ): Promise<{
+    workflowRunId: string;
+    customerId: string;
+    status: WorkflowStatus;
+    startedAt: Date | null;
+    finishedAt: Date | null;
+    createdAt: Date;
+    errorMessage: string | null;
+    assessmentId: string | null;
+    retentionTaskCreated: boolean;
+    retentionTask: {
+      id: string;
+      taskType: string;
+      priority: string;
+      status: string;
+      dueAt: Date | null;
+      notes: string | null;
+      createdAt: Date;
+    } | null;
+  } | null> {
+    await this.assertCustomerAccess(customerId, actor);
+    if (!this.workflowRunsRepository) {
+      return null;
+    }
+
+    const run = runId
+      ? await this.workflowRunsRepository.findOne({
+          where: {
+            id: runId,
+            customerId,
+            workflowName: 'WF06_CHURN_MONITORING',
+          },
+        })
+      : await this.workflowRunsRepository.findOne({
+          where: {
+            customerId,
+            workflowName: 'WF06_CHURN_MONITORING',
+          },
+          order: { createdAt: 'DESC' },
+        });
+
+    if (!run) {
+      if (runId) {
+        throw new NotFoundException(`WorkflowRun '${runId}' not found`);
+      }
+      return null;
+    }
+
+    const output = (run.outputPayload ?? {}) as Record<string, unknown>;
+    let assessmentId =
+      typeof output.assessmentId === 'string' ? output.assessmentId : null;
+
+    if (!assessmentId && this.churnAssessmentsRepository) {
+      const linkedAssessment = await this.churnAssessmentsRepository.findOne({
+        where: { customerId, workflowRunId: run.id },
+      });
+      assessmentId = linkedAssessment?.id ?? null;
+    }
+
+    let retentionTask: CustomerTask | null = null;
+    if (this.customerTasksRepository) {
+      if (typeof output.taskId === 'string') {
+        retentionTask = await this.customerTasksRepository.findOne({
+          where: { id: output.taskId, customerId },
+        });
+      }
+      if (!retentionTask && assessmentId) {
+        retentionTask = await this.customerTasksRepository.findOne({
+          where: { customerId, assessmentId },
+          order: { createdAt: 'DESC' },
+        });
+      }
+    }
+
+    const safeErrorPattern =
+      /^N8N_EXECUTION_FAILED:([A-Z0-9_]{2,80}): ([^\r\n]{1,120})$/;
+    const errorMessage =
+      run.status === WorkflowStatus.FAILED && run.errorMessage
+        ? safeErrorPattern.test(run.errorMessage)
+          ? run.errorMessage
+          : 'WF06 churn monitoring execution failed.'
+        : null;
+
+    return {
+      workflowRunId: run.id,
+      customerId,
+      status: run.status,
+      startedAt: run.startedAt,
+      finishedAt: run.finishedAt,
+      createdAt: run.createdAt,
+      errorMessage,
+      assessmentId,
+      retentionTaskCreated: Boolean(
+        retentionTask || output.retentionTaskCreated,
+      ),
+      retentionTask: retentionTask
+        ? {
+            id: retentionTask.id,
+            taskType: retentionTask.taskType,
+            priority: String(retentionTask.priority),
+            status: String(retentionTask.status),
+            dueAt: retentionTask.dueAt,
+            notes: retentionTask.notes,
+            createdAt: retentionTask.createdAt,
+          }
+        : null,
+    };
+  }
+
+  async handleChurnWorkflowCallback(
+    customerId: string,
+    dto: ChurnWorkflowCallbackDto,
+  ): Promise<{
+    success: boolean;
+    workflowRunId: string;
+    status: WorkflowStatus;
+  }> {
+    if (!this.workflowRunsRepository) {
+      throw new InternalServerErrorException(
+        'WorkflowRun repository is not configured',
+      );
+    }
+
+    const run = await this.workflowRunsRepository.findOne({
+      where: {
+        id: dto.workflowRunId,
+        customerId,
+        workflowName: 'WF06_CHURN_MONITORING',
+      },
+    });
+    if (!run) {
+      throw new NotFoundException(
+        `WorkflowRun '${dto.workflowRunId}' not found for customer '${customerId}'`,
+      );
+    }
+
+    let assessmentId = dto.assessmentId ?? null;
+    if (assessmentId && this.churnAssessmentsRepository) {
+      const assessment = await this.churnAssessmentsRepository.findOne({
+        where: { id: assessmentId, customerId },
+      });
+      if (assessment) {
+        const existingMetadata = (assessment.metadata ?? {});
+        if (dto.explanation !== undefined) {
+          assessment.metadata = {
+            ...existingMetadata,
+            aiExplanation: {
+              summary: dto.explanation,
+              evidence: dto.explanationEvidence ?? [],
+              confidence: dto.explanationConfidence ?? 0,
+              updatedAt: new Date().toISOString(),
+            },
+          };
+          await this.churnAssessmentsRepository.save(assessment);
+        }
+      } else {
+        assessmentId = null;
+      }
+    }
+
+    const existingOutput = (run.outputPayload ?? {}) as Record<string, unknown>;
+    const nextStatus =
+      dto.status === 'FAILED' ? WorkflowStatus.FAILED : WorkflowStatus.SUCCESS;
+
+    run.status = nextStatus;
+    run.finishedAt = new Date();
+    run.errorMessage =
+      nextStatus === WorkflowStatus.FAILED ? (dto.errorMessage ?? null) : null;
+    run.outputPayload = {
+      ...existingOutput,
+      assessmentId: assessmentId ?? existingOutput.assessmentId ?? null,
+      retentionTaskCreated: Boolean(
+        dto.retentionTaskCreated ?? existingOutput.retentionTaskCreated,
+      ),
+      taskId: dto.taskId ?? existingOutput.taskId ?? null,
+      completedAt: new Date().toISOString(),
+    };
+
+    await this.workflowRunsRepository.save(run);
+
+    return {
+      success: true,
+      workflowRunId: run.id,
+      status: run.status,
+    };
   }
 
   async findHealthAssessments(
