@@ -44,7 +44,7 @@ User management routes are protected by JWT and Admin role checks. Sales assignm
 
 ## 🎯 3. Application Use Cases (UC01–UC12)
 
-Phạm vi sản phẩm được định nghĩa trong [SRS](docs/01_SRS_REQUIREMENTS_BASELINE.md) và [Use Case catalogue](docs/02_USE_CASES_UC01_UC12.md). UC là các chức năng ứng dụng; T12-WF01–T12-WF15 là các workflow automation riêng.
+Phạm vi sản phẩm được định nghĩa trong [SRS](docs/01_SRS_REQUIREMENTS_BASELINE.md) và [Use Case catalogue](docs/02_USE_CASES_UC01_UC12.md). UC01–UC12 là mã Use Case của ứng dụng; 15 workflow n8n chỉ dùng mã WF01–WF15. Không dùng mã UC hoặc tiền tố T12 để đặt tên workflow.
 
 | Mã | Chức năng | Module Backend | Ranh giới nghiệp vụ |
 | :--- | :--- | :--- | :--- |

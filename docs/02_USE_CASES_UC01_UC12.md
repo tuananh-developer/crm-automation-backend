@@ -2,7 +2,7 @@
 
 ## Canonical identifiers
 
-`UC10` is AI CRM Data Cleaning, `UC11` is View Dashboard, and `UC12` is Manage Users. `UC` identifiers describe application use cases; `T12-WF01`–`T12-WF15` identify the separate Topic 12 n8n workflows.
+`UC10` is AI CRM Data Cleaning, `UC11` is View Dashboard, and `UC12` is Manage Users. `UC` identifiers describe application use cases; `WF01`–`WF15` identify the separate Topic 12 n8n workflows.
 
 ## UC01 — Create and Manage Lead
 - **Actor:** Sales User.

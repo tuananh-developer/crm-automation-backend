@@ -11,7 +11,7 @@
 
 ## 2. Canonical identifiers and completed scope
 
-Use Cases are `UC01`–`UC12`; Topic 12 workflows are `T12-WF01`–`T12-WF15`. Canonical IDs: UC10 = AI CRM Data Cleaning, UC11 = View Dashboard, UC12 = Manage Users. Each Topic 12 workflow contains exactly 12 functional n8n nodes including the trigger. Error handling is implemented in a separate shared Error Handler workflow.
+Use Cases are `UC01`–`UC12`; Topic 12 workflows are `WF01`–`WF15`. Canonical IDs: UC10 = AI CRM Data Cleaning, UC11 = View Dashboard, UC12 = Manage Users. Each Topic 12 workflow contains exactly 12 functional n8n nodes including the trigger. Error handling is implemented in a separate shared Error Handler workflow.
 
 ## 3. Approved business policies
 

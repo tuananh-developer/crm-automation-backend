@@ -3,7 +3,7 @@
 ## 1. Identifier namespaces
 
 - `UC01`–`UC12`: application use cases.
-- `T12-WF01`–`T12-WF15`: the fifteen Topic 12 automation workflows.
+- `WF01`–`WF15`: the fifteen Topic 12 automation workflows.
 
 These IDs are related but not interchangeable. The canonical mapping is UC10 = Data Cleaning, UC11 = Dashboard, UC12 = Manage Users.
 
