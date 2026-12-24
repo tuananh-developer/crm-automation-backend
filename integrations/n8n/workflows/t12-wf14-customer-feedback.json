@@ -105,9 +105,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const feedback = $('Code: Validate Redaction/Normalize Feedback').item.json.normalizedSafeContent;\n  const prompt = 'You are a Customer Experience & Sentiment Classification Agent.\\\\nClassify the following customer feedback into structured intelligence.\\\\n\\\\nFeedback text: ' + feedback + '\\\\n\\\\nRespond strictly in JSON with this schema:\\\\n{\\\\n  \"sentiment\": \"POSITIVE\" | \"NEUTRAL\" | \"NEGATIVE\",\\\\n  \"category\": \"Product Quality\" | \"Customer Support\" | \"Billing\" | \"Feature Request\" | \"Performance\" | \"General\",\\\\n  \"urgency\": \"LOW\" | \"MEDIUM\" | \"HIGH\" | \"CRITICAL\",\\\\n  \"executiveSummary\": \"Brief 1-sentence synopsis\",\\\\n  \"escalationRequired\": true | false,\\\\n  \"escalationReason\": \"Reason if escalation required, else null\"\\\\n}';\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.1 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, temperature, messages };\n  }\n  return { model, messages, temperature };\n})() }}",
+        "jsonBody": "={{ (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini', claude: 'anthropic' };\n  const keys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\n  const configuredKeys = Object.entries(keys).filter(([, value]) => typeof value === 'string' && value.trim());\n  const provider = aliases[configured] || configured || ($env.AI_API_KEY ? 'custom' : configuredKeys.length === 1 ? configuredKeys[0][0] : '');\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || (provider === 'gemini' ? $env.GEMINI_MODEL : '') || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const feedback = $('Code: Validate Redaction/Normalize Feedback').item.json.normalizedSafeContent;\n  const prompt = 'You are a Customer Experience & Sentiment Classification Agent.\\\\nClassify the following customer feedback into structured intelligence.\\\\n\\\\nFeedback text: ' + feedback + '\\\\n\\\\nRespond strictly in JSON with this schema:\\\\n{\\\\n  \"sentiment\": \"POSITIVE\" | \"NEUTRAL\" | \"NEGATIVE\",\\\\n  \"category\": \"Product Quality\" | \"Customer Support\" | \"Billing\" | \"Feature Request\" | \"Performance\" | \"General\",\\\\n  \"urgency\": \"LOW\" | \"MEDIUM\" | \"HIGH\" | \"CRITICAL\",\\\\n  \"executiveSummary\": \"Brief 1-sentence synopsis\",\\\\n  \"escalationRequired\": true | false,\\\\n  \"escalationReason\": \"Reason if escalation required, else null\"\\\\n}';\n  const format = String($env.AI_API_FORMAT || (provider === 'anthropic' ? 'anthropic' : 'openai')).trim().toLowerCase();\n  const messages = [{ role: 'user', content: prompt }];\n  if (format === 'anthropic') {\n    const maxTokens = Number($env.AI_MAX_TOKENS || 4096);\n    if (!Number.isInteger(maxTokens) || maxTokens < 1) throw new Error('AI_MAX_TOKENS must be a positive integer.');\n    return { model, max_tokens: maxTokens, messages };\n  }\n  const rawTemperature = $env.AI_TEMPERATURE;\n  const temperature = rawTemperature === undefined || rawTemperature === '' ? 0.1 : Number(rawTemperature);\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  return { model, messages, temperature };\n})() }}",
         "options": {
-          "timeout": 15000
+          "timeout": 90000
         },
         "notes": "Uses AI_PROVIDER, AI_MODEL, AI_BASE_URL and provider API keys from .env. No API key is stored in the workflow.",
         "notesInFlow": true
@@ -124,7 +124,7 @@
     },
     {
       "parameters": {
-        "jsCode": "function extractAiText(response) {\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) {\n    throw new Error(providerError.message || JSON.stringify(providerError));\n  }\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  // Backward compatibility for native Gemini GenerateContent responses.\n  return response.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';\n}\n\n// 6. Code: Validate Classification — honest AI evaluation & provenance\nconst response = $input.first().json;\nconst prep = $('Code: Validate Redaction/Normalize Feedback').first().json;\n\nconst configuredProvider = String($env.AI_PROVIDER || '').trim().toLowerCase();\nconst providerAliases = { google: 'gemini', claude: 'anthropic' };\nconst providerKeys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\nconst configuredProviders = Object.entries(providerKeys).filter(([, value]) => typeof value === 'string' && value.trim()).map(([name]) => name);\nconst aiProvider = (providerAliases[configuredProvider] || configuredProvider || ($env.AI_API_KEY ? 'custom' : configuredProviders.length === 1 ? configuredProviders[0] : 'unknown')).toUpperCase();\nlet aiParsed = null;\nlet parseError = null;\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    aiParsed = JSON.parse(rawText);\n  } else if (response.error) {\n    parseError = response.error.message || JSON.stringify(response.error);\n  }\n} catch (e) {\n  parseError = e.message || 'Failed to parse AI provider response';\n  aiParsed = null;\n}\n\nif (aiParsed && typeof aiParsed.escalationRequired !== 'boolean') {\n  parseError = 'Invalid schema: escalationRequired must be a boolean';\n  aiParsed = null;\n}\n\nif (aiParsed && aiParsed.sentiment && typeof aiParsed.escalationRequired === 'boolean') {\n  const sentiment = ['POSITIVE', 'NEUTRAL', 'NEGATIVE'].includes(aiParsed.sentiment) ? aiParsed.sentiment : 'NEUTRAL';\n  const category = aiParsed.category || 'General';\n  const urgency = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(aiParsed.urgency) ? aiParsed.urgency : 'LOW';\n  const escalationRequired = aiParsed.escalationRequired || urgency === 'CRITICAL' || urgency === 'HIGH';\n  const escalationReason = aiParsed.escalationReason || (escalationRequired ? 'High urgency customer feedback requires immediate operational follow-up' : null);\n\n  return [{\n    json: {\n      feedbackId: prep.feedbackId,\n      customerId: prep.customerId,\n      workflowRunId: prep.workflowRunId,\n      status: 'SUCCESS',\n      sentiment,\n      category,\n      urgency,\n      escalationRequired,\n      escalationReason,\n      classificationMode: `${aiProvider}_AI`,\n      provider: aiProvider,\n      rawAIOutput: {\n        isFallback: false,\n        classificationMode: `${aiProvider}_AI`,\n        provider: aiProvider,\n        parsed: aiParsed,\n        raw: response\n      }\n    }\n  }];\n}\n\n// Deterministic Fallback if Gemini rate-limits, errors or returns unparseable text\nconst errorMsg = parseError || response.error?.message || (response.promptFeedback?.blockReason ? `Blocked: ${response.promptFeedback.blockReason}` : 'AI provider failed to classify feedback');\nconst text = (prep.normalizedSafeContent || '').toLowerCase();\nlet sentiment = 'NEUTRAL';\nlet category = 'General';\nlet urgency = 'LOW';\nlet escalationRequired = false;\nlet escalationReason = null;\n\nif (text.includes('urgent') || text.includes('broken') || text.includes('timeout') || text.includes('fail') || text.includes('cancel')) {\n  sentiment = 'NEGATIVE';\n  category = 'Product Quality';\n  urgency = 'HIGH';\n  escalationRequired = true;\n  escalationReason = 'Critical operational keywords detected in feedback (Heuristic Fallback)';\n} else if (text.includes('great') || text.includes('excellent') || text.includes('love') || text.includes('thanks')) {\n  sentiment = 'POSITIVE';\n  category = 'Customer Support';\n  urgency = 'LOW';\n  escalationRequired = false;\n}\n\nreturn [{\n  json: {\n    feedbackId: prep.feedbackId,\n    customerId: prep.customerId,\n    workflowRunId: prep.workflowRunId,\n    status: 'FAILED',\n    errorMessage: errorMsg,\n    sentiment,\n    category,\n    urgency,\n    escalationRequired,\n    escalationReason,\n    classificationMode: 'HEURISTIC_FALLBACK',\n    provider: 'FALLBACK_HEURISTIC',\n    rawAIOutput: {\n      isFallback: true,\n      classificationMode: 'HEURISTIC_FALLBACK',\n      provider: 'FALLBACK_HEURISTIC',\n      error: errorMsg,\n      raw: response\n    }\n  }\n}];"
+        "jsCode": "function extractAiText(response) {\n  if (!response || typeof response !== 'object') return '';\n  const providerError = response.error || response.choices?.[0]?.error;\n  if (providerError) {\n    throw new Error(providerError.message || JSON.stringify(providerError));\n  }\n  const openAiContent = response.choices?.[0]?.message?.content;\n  if (typeof openAiContent === 'string') return openAiContent;\n  if (Array.isArray(openAiContent)) {\n    return openAiContent.map((part) =>\n      typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : ''),\n    ).join('');\n  }\n  if (Array.isArray(response.content)) {\n    return response.content\n      .filter((part) => part?.type === 'text' || typeof part?.text === 'string')\n      .map((part) => part.text || '')\n      .join('');\n  }\n  // Backward compatibility for native Gemini GenerateContent responses.\n  return response.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';\n}\n\n// 6. Code: Validate Classification — honest AI evaluation & provenance\nconst response = $input.first().json;\nconst prep = $('Code: Validate Redaction/Normalize Feedback').first().json;\n\nconst configuredProvider = String($env.AI_PROVIDER || '').trim().toLowerCase();\nconst providerAliases = { google: 'gemini', claude: 'anthropic' };\nconst providerKeys = { openrouter: $env.OPENROUTER_API_KEY, openai: $env.OPENAI_API_KEY, gemini: $env.GEMINI_API_KEY, deepseek: $env.DEEPSEEK_API_KEY, anthropic: $env.ANTHROPIC_API_KEY };\nconst configuredProviders = Object.entries(providerKeys).filter(([, value]) => typeof value === 'string' && value.trim()).map(([name]) => name);\nconst aiProvider = (providerAliases[configuredProvider] || configuredProvider || ($env.AI_API_KEY ? 'custom' : configuredProviders.length === 1 ? configuredProviders[0] : 'unknown')).toUpperCase();\nlet aiParsed = null;\nlet parseError = null;\ntry {\n  const rawText = extractAiText(response);\n  if (rawText) {\n    const normalizedText = rawText\n      .replace(/^```(?:json)?\\s*/i, '')\n      .replace(/\\s*```$/i, '')\n      .trim();\n    aiParsed = JSON.parse(normalizedText);\n  } else if (response.error) {\n    parseError = response.error.message || JSON.stringify(response.error);\n  }\n} catch (e) {\n  parseError = e.message || 'Failed to parse AI provider response';\n  aiParsed = null;\n}\n\nif (aiParsed && typeof aiParsed.escalationRequired !== 'boolean') {\n  parseError = 'Invalid schema: escalationRequired must be a boolean';\n  aiParsed = null;\n}\n\nif (aiParsed && aiParsed.sentiment && typeof aiParsed.escalationRequired === 'boolean') {\n  const sentiment = ['POSITIVE', 'NEUTRAL', 'NEGATIVE'].includes(aiParsed.sentiment) ? aiParsed.sentiment : 'NEUTRAL';\n  const category = aiParsed.category || 'General';\n  const urgency = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(aiParsed.urgency) ? aiParsed.urgency : 'LOW';\n  const escalationRequired = aiParsed.escalationRequired || urgency === 'CRITICAL' || urgency === 'HIGH';\n  const escalationReason = aiParsed.escalationReason || (escalationRequired ? 'High urgency customer feedback requires immediate operational follow-up' : null);\n\n  return [{\n    json: {\n      feedbackId: prep.feedbackId,\n      customerId: prep.customerId,\n      workflowRunId: prep.workflowRunId,\n      status: 'SUCCESS',\n      sentiment,\n      category,\n      urgency,\n      escalationRequired,\n      escalationReason,\n      classificationMode: `${aiProvider}_AI`,\n      provider: aiProvider,\n      rawAIOutput: {\n        isFallback: false,\n        classificationMode: `${aiProvider}_AI`,\n        provider: aiProvider,\n        parsed: aiParsed,\n        raw: response\n      }\n    }\n  }];\n}\n\n// Deterministic Fallback if Gemini rate-limits, errors or returns unparseable text\nconst errorMsg = parseError || response.error?.message || (response.promptFeedback?.blockReason ? `Blocked: ${response.promptFeedback.blockReason}` : 'AI provider failed to classify feedback');\nconst text = (prep.normalizedSafeContent || '').toLowerCase();\nlet sentiment = 'NEUTRAL';\nlet category = 'General';\nlet urgency = 'LOW';\nlet escalationRequired = false;\nlet escalationReason = null;\n\nif (text.includes('urgent') || text.includes('broken') || text.includes('timeout') || text.includes('fail') || text.includes('cancel')) {\n  sentiment = 'NEGATIVE';\n  category = 'Product Quality';\n  urgency = 'HIGH';\n  escalationRequired = true;\n  escalationReason = 'Critical operational keywords detected in feedback (Heuristic Fallback)';\n} else if (text.includes('great') || text.includes('excellent') || text.includes('love') || text.includes('thanks')) {\n  sentiment = 'POSITIVE';\n  category = 'Customer Support';\n  urgency = 'LOW';\n  escalationRequired = false;\n}\n\nreturn [{\n  json: {\n    feedbackId: prep.feedbackId,\n    customerId: prep.customerId,\n    workflowRunId: prep.workflowRunId,\n    status: 'FAILED',\n    errorMessage: errorMsg,\n    sentiment,\n    category,\n    urgency,\n    escalationRequired,\n    escalationReason,\n    classificationMode: 'HEURISTIC_FALLBACK',\n    provider: 'FALLBACK_HEURISTIC',\n    rawAIOutput: {\n      isFallback: true,\n      classificationMode: 'HEURISTIC_FALLBACK',\n      provider: 'FALLBACK_HEURISTIC',\n      error: errorMsg,\n      raw: response\n    }\n  }\n}];"
       },
       "id": "node-6-validate-classification",
       "name": "Code: Validate Classification",
@@ -150,7 +150,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/feedback/' + $json.feedbackId + '/callback' }}",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -167,7 +167,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"feedbackId\": \"{{ $json.feedbackId }}\",\n  \"workflowRunId\": \"{{ $json.workflowRunId }}\",\n  \"status\": \"{{ $json.status }}\",\n  \"sentiment\": \"{{ $json.sentiment }}\",\n  \"category\": \"{{ $json.category }}\",\n  \"urgency\": \"{{ $json.urgency }}\",\n  \"escalationRequired\": {{ $json.escalationRequired }},\n  \"classificationMode\": \"{{ $json.classificationMode }}\",\n  \"provider\": \"{{ $json.provider }}\",\n  \"rawAIOutput\": {{ JSON.stringify($json.rawAIOutput) }},\n  \"errorMessage\": {{ JSON.stringify($json.errorMessage || undefined) }}\n}",
+        "jsonBody": "={{ JSON.stringify({ feedbackId: $('Code: Determine Priority/SLA').item.json.feedbackId, workflowRunId: $('Code: Determine Priority/SLA').item.json.workflowRunId, status: $('Code: Determine Priority/SLA').item.json.status, sentiment: $('Code: Determine Priority/SLA').item.json.sentiment, category: $('Code: Determine Priority/SLA').item.json.category, urgency: $('Code: Determine Priority/SLA').item.json.urgency, escalationRequired: $('Code: Determine Priority/SLA').item.json.escalationRequired, classificationMode: $('Code: Determine Priority/SLA').item.json.classificationMode, provider: $('Code: Determine Priority/SLA').item.json.provider, rawAIOutput: $('Code: Determine Priority/SLA').item.json.rawAIOutput, ...($('Code: Determine Priority/SLA').item.json.errorMessage ? { errorMessage: $('Code: Determine Priority/SLA').item.json.errorMessage } : {}) }) }}",
         "options": {
           "timeout": 10000
         }
@@ -178,7 +178,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        1640,
+        2080,
         300
       ]
     },
@@ -198,7 +198,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        1860,
+        1640,
         300
       ]
     },
@@ -221,18 +221,18 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"customerId\": \"{{ $('Code: Determine Priority/SLA').item.json.customerId }}\",\n  \"taskType\": \"FEEDBACK_ESCALATION\",\n  \"title\": \"Urgent Customer Feedback: {{ $('Code: Determine Priority/SLA').item.json.category }}\",\n  \"description\": \"{{ $('Code: Determine Priority/SLA').item.json.escalationReason || 'Customer feedback escalated' }}\",\n  \"priority\": \"{{ $('Code: Determine Priority/SLA').item.json.taskPriority }}\",\n  \"idempotencyKey\": \"{{ $('Code: Determine Priority/SLA').item.json.idempotencyKey }}\",\n  \"sourceEntityType\": \"CUSTOMER_FEEDBACK\",\n  \"sourceEntityId\": \"{{ $('Code: Determine Priority/SLA').item.json.feedbackId }}\",\n  \"customerFeedbackId\": \"{{ $('Code: Determine Priority/SLA').item.json.feedbackId }}\",\n  \"dueAt\": \"{{ $('Code: Determine Priority/SLA').item.json.dueAt }}\"\n}",
+        "jsonBody": "={{ JSON.stringify({ customerId: $('Code: Determine Priority/SLA').item.json.customerId, taskType: 'FEEDBACK_ESCALATION', title: 'Urgent Customer Feedback: ' + $('Code: Determine Priority/SLA').item.json.category, description: $('Code: Determine Priority/SLA').item.json.escalationReason || 'Customer feedback escalated', priority: $('Code: Determine Priority/SLA').item.json.taskPriority, idempotencyKey: $('Code: Determine Priority/SLA').item.json.idempotencyKey, sourceEntityType: 'CUSTOMER_FEEDBACK', sourceEntityId: $('Code: Determine Priority/SLA').item.json.feedbackId, customerFeedbackId: $('Code: Determine Priority/SLA').item.json.feedbackId, dueAt: $('Code: Determine Priority/SLA').item.json.dueAt }) }}",
         "options": {
           "timeout": 10000
         }
       },
-      "onError": "continueRegularOutput",
+      "onError": "stopWorkflow",
       "id": "node-10-ensure-customertask",
       "name": "HTTP Request: Ensure CustomerTask",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        2080,
+        1860,
         200
       ]
     },
@@ -255,7 +255,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"userId\": {{ JSON.stringify($('HTTP Request: Get Customer Context').item.json.createdBy || $('Code: Validate Feedback Input').item.json.createdBy) }},\n  \"type\": \"CUSTOMER_FEEDBACK_PROCESSED\",\n  \"title\": \"Customer Feedback Classified\",\n  \"message\": \"Feedback has been classified as {{ $('Code: Determine Priority/SLA').item.json.sentiment }} ({{ $('Code: Determine Priority/SLA').item.json.category }}).\",\n  \"severity\": \"{{ $('Code: Determine Priority/SLA').item.json.escalationRequired ? 'HIGH' : 'INFO' }}\",\n  \"customerId\": \"{{ $('Code: Determine Priority/SLA').item.json.customerId }}\"\n}",
+        "jsonBody": "={{ JSON.stringify({ userId: $('HTTP Request: Get Customer Context').item.json.createdBy || $('Code: Validate Feedback Input').item.json.createdBy || null, type: 'CUSTOMER_FEEDBACK_PROCESSED', title: 'Customer Feedback Classified', message: 'Feedback has been classified as ' + $('Code: Determine Priority/SLA').item.json.sentiment + ' (' + $('Code: Determine Priority/SLA').item.json.category + ').', severity: $('Code: Determine Priority/SLA').item.json.escalationRequired ? 'HIGH' : 'INFO', customerId: $('Code: Determine Priority/SLA').item.json.customerId }) }}",
         "options": {
           "timeout": 10000
         }
@@ -362,17 +362,6 @@
       "main": [
         [
           {
-            "node": "HTTP Request: Save Feedback",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request: Save Feedback": {
-      "main": [
-        [
-          {
             "node": "IF: Escalation Required",
             "type": "main",
             "index": 0
@@ -391,7 +380,7 @@
         ],
         [
           {
-            "node": "HTTP Request: Backend Acknowledge/Notify",
+            "node": "HTTP Request: Save Feedback",
             "type": "main",
             "index": 0
           }
@@ -399,6 +388,17 @@
       ]
     },
     "HTTP Request: Ensure CustomerTask": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request: Save Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request: Save Feedback": {
       "main": [
         [
           {
