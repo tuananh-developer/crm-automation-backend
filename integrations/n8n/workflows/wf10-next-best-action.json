@@ -108,7 +108,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/claim-and-entity-context' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/claim-and-entity-context' }}",
         "options": {
           "timeout": 20000
         },
@@ -166,7 +166,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/intelligence-context?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/intelligence-context?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId }}",
         "options": {
           "timeout": 20000
         },
@@ -201,7 +201,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/interactions?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/interactions?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId }}",
         "options": {
           "timeout": 20000
         },
@@ -236,7 +236,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/follow-up-segment-context?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId + '&n8nExecutionId=' + encodeURIComponent($node['Code: Validate Entity Reference'].json.n8nExecutionId) }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/follow-up-segment-context?entityType=' + $node['Code: Validate Entity Reference'].json.entityType + '&entityId=' + $node['Code: Validate Entity Reference'].json.entityId + '&workflowRunId=' + $node['Code: Validate Entity Reference'].json.workflowRunId + '&n8nExecutionId=' + encodeURIComponent($node['Code: Validate Entity Reference'].json.n8nExecutionId) }}",
         "options": {
           "timeout": 20000
         },
@@ -343,7 +343,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/callback' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/callback' }}",
         "options": {
           "timeout": 20000
         },
@@ -418,7 +418,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/next-best-actions/review' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/next-best-actions/review' }}",
         "options": {
           "timeout": 15000
         },
