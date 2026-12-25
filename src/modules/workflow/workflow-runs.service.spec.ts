@@ -68,7 +68,7 @@ describe('WorkflowRunsService', () => {
 
     expect(repository.findOne).toHaveBeenCalledWith({
       where: { id: run.id },
-      relations: { lead: true },
+      relations: { lead: true, customer: { convertedLeads: true } },
     });
     expect(result).toEqual({
       id: run.id,
