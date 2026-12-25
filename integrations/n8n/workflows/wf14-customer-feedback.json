@@ -53,7 +53,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $json.customerId + '/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/customers/' + $json.customerId + '/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -150,7 +150,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/callback' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -204,7 +204,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/customer-tasks' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/customer-tasks' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -238,7 +238,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/notifications/internal/create' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -272,7 +272,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/feedback/' + $('Code: Determine Priority/SLA').item.json.feedbackId + '/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
