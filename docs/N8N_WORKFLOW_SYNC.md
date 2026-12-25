@@ -52,25 +52,18 @@ that has been exposed.
 Configure AI in the repository-root `.env`, not in `.env.n8n`:
 
 ```dotenv
-AI_PROVIDER=openrouter
-AI_API_FORMAT=
-AI_BASE_URL=
-AI_MODEL=provider/model-id
-OPENROUTER_API_KEY=your-key
-# Optional additional keys:
-OPENAI_API_KEY=
-GEMINI_API_KEY=
-DEEPSEEK_API_KEY=
-ANTHROPIC_API_KEY=
+AI_PROVIDER=gemini
+AI_MODEL=gemini-3.8-flash
+AI_API_KEY=your-gemini-api-key
 ```
 
-Set exactly one provider key to allow automatic provider detection, or set
-`AI_PROVIDER` explicitly when multiple keys are present. For a custom
-OpenAI-compatible provider, set `AI_PROVIDER=custom`, `AI_BASE_URL`,
-`AI_MODEL`, and `AI_API_KEY`. Set `AI_API_FORMAT=anthropic` for the
-Anthropic Messages protocol; leave it blank to infer the format from
-`AI_PROVIDER`. Other providers and gateways work when they implement either
-OpenAI-compatible Chat Completions or Anthropic Messages.
+Set one explicit provider and model, then put that provider's credential in the
+single `AI_API_KEY` variable. Supported providers are Gemini, OpenRouter,
+OpenAI, DeepSeek and Anthropic. The workflow selects the matching endpoint,
+authentication header and request format from `AI_PROVIDER`; do not set
+`AI_API_FORMAT`, `AI_BASE_URL`, or provider-specific key variables. No local
+OpenAI SDK or credential is required; n8n sends the HTTP request directly.
+
 
 Use `./scripts/compose.sh` for local Docker Compose operations. The wrapper
 passes `--env-file .env --env-file .env.n8n` explicitly, so the second file
