@@ -272,6 +272,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
     const validateNode = workflow.nodes.find(
       (node) => node.name === 'Code: Validate Draft',
     );
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- Execute the exported n8n Code node in this structural regression test.
     const fn = new Function('$json', '$node', '$env', validateNode?.parameters?.jsCode ?? '') as (
       $json: Record<string, unknown>,
       $node: Record<string, { json: Record<string, unknown> }>,
