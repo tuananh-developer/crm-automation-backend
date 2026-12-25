@@ -29,6 +29,7 @@ import {
   CreateContractDto,
   SaveRenewalDraftDto,
   UpdateContractDto,
+  UpdateRenewalDraftDto,
 } from './dto/renewal.dto.js';
 
 @ApiTags('Customer Contracts & Renewal')
@@ -160,6 +161,21 @@ export class CustomerContractsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.renewalService.getDraft(attemptId, actor);
+  }
+
+  @Patch('renewal-attempts/:attemptId')
+  @ApiOperation({
+    summary: 'Edit a renewal email draft and require fresh audited approval',
+  })
+  @ApiParam({ name: 'attemptId', format: 'uuid' })
+  @ApiBody({ type: UpdateRenewalDraftDto })
+  @ApiResponse({ status: 200, description: 'Draft updated and approval reset' })
+  updateRenewalAttempt(
+    @Param('attemptId', ParseUUIDPipe) attemptId: string,
+    @Body() dto: UpdateRenewalDraftDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.renewalService.updateDraft(attemptId, dto, actor);
   }
 
   @Post('renewal-attempts/:attemptId/approve')
