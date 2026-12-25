@@ -104,7 +104,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/leads/' + $json.leadId + '?workflowRunId=' + $json.workflowRunId }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/leads/' + $json.leadId + '?workflowRunId=' + $json.workflowRunId }}",
         "options": {
           "timeout": 15000
         },
@@ -137,7 +137,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/leads/' + $node['Code: Validate Event'].json.leadId + '/interactions?workflowRunId=' + $node['Code: Validate Event'].json.workflowRunId + '&limit=20' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/leads/' + $node['Code: Validate Event'].json.leadId + '/interactions?workflowRunId=' + $node['Code: Validate Event'].json.workflowRunId + '&limit=20' }}",
         "options": {
           "timeout": 15000
         },
@@ -256,7 +256,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/lead-qualification/callback' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/lead-qualification/callback' }}",
         "options": {
           "timeout": 20000
         },
@@ -329,7 +329,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/lead-qualification/notify-reviewer' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/lead-qualification/notify-reviewer' }}",
         "options": {
           "timeout": 15000
         },
