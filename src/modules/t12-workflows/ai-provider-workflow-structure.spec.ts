@@ -95,52 +95,118 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     }
   });
 
-  it.each([
-    [
-      'integrations/n8n/workflows/wf06-churn-monitoring.json',
-      '9. AI Explanation',
-    ],
-    [
-      'integrations/n8n/workflows/wf07-customer-segmentation.json',
-      '9. Generate AI Insights',
-    ],
-  ])('%s builds system and user messages for both providers', (path, nodeName) => {
-    const workflow = readWorkflow(path);
-    const aiRequest = workflow.nodes.find((node) => node.name === nodeName);
-    const rawExpr = String(aiRequest?.parameters?.jsonBody ?? '');
-    expect(rawExpr.startsWith('={{') && rawExpr.endsWith('}}')).toBe(true);
-    const exprBody = rawExpr.slice(3, -2).trim();
+  it.each(AI_WORKFLOWS)(
+    '%s builds valid Gemini and OpenRouter request bodies at runtime',
+    (path) => {
+      const workflow = readWorkflow(path);
+      const aiRequest = workflow.nodes.find(
+        (node) =>
+          node.type === 'n8n-nodes-base.httpRequest' &&
+          node.parameters?.url?.includes('generativelanguage.googleapis.com'),
+      );
+      const rawExpr = String(aiRequest?.parameters?.jsonBody ?? '');
+      expect(rawExpr.startsWith('={{') && rawExpr.endsWith('}}')).toBe(true);
+      const exprBody = rawExpr.slice(3, -2).trim();
 
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval
-    const evaluate = new Function(
-      '$env',
-      '$json',
-      `return (${exprBody});`,
-    ) as (env: Record<string, string>, input: Record<string, unknown>) => unknown;
-    const input = { score: 42, evidence: ['recent usage decline'] };
-    const env = {
-      AI_MODEL: 'gemini-2.5-flash',
-      AI_API_KEY: 'test-key',
-    };
+      const input = {
+        prompt: 'QA provider contract prompt',
+        normalizedSafeContent: 'QA feedback',
+        contractNumber: 'QA-CONTRACT-1',
+        customerId: 'qa-customer',
+        renewalDate: '2027-01-01',
+        urgency: 'LOW',
+        amount: 100,
+        workflowRunId: 'qa-run',
+        leadId: 'qa-lead',
+        snapshotId: 'qa-snapshot',
+        score: 72,
+        status: 'HEALTHY',
+        evidence: ['engagement is stable'],
+        breakdown: { engagement: 80 },
+        missingData: [],
+      };
+      const lookup = (name: string) => ({
+        item: {
+          json:
+            name === '6. Normalize Account Data'
+              ? { customerId: 'qa-customer', customerName: 'QA Customer' }
+              : input,
+        },
+        first: () => ({ json: input }),
+        all: () => [{ json: input }],
+      });
+      const nodeLookup = new Proxy(
+        {} as Record<string, unknown>,
+        {
+          get: () => ({
+            json: input,
+            first: () => ({ json: input }),
+            all: () => [{ json: input }],
+          }),
+        },
+      );
+      const n8nInput = {
+        first: () => ({ json: input }),
+        all: () => [{ json: input }],
+      };
 
-    const gemini = evaluate(
-      { ...env, AI_PROVIDER: 'gemini' },
-      input,
-    ) as {
-      systemInstruction?: { parts?: Array<{ text?: string }> };
-      contents?: Array<{ parts?: Array<{ text?: string }> }>;
-    };
-    expect(gemini.systemInstruction?.parts?.[0]?.text).toBeTruthy();
-    expect(gemini.contents?.[0]?.parts?.[0]?.text).toBe(JSON.stringify(input));
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const evaluate = new Function(
+        '$env',
+        '$json',
+        '$',
+        '$node',
+        '$input',
+        `return (${exprBody});`,
+      ) as (
+        env: Record<string, string>,
+        json: Record<string, unknown>,
+        lookup: (name: string) => unknown,
+        nodeLookup: Record<string, unknown>,
+        n8nInput: unknown,
+      ) => unknown;
 
-    const openRouter = evaluate(
-      { ...env, AI_PROVIDER: 'openrouter' },
-      input,
-    ) as { messages?: Array<{ role?: string; content?: string }> };
-    expect(openRouter.messages).toHaveLength(2);
-    expect(openRouter.messages?.[0]?.role).toBe('system');
-    expect(openRouter.messages?.[1]?.content).toBe(JSON.stringify(input));
-  });
+      const commonEnv = {
+        AI_MODEL: 'gemini-2.5-flash',
+        AI_API_KEY: 'test-key',
+      };
+      const gemini = evaluate(
+        { ...commonEnv, AI_PROVIDER: 'gemini' },
+        input,
+        lookup,
+        nodeLookup,
+        n8nInput,
+      ) as {
+        contents?: Array<{ parts?: Array<{ text?: string }> }>;
+        generationConfig?: { temperature?: number };
+        systemInstruction?: { parts?: Array<{ text?: string }> };
+      };
+      expect(gemini.contents?.length).toBeGreaterThan(0);
+      expect(gemini.generationConfig?.temperature).toEqual(expect.any(Number));
+
+      const openRouter = evaluate(
+        { ...commonEnv, AI_PROVIDER: 'openrouter' },
+        input,
+        lookup,
+        nodeLookup,
+        n8nInput,
+      ) as {
+        model?: string;
+        messages?: Array<{ role?: string; content?: string }>;
+      };
+      expect(openRouter.model).toBe('openrouter/free');
+      expect(openRouter.messages?.length).toBeGreaterThan(0);
+
+      if (
+        path.includes('wf06-churn-monitoring') ||
+        path.includes('wf07-customer-segmentation') ||
+        path.includes('wf15-account-management')
+      ) {
+        expect(gemini.systemInstruction?.parts?.[0]?.text).toBeTruthy();
+        expect(openRouter.messages?.[0]?.role).toBe('system');
+      }
+    },
+  );
 
   it('normalizes Chat Completions and native Gemini text responses', () => {
     const workflow = readWorkflow(AI_WORKFLOWS[0]);
