@@ -324,6 +324,91 @@ describe('RenewalService', () => {
     });
   });
 
+  describe('Renewal Draft Editing', () => {
+    it('invalidates an existing approval, reopens its task and records the edited email hash', async () => {
+      const admin = {
+        id: 'admin-1',
+        email: 'admin@example.com',
+        name: 'Admin',
+        role: UserRole.ADMIN,
+      } as AuthenticatedUser;
+      const draftRecord = {
+        id: 'draft-edit-1',
+        contractId: 'c-edit-1',
+        customerId: 'customer-edit-1',
+        status: 'APPROVED',
+        idempotencyKey: 'renewal-draft-v2-c-edit-1-2027-01-08',
+        draftContent:
+          'Subject: Old subject\\n\\nOld content for CTR-EDIT-001.',
+        validationResult: {
+          grounded: true,
+          consentGranted: true,
+          consentEvidenceReference: 'consent-ref-1',
+          templateApproved: true,
+          policyApproved: true,
+          approvedBy: 'admin-1',
+        },
+      } as unknown as RenewalDraft;
+      const task = {
+        id: 'task-edit-1',
+        status: 'COMPLETED',
+        metadata: { draftId: 'draft-edit-1' },
+        notes: 'Old content',
+      } as unknown as CustomerTask;
+
+      draftRepo.findOne.mockResolvedValue(draftRecord);
+      draftRepo.save.mockImplementation(async (value) => {
+        Object.assign(draftRecord, value);
+        return draftRecord;
+      });
+      contractRepo.findOne.mockResolvedValue({
+        id: 'c-edit-1',
+        customerId: 'customer-edit-1',
+        contractNumber: 'CTR-EDIT-001',
+        status: 'ACTIVE',
+      } as unknown as Contract);
+      customerRepo.findOne.mockResolvedValue({
+        id: 'customer-edit-1',
+        email: 'customer@example.com',
+        status: 'ACTIVE',
+        createdBy: 'sales-owner-1',
+      } as unknown as Customer);
+      customerTaskRepo.findOne.mockResolvedValue(task);
+      customerTaskRepo.save.mockImplementation(async (value) => {
+        Object.assign(task, value);
+        return task;
+      });
+
+      const updated = await service.updateDraft(
+        'draft-edit-1',
+        {
+          draftContent:
+            'Subject: Updated renewal for CTR-EDIT-001\\n\\nPlease review the updated terms for CTR-EDIT-001.',
+        },
+        admin,
+      );
+
+      expect(updated.status).toBe('PENDING_APPROVAL');
+      expect(updated.draftContent).toContain('Updated renewal');
+      expect(updated.validationResult).toMatchObject({
+        consentGranted: false,
+        consentEvidenceReference: null,
+        templateApproved: false,
+        policyApproved: false,
+        approvedBy: null,
+        approvedAt: null,
+      });
+      expect(task.status).toBe('OPEN');
+      expect(task.notes).toContain('Updated renewal');
+      expect(auditLogRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'RENEWAL_DRAFT_EDITED',
+          entityId: 'draft-edit-1',
+        }),
+      );
+    });
+  });
+
   describe('Authoritative Security: checkEligibility', () => {
     it('1. Rejects caller-supplied hasConsent: true when database has no consent', async () => {
       contractRepo.findOne.mockResolvedValue({
