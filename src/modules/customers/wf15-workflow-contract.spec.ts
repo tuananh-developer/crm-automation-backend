@@ -504,6 +504,8 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node8?.parameters?.jsonBody).toContain('AI_PROVIDER');
     expect(node8?.parameters?.jsonBody).toContain('AI_MODEL');
     expect(node8?.parameters?.jsonBody).toContain('recommendedActions');
+    expect(node8?.parameters?.jsonBody).toContain("role: 'system'");
+    expect(node8?.parameters?.jsonBody).toContain('content: systemPrompt');
 
     const node9 = wf.nodes.find((n) => n.name === '9. Parse AI Output & Validate Actions');
     expect(node9?.parameters?.jsCode).toContain('response.choices?.[0]?.message?.content');
