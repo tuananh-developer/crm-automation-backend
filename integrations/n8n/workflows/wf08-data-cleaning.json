@@ -321,7 +321,7 @@
           "conditions": [
             {
               "id": "e5414e43-b9c5-4668-ab1d-6804e5136eb7",
-              "leftValue": "={{ $json.manualReviewNeeded }}",
+              "leftValue": "={{ $node['Code: Validate Findings and Safety Flags'].json.manualReviewNeeded }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -382,7 +382,7 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
-      "notes": "PROVISIONAL API CONTRACT: endpoint is not listed in current API contract and must be implemented before activation. It must be idempotent and must not apply Lead changes.",
+      "notes": "Calls the implemented idempotent backend endpoint after scan findings have been persisted. The backend creates at most one in-app reviewer notification for the requesting user; it never applies Lead changes.",
       "notesInFlow": true
     }
   ],
@@ -521,5 +521,5 @@
     "templateCredsSetupCompleted": false
   },
   "tags": [],
-  "description": "Owner: Tuấn Anh. Related Use Case: UC10. Exactly 12 functional nodes. AI proposes findings only; NestJS owns apply transaction and audit. One node (Backend Notify Reviewer) requires contract implementation before runtime."
+  "description": "Owner: Tuấn Anh. Related Use Case: UC10. Exactly 12 functional nodes. AI proposes findings only; NestJS owns apply transaction, audit, and idempotent reviewer notification."
 }
