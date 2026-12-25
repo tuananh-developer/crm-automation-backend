@@ -1084,7 +1084,6 @@ export class CustomersService {
         .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
-        claude: 'anthropic',
       };
       const aiProvider = configuredProvider
         ? providerAliases[configuredProvider] || configuredProvider
