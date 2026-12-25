@@ -122,7 +122,7 @@ that definition. Resolve the duplicate names in n8n first, then rerun the sync.
 
 ## 4. Important boundary
 
-All workflow definitions call the backend through the Docker Compose service DNS name `http://backend:3000` (API prefix `/api/v1`). No backend URL environment variable is required in n8n. This address is intended for workflows running inside the project's Docker Compose network.
+All workflow definitions read the backend origin only from the required `BACKEND_INTERNAL_URL` environment variable. There is no fallback URL in workflow JSON. Set it in local `.env.n8n` for local Compose and in `deploy/.env.production` for production; Compose passes that value into the n8n container. Keep the origin value and credentials out of workflow exports.
 
 This synchronizes workflow definitions, not external services. RabbitMQ queues
 and bindings are provisioned separately by the Docker Compose RabbitMQ
