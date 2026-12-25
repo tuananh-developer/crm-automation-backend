@@ -84,6 +84,7 @@ services:
       DB_TYPE: sqlite
       DB_SQLITE_POOL_SIZE: 2
       N8N_API_KEY: ${N8N_API_KEY:?Set N8N_API_KEY}
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:?Set BACKEND_INTERNAL_URL in deploy/.env.production}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET}
       AI_PROVIDER: ${AI_PROVIDER:-}
       AI_API_FORMAT: ${AI_API_FORMAT:-}
@@ -147,7 +148,6 @@ services:
       DB_SSL: "false"
       POSTGRES_ADMIN_PASSWORD: ""
       FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL to the Vercel production URL}
-      BACKEND_INTERNAL_URL: http://backend:3000
       N8N_BASE_URL: http://n8n:5678
       N8N_WEBHOOK_BASE_URL: http://n8n:5678/webhook
     depends_on:
