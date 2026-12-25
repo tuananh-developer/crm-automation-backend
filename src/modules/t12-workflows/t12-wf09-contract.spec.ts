@@ -167,7 +167,7 @@ describe('WF09 - Workflow & Contract Verification', () => {
       expect(parseNode?.parameters?.jsCode).not.toContain('evaluatedAt');
     });
 
-    it('omits sampling parameters from Anthropic Messages payload while keeping temperature for OpenAI-compatible providers', () => {
+    it('sends Gemini and OpenRouter with the shared Chat Completions request shape', () => {
       const aiNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: AI Summarizer',
       );
@@ -179,41 +179,38 @@ describe('WF09 - Workflow & Contract Verification', () => {
       // eslint-disable-next-line @typescript-eslint/no-implied-eval
       const evalBody = new Function('$env', '$json', `return (${exprBody});`);
 
-      const anthropicPayload = evalBody(
+      const geminiPayload = evalBody(
         {
-          AI_PROVIDER: 'anthropic',
-          AI_MODEL: 'claude-sonnet-4-7',
-          ANTHROPIC_API_KEY: 'test-anthropic-key',
-          ANTHROPIC_VERSION: '2026-10-21',
-          AI_TEMPERATURE: '0.2',
-          AI_MAX_TOKENS: '2048',
+          AI_PROVIDER: 'gemini',
+          AI_MODEL: 'gemini-2.5-flash',
+          AI_API_KEY: 'test-gemini-key',
         },
         { prompt: 'Summarize conversation.' },
+      )
       ) as Record<string, unknown>;
 
-      expect(anthropicPayload).toEqual({
-        model: 'claude-sonnet-4-7',
-        max_tokens: 2048,
-        messages: [{ role: 'user', content: 'Summarize conversation.' }],
-      });
-      expect(anthropicPayload).not.toHaveProperty('temperature');
-      expect(anthropicPayload).not.toHaveProperty('top_p');
-      expect(anthropicPayload).not.toHaveProperty('top_k');
-
-      const openAiCompatPayload = evalBody(
-        {
-          AI_PROVIDER: 'deepseek',
-          AI_MODEL: 'deepseek-chat',
-          DEEPSEEK_API_KEY: 'test-deepseek-key',
-        },
-        { prompt: 'Summarize conversation.' },
-      ) as Record<string, unknown>;
-
-      expect(openAiCompatPayload).toEqual({
-        model: 'deepseek-chat',
+      expect(geminiPayload).toEqual({
+        model: 'gemini-2.5-flash',
         messages: [{ role: 'user', content: 'Summarize conversation.' }],
         temperature: 0.2,
       });
+
+      const openRouterPayload = evalBody(
+        {
+          AI_PROVIDER: 'openrouter',
+          AI_MODEL: 'openrouter/free',
+          AI_API_KEY: 'test-openrouter-key',
+        },
+        { prompt: 'Summarize conversation.' },
+      )
+      ) as Record<string, unknown>;
+
+      expect(openRouterPayload).toEqual({
+        model: 'openrouter/free',
+        messages: [{ role: 'user', content: 'Summarize conversation.' }],
+        temperature: 0.2,
+      });
+
     });
   });
 });
