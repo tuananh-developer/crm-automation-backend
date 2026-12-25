@@ -277,7 +277,7 @@
     },
     {
       "parameters": {
-        "url": "={{ (() => {\n  const provider = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const model = String($env.AI_MODEL || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in deploy/.env.production.');\n  if (provider === 'gemini') return 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';\n  if (provider === 'openrouter') return 'https://openrouter.ai/api/v1/chat/completions';\n  throw new Error('AI_PROVIDER must be gemini or openrouter.');\n})() }}",
+        "url": "={{ (() => { const provider=String($env.AI_PROVIDER||'').trim().toLowerCase(); const model=String($env.AI_MODEL||'').trim(); if(!model) throw new Error('Set AI_MODEL in deploy/.env.production.'); if(provider==='gemini') return 'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent'; if(provider==='openrouter') return 'https://openrouter.ai/api/v1/chat/completions'; throw new Error('AI_PROVIDER must be gemini or openrouter.'); })() }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -288,21 +288,21 @@
             },
             {
               "name": "Authorization",
-              "value": "={{ (() => {\n  const provider = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const key = String($env.AI_API_KEY || '').trim();\n  if (!key) throw new Error('Set AI_API_KEY in deploy/.env.production.');\n  return provider === 'openrouter' ? 'Bearer ' + key : '';\n})() }}"
+              "value": "={{ (() => { const provider=String($env.AI_PROVIDER||'').trim().toLowerCase(); const key=String($env.AI_API_KEY||'').trim(); if(!key) throw new Error('Set AI_API_KEY in deploy/.env.production.'); return provider==='openrouter' ? 'Bearer '+key : ''; })() }}"
             },
             {
               "name": "x-goog-api-key",
-              "value": "={{ String($env.AI_PROVIDER || '').trim().toLowerCase() === 'gemini' ? String($env.AI_API_KEY || '').trim() : '' }}"
+              "value": "={{ String($env.AI_PROVIDER||'').trim().toLowerCase()==='gemini' ? String($env.AI_API_KEY||'').trim() : '' }}"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{  (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini' };\n  const provider = aliases[configured] || configured;\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n    const messages = [{ role: 'user', content: prompt }];\n  const temperature = 0.2;\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  if (provider === 'openrouter') return { model, messages, temperature };\n  const systemMessage = messages.find((message) => message.role === 'system');\n  const contents = messages\n    .filter((message) => message.role !== 'system')\n    .map((message) => ({\n      role: message.role === 'assistant' ? 'model' : 'user',\n      parts: [{ text: typeof message.content === 'string' ? message.content : JSON.stringify(message.content) }]\n    }));\n  const geminiPayload = { contents, generationConfig: { temperature } };\n  if (systemMessage) geminiPayload.systemInstruction = { parts: [{ text: systemMessage.content }] };\n  return geminiPayload;\n})()  }}",
+        "jsonBody": "={{   (() => {\n  const configured = String($env.AI_PROVIDER || '').trim().toLowerCase();\n  const aliases = { google: 'gemini' };\n  const provider = aliases[configured] || configured;\n  if (!provider) throw new Error('Set AI_PROVIDER in .env; multiple API keys are configured.');\n  const model = String($env.AI_MODEL || '').trim();\n  if (!model) throw new Error('Set AI_MODEL in .env for AI_PROVIDER=\"' + provider + '\".');\n  const prompt = $json.prompt;\n  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('AI prompt is empty.');\n    const messages = [{ role: 'user', content: prompt }];\n  const temperature = 0.2;\n  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error('AI_TEMPERATURE must be between 0 and 2.');\n  if (provider === 'openrouter') if (provider === 'openrouter') return { model, messages, temperature };\n  const systemMessage = messages.find((message) => message.role === 'system');\n  const contents = messages.filter((message) => message.role !== 'system').map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: typeof message.content === 'string' ? message.content : JSON.stringify(message.content) }] }));\n  const geminiPayload = { contents, generationConfig: { temperature } };\n  if (systemMessage) geminiPayload.systemInstruction = { parts: [{ text: systemMessage.content }] };\n  return geminiPayload;\n  const systemMessage = messages.find((message) => message.role === 'system');\n  const contents = messages\n    .filter((message) => message.role !== 'system')\n    .map((message) => ({\n      role: message.role === 'assistant' ? 'model' : 'user',\n      parts: [{ text: typeof message.content === 'string' ? message.content : JSON.stringify(message.content) }]\n    }));\n  const geminiPayload = { contents, generationConfig: { temperature } };\n  if (systemMessage) geminiPayload.systemInstruction = { parts: [{ text: systemMessage.content }] };\n  return geminiPayload;\n})()   }}",
         "options": {
           "timeout": 90000
         },
-        "notes": "Provider routing is explicit: Gemini uses the native generateContent API with x-goog-api-key; OpenRouter uses Chat Completions with Bearer authentication. Both read AI_PROVIDER, AI_MODEL and AI_API_KEY from the environment.",
+        "notes": "Gemini uses native generateContent with x-goog-api-key. OpenRouter uses Chat Completions with Bearer authentication. Both use AI_PROVIDER, AI_MODEL and AI_API_KEY.",
         "notesInFlow": true
       },
       "onError": "continueRegularOutput",
