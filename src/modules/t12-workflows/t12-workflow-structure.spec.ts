@@ -527,6 +527,36 @@ describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
     expect(parser).not.toMatch(/status\\s*:/);
   });
 
+  it('normalizes WF11 action-item due dates to ISO 8601 and leaves invalid values unset', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
+    );
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+    const start = parser.indexOf('function normalizeDueDate(value)');
+    const end = parser.indexOf('const attendees = new Set(p.attendeeIds);');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+
+    const createNormalizer = compileFunction(
+      parser.slice(start, end) + '\nreturn normalizeDueDate;',
+    ) as unknown as () => (value: unknown) => string | null;
+    const normalizeDueDate = createNormalizer();
+
+    expect(normalizeDueDate('2027-01-05')).toBe('2027-01-05T00:00:00.000Z');
+    expect(normalizeDueDate('Jan 5, 2027')).toBe('2027-01-05T00:00:00.000Z');
+    expect(normalizeDueDate('5 January 2027')).toBe('2027-01-05T00:00:00.000Z');
+    expect(normalizeDueDate('2027-01-05T09:30:00+07:00')).toBe(
+      '2027-01-05T02:30:00.000Z',
+    );
+    expect(normalizeDueDate('2027-02-30')).toBeNull();
+    expect(normalizeDueDate('next Friday')).toBeNull();
+    expect(parser).toContain('manual confirmation required');
+    expect(parser).toContain('date-only ISO 8601 string in YYYY-MM-DD format');
+    expect(() => compileFunction(parser)).not.toThrow();
+  });
+
   it('uses n8n execution metadata in every WF11 backend callback', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/wf11-sales-meeting.json',
