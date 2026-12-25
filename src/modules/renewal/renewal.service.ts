@@ -364,11 +364,33 @@ export class RenewalService {
         ? data.validationResult
         : {};
 
-    // Strip any caller-forged consentGranted, templateApproved, policyApproved, approvedBy
+    // Re-check the AI-cited amount against the authoritative contract row.
+    // The model and workflow are not trusted to assert the contract value.
+    const sourceAmount =
+      contract.amount === null || contract.amount === undefined
+        ? null
+        : Number(contract.amount);
+    const citedAmountRaw = rawValidation.citedAmount;
+    const citedAmount =
+      citedAmountRaw === null || citedAmountRaw === undefined
+        ? null
+        : Number(citedAmountRaw);
+    const amountMatches =
+      sourceAmount === null
+        ? citedAmount === null
+        : citedAmount !== null &&
+        Number.isFinite(citedAmount) &&
+        Math.abs(citedAmount - sourceAmount) < 0.005;
+
+    // Strip caller-forged consent/template/policy/approval flags. Grounding is
+    // fail-closed and requires both workflow grounding and amount verification.
     const sanitizedValidationResult: Record<string, unknown> = {
-      grounded: Boolean(rawValidation.grounded ?? true),
+      grounded: rawValidation.grounded === true && amountMatches,
       sourceContractId: data.contractId,
       sourceCustomerId: data.customerId,
+      sourceAmount,
+      citedAmount: Number.isFinite(citedAmount) ? citedAmount : null,
+      amountMatches,
       consentGranted: false,
       templateApproved: false,
       policyApproved: false,

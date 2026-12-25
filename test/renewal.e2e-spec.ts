@@ -186,6 +186,7 @@ describe('Renewal Management Module (e2e)', () => {
         idempotencyKey,
         validationResult: {
           grounded: true,
+          citedAmount: 50000,
           consentGranted: false,
           templateApproved: false,
           policyApproved: false,
