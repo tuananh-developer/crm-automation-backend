@@ -380,8 +380,8 @@ export class RenewalService {
       sourceAmount === null
         ? citedAmount === null
         : citedAmount !== null &&
-        Number.isFinite(citedAmount) &&
-        Math.abs(citedAmount - sourceAmount) < 0.005;
+          Number.isFinite(citedAmount) &&
+          Math.abs(citedAmount - sourceAmount) < 0.005;
 
     // Strip caller-forged consent/template/policy/approval flags. Grounding is
     // fail-closed and requires both workflow grounding and amount verification.
@@ -441,8 +441,7 @@ export class RenewalService {
     const contract = await this.getContract(draft.contractId, actor);
     const currentMeta = draft.validationResult ?? {};
     const existingClaim = currentMeta.deliveryClaim as
-      | RenewalDeliveryClaim
-      | undefined;
+      RenewalDeliveryClaim | undefined;
 
     if (
       ['SENT', 'PROCESSING', 'UNKNOWN'].includes(draft.status) ||
@@ -459,7 +458,10 @@ export class RenewalService {
         'Email subject and body must contain at least 10 characters',
       );
     }
-    if (contract.contractNumber && !draftContent.includes(contract.contractNumber)) {
+    if (
+      contract.contractNumber &&
+      !draftContent.includes(contract.contractNumber)
+    ) {
       throw new BadRequestException(
         `Email content must reference contract number ${contract.contractNumber}`,
       );
@@ -475,9 +477,7 @@ export class RenewalService {
       .update(draft.draftContent ?? '')
       .digest('hex');
     const updatedAt = new Date().toISOString();
-    const contentHash = createHash('sha256')
-      .update(draftContent)
-      .digest('hex');
+    const contentHash = createHash('sha256').update(draftContent).digest('hex');
 
     draft.draftContent = draftContent;
     draft.status = 'PENDING_APPROVAL';
@@ -485,6 +485,8 @@ export class RenewalService {
     draft.errorMessage = null;
     draft.validationResult = {
       ...currentMeta,
+      grounded: true,
+      groundingIssues: [],
       consentGranted: false,
       consentEvidenceReference: null,
       templateApproved: false,
@@ -1062,8 +1064,11 @@ export class RenewalService {
       const storedContent =
         draft.draftContent?.trim() ||
         `Dear ${customer.name}, your contract ${contract.contractNumber} is due for renewal.`;
-      const subjectMatch = /^Subject:\s*(.+)\r?\n(?:\r?\n)?/i.exec(storedContent);
-      const subject = subjectMatch?.[1]?.trim() ||
+      const subjectMatch = /^Subject:\s*(.+)\r?\n(?:\r?\n)?/i.exec(
+        storedContent,
+      );
+      const subject =
+        subjectMatch?.[1]?.trim() ||
         `Contract Renewal Proposal — ${contract.contractNumber}`;
       const bodyText = subjectMatch
         ? storedContent.slice(subjectMatch[0].length).trim()

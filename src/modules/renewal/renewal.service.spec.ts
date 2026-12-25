@@ -338,8 +338,7 @@ describe('RenewalService', () => {
         customerId: 'customer-edit-1',
         status: 'APPROVED',
         idempotencyKey: 'renewal-draft-v2-c-edit-1-2027-01-08',
-        draftContent:
-          'Subject: Old subject\n\nOld content for CTR-EDIT-001.',
+        draftContent: 'Subject: Old subject\n\nOld content for CTR-EDIT-001.',
         validationResult: {
           grounded: true,
           consentGranted: true,
@@ -391,6 +390,8 @@ describe('RenewalService', () => {
       expect(updated.status).toBe('PENDING_APPROVAL');
       expect(updated.draftContent).toContain('Updated renewal');
       expect(updated.validationResult).toMatchObject({
+        grounded: true,
+        groundingIssues: [],
         consentGranted: false,
         consentEvidenceReference: null,
         templateApproved: false,
@@ -768,7 +769,7 @@ describe('RenewalService', () => {
       expect(approved.eligibilityReason).toBe('OK');
       expect(approved.validationResult).toMatchObject({
         consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+        consentEvidenceReference: 'consent-record-test-001',
         templateApproved: true,
         policyApproved: true,
         approvedBy: 'sales-owner-1',
@@ -817,7 +818,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+            consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },
@@ -846,7 +847,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+            consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },
