@@ -1543,7 +1543,7 @@ describe('FeedbackService', () => {
       expect(validFalseOutput[0].json.escalationRequired).toBe(false);
     });
 
-    it('4. sends Gemini and OpenRouter with the shared Chat Completions request shape', () => {
+    it('4. sends native Gemini and OpenRouter request payloads with provider-specific routing', () => {
       const aiNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: AI Feedback Classification',
       );
@@ -1567,10 +1567,13 @@ describe('FeedbackService', () => {
         mockLookup,
       ) as Record<string, unknown>;
 
-      expect(geminiPayload.model).toBe('gemini-2.5-flash');
-      expect(geminiPayload.temperature).toBe(0.1);
-      expect(Array.isArray(geminiPayload.messages)).toBe(true);
-      const geminiPrompt = String((geminiPayload.messages as Array<{ content: string }>)[0]?.content);
+      expect(String(aiNode?.parameters?.url)).toContain('/v1beta/models/');
+      expect(String(aiNode?.parameters?.url)).toContain('/api/v1/chat/completions');
+      expect(geminiPayload.generationConfig).toEqual({ temperature: 0.1 });
+      expect(Array.isArray(geminiPayload.contents)).toBe(true);
+      const geminiPrompt = String(
+        (geminiPayload.contents as Array<{ parts: Array<{ text: string }> }>)[0]?.parts?.[0]?.text,
+      );
       expect(geminiPrompt).toContain('Great product support.');
       expect(geminiPrompt).toContain('Respond strictly in JSON with this schema');
 
