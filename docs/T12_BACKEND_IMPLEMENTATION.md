@@ -104,7 +104,7 @@ Before running `pnpm migration:run`, back up the target database and confirm the
 
 ## Environment variables
 
-- `BACKEND_INTERNAL_URL` — n8n URL used by HTTP Request nodes, e.g. `http://host.docker.internal:3000` when n8n runs in Docker and backend runs on host. Keep this n8n-container setting in local `.env.n8n`; use the deployment environment for production.
+- `BACKEND_INTERNAL_URL` — required backend origin read by all n8n HTTP Request nodes. Set it in local `.env.n8n` or production `deploy/.env.production`, then pass it through Compose to the n8n container. Workflow JSON contains no backend URL literal, default, or fallback.
 - `N8N_API_KEY` (or `N8N_WEBHOOK_SECRET`) — shared secret. Internal HTTP Request nodes send `X-N8N-API-KEY`; dispatch sends same header to protected n8n webhook. It stays in the shared backend `.env` because both backend and n8n need it.
 - `N8N_BASE_URL` — shared n8n base URL for WF10, WF11 and WF12. The backend appends each allowlisted workflow path, so these workflows do not need separate URL variables. Production requires the configured n8n URLs to satisfy the deployment's HTTPS/private-Compose policy; `N8N_WEBHOOK_BASE_URL` remains the separate webhook ingress base.
 - `TRANSCRIPT_EXTERNAL_PROCESSING_ENABLED` — defaults to `false`; set to `true` only after the WF11 transcript-to-AI data-processing policy is approved. Production requests are rejected with HTTP 503 while disabled, and transcript-bearing outbox deliveries are blocked.
