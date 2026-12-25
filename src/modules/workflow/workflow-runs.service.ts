@@ -73,7 +73,7 @@ export class WorkflowRunsService {
   ): Promise<WorkflowRunStatus> {
     const run = await this.workflowRunsRepository.findOne({
       where: { id: runId },
-      relations: { lead: true },
+      relations: { lead: true, customer: { convertedLeads: true } },
     });
 
     // Avoid disclosing whether another user's workflow run exists.
@@ -81,10 +81,19 @@ export class WorkflowRunsService {
       throw new NotFoundException('Workflow run not found');
     }
 
+    const ownsLinkedCustomer =
+      run.customer?.createdBy === actor.id ||
+      Boolean(
+        run.customer?.convertedLeads?.some(
+          (lead) => lead.ownerId === actor.id || lead.convertedBy === actor.id,
+        ),
+      );
+
     if (
       actor.role === UserRole.SALES &&
       run.triggeredByUserId !== actor.id &&
-      run.lead?.ownerId !== actor.id
+      run.lead?.ownerId !== actor.id &&
+      !ownsLinkedCustomer
     ) {
       throw new NotFoundException('Workflow run not found');
     }
