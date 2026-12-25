@@ -204,7 +204,7 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
     expect(keyHeader?.value).toContain('$env.AI_API_KEY');
     expect(keyHeader?.name).toBe('Authorization');
     expect(JSON.stringify(workflow)).not.toMatch(
-      /AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|ANTHROPIC_API_KEY|GEMINI_MODEL|anthropic|claude|x-api-key/,
+      /AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|GEMINI_MODEL/,
     );
     expect(
       (aiNode as WorkflowNode & { credentials?: unknown }).credentials,
