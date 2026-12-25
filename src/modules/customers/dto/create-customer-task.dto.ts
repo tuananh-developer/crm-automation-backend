@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateCustomerTaskDto {
@@ -23,8 +24,29 @@ export class CreateCustomerTaskDto {
   taskType?: 'RETENTION';
 
   @IsOptional()
-  @IsIn(['LOW', 'MEDIUM', 'HIGH'])
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  @IsIn(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsUUID()
+  assignedTo?: string;
+
+  @IsOptional()
+  @IsString()
+  sourceEntityType?: string;
+
+  @IsOptional()
+  @IsUUID()
+  sourceEntityId?: string;
 
   @IsOptional()
   @IsString()
