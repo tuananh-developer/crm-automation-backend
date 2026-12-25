@@ -186,7 +186,7 @@ describe('WF05 Customer 360 Workflow Contract', () => {
       expect(validateNode?.parameters?.jsCode).not.toContain('evaluatedAt');
     });
 
-    it('sends Gemini and OpenRouter with the shared Chat Completions request shape', () => {
+    it('sends native Gemini and OpenRouter request payloads with provider-specific routing', () => {
       const aiNode = workflow.nodes.find(
         (n) => n.name === 'HTTP Request: AI Customer 360 Summary',
       );
@@ -207,10 +207,13 @@ describe('WF05 Customer 360 Workflow Contract', () => {
         { prompt: 'Summarize customer 360.' },
       ) as Record<string, unknown>;
 
+      expect(String(aiNode?.parameters?.url)).toContain('/v1beta/models/');
+      expect(String(aiNode?.parameters?.url)).toContain('/api/v1/chat/completions');
       expect(geminiPayload).toEqual({
-        model: 'gemini-2.5-flash',
-        messages: [{ role: 'user', content: 'Summarize customer 360.' }],
-        temperature: 0.2,
+        contents: [
+          { role: 'user', parts: [{ text: 'Summarize customer 360.' }] },
+        ],
+        generationConfig: { temperature: 0.2 },
       });
 
       const openRouterPayload = evalBody(
