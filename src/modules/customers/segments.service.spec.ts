@@ -1135,9 +1135,10 @@ describe('SegmentsService', () => {
       const createRunNode = getNode('4. Create Workflow Run');
       expect(createRunNode.type).toBe('n8n-nodes-base.httpRequest');
       expect(createRunNode.parameters?.method).toBe('POST');
-      expect(createRunNode.parameters?.url).toBe(
-        '={{ $env.CRM_API_BASE_URL }}/internal/n8n/segments/{{ $json.id }}/workflow-runs',
-      );
+      expect(createRunNode.parameters?.url).toContain('$env.BACKEND_INTERNAL_URL');
+      expect(createRunNode.parameters?.url).toContain("'/api/v1'");
+      expect(createRunNode.parameters?.url).not.toContain('CRM_API_BASE_URL');
+      expect(createRunNode.parameters?.url).toContain('/internal/n8n/segments/{{ $json.id }}/workflow-runs');
 
       const headers =
         createRunNode.parameters?.headerParameters?.parameters ?? [];
