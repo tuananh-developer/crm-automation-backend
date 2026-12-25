@@ -106,10 +106,6 @@ jobs:
       - name: Prepare ephemeral CI environment
         run: |
           cp deploy/.env.production.example deploy/.env.production
-          sed -i \
-            -e 's#^N8N_TAILSCALE_DNS_NAME=.*#N8N_TAILSCALE_DNS_NAME=crm-automation-ec2.example.ts.net#' \
-            -e 's#^N8N_EDITOR_BASE_URL=.*#N8N_EDITOR_BASE_URL=https://crm-automation-ec2.example.ts.net:8443/#' \
-            deploy/.env.production
           for key in POSTGRES_ADMIN_PASSWORD LOCAL_DB_PASSWORD LOCAL_RABBITMQ_PASSWORD JWT_SECRET N8N_API_KEY N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY; do
             value="$(openssl rand -hex 32)"
             sed -i "s|^${key}=.*|${key}=${value}|" deploy/.env.production
@@ -139,7 +135,6 @@ jobs:
         run: |
           bash -n deploy/check-env.sh
           bash -n deploy/vps-deploy-image.sh
-          bash -n deploy/configure-tailscale-serve.sh
           sh -n deploy/install-config.sh
           node --check deploy/run-migrations.cjs
           bash deploy/check-env.sh
@@ -162,7 +157,6 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/deploy-target:/target" crm-automation-deploy-config:ci
           test -s "$RUNNER_TEMP/deploy-target/deploy/compose.production.yml"
           test -s "$RUNNER_TEMP/deploy-target/deploy/vps-deploy-image.sh"
-          test -s "$RUNNER_TEMP/deploy-target/deploy/configure-tailscale-serve.sh"
           test -s "$RUNNER_TEMP/deploy-target/deploy/.env.production"
           test -s "$RUNNER_TEMP/deploy-target/deploy/rabbitmq/definitions.json"
           test -s "$RUNNER_TEMP/deploy-target/deploy/postgres-init/10-create-app-user.sh"
