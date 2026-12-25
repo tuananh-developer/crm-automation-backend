@@ -553,7 +553,13 @@ describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
     expect(normalizeDueDate('2027-02-30')).toBeNull();
     expect(normalizeDueDate('next Friday')).toBeNull();
     expect(parser).toContain('manual confirmation required');
-    expect(parser).toContain('date-only ISO 8601 string in YYYY-MM-DD format');
+    expect(parser).toContain('const dueDate = normalizeDueDate(item.dueDate);');
+    const promptBuilder = wf11.nodes.find(
+      (node) => node.name === 'Code: Build Meeting Prompt',
+    )?.parameters?.jsCode ?? '';
+    expect(promptBuilder).toContain(
+      'date-only ISO 8601 string in YYYY-MM-DD format',
+    );
     expect(() => compileFunction(parser)).not.toThrow();
   });
 
