@@ -53,7 +53,7 @@ Configure AI in the repository-root `.env`, not in `.env.n8n`:
 
 ```dotenv
 AI_PROVIDER=gemini
-AI_MODEL=gemini-3.8-flash
+AI_MODEL=YOUR_GEMINI_MODEL_ID
 AI_API_KEY=your-gemini-api-key
 ```
 
