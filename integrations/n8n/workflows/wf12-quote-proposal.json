@@ -108,7 +108,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/quotes/claim-and-entity-context' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/quotes/claim-and-entity-context' }}",
         "options": {
           "timeout": 20000
         },
@@ -146,7 +146,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/catalog/items?workflowRunId=' + $node['Code: Validate Requirements'].json.workflowRunId + '&n8nExecutionId=' + String($execution.id) }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/catalog/items?workflowRunId=' + $node['Code: Validate Requirements'].json.workflowRunId + '&n8nExecutionId=' + String($execution.id) }}",
         "options": {
           "timeout": 20000
         },
@@ -251,7 +251,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/quotes/price-preview' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/quotes/price-preview' }}",
         "options": {
           "timeout": 20000
         },
@@ -307,7 +307,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/quotes' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/quotes' }}",
         "options": {
           "timeout": 30000
         },
@@ -380,7 +380,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/quotes/' + ($node['HTTP Request: Save Draft'].json.id || $node['HTTP Request: Save Draft'].json.data?.id) + '/submit-for-approval' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/quotes/' + ($node['HTTP Request: Save Draft'].json.id || $node['HTTP Request: Save Draft'].json.data?.id) + '/submit-for-approval' }}",
         "options": {
           "timeout": 20000
         },
