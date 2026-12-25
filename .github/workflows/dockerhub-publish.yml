@@ -38,6 +38,15 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Docker Hub release configuration
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          if [[ -z "$DOCKERHUB_USERNAME" ]]; then
+            echo "Repository variable DOCKERHUB_USERNAME is missing." >&2
+            exit 1
+          fi
+
       - name: Checkout the exact commit that passed CI
         uses: actions/checkout@v4
         with:
@@ -112,12 +121,17 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          if [[ -z "$VPS_HOST" || -z "$VPS_USER" || -z "$VPS_SSH_PRIVATE_KEY" || -z "$VPS_KNOWN_HOSTS" ]]; then
+          if [[ -z "$VPS_HOST" && -z "$VPS_USER" && -z "$VPS_SSH_PRIVATE_KEY" && -z "$VPS_KNOWN_HOSTS" ]]; then
             {
               echo "### VPS deployment skipped"
               echo "Images were published successfully. Configure VPS_HOST, VPS_USER, VPS_SSH_PRIVATE_KEY, and VPS_KNOWN_HOSTS in the production environment to enable automatic VPS deployment."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          fi
+
+          if [[ -z "$VPS_HOST" || -z "$VPS_USER" || -z "$VPS_SSH_PRIVATE_KEY" || -z "$VPS_KNOWN_HOSTS" ]]; then
+            echo "VPS SSH configuration is incomplete; refusing deployment." >&2
+            exit 1
           fi
 
           SSH_PORT="${VPS_SSH_PORT:-22}"
