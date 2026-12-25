@@ -13,7 +13,7 @@ if [[ ! -s "$ENV_FILE" ]]; then
   exit 1
 fi
 if ! command -v tailscale >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-  echo "Tailscale and jq must be installed on this EC2 host." >&2
+  echo "Tailscale and jq must be installed on this VPS." >&2
   exit 1
 fi
 
