@@ -1543,7 +1543,7 @@ describe('FeedbackService', () => {
       expect(validFalseOutput[0].json.escalationRequired).toBe(false);
     });
 
-    it('4. omits sampling parameters from Anthropic Messages payload while keeping temperature for OpenAI-compatible providers', () => {
+    it('4. sends Gemini and OpenRouter with the shared Chat Completions request shape', () => {
       const aiNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: AI Feedback Classification',
       );
@@ -1558,37 +1558,38 @@ describe('FeedbackService', () => {
         item: { json: { normalizedSafeContent: 'Great product support.' } },
       });
 
-      const anthropicPayload = evalBody(
+      const geminiPayload = evalBody(
         {
-          AI_PROVIDER: 'anthropic',
-          AI_MODEL: 'claude-sonnet-4-7',
-          ANTHROPIC_API_KEY: 'test-anthropic-key',
-          ANTHROPIC_VERSION: '2026-10-21',
-          AI_TEMPERATURE: '0.1',
-          AI_MAX_TOKENS: '2048',
+          AI_PROVIDER: 'gemini',
+          AI_MODEL: 'gemini-2.5-flash',
+          AI_API_KEY: 'test-gemini-key',
         },
         mockLookup,
       ) as Record<string, unknown>;
 
-      expect(anthropicPayload.model).toBe('claude-sonnet-4-7');
-      expect(anthropicPayload.max_tokens).toBe(2048);
-      expect(Array.isArray(anthropicPayload.messages)).toBe(true);
-      expect(anthropicPayload).not.toHaveProperty('temperature');
-      expect(anthropicPayload).not.toHaveProperty('top_p');
-      expect(anthropicPayload).not.toHaveProperty('top_k');
+      expect(geminiPayload.model).toBe('gemini-2.5-flash');
+      expect(geminiPayload.temperature).toBe(0.1);
+      expect(Array.isArray(geminiPayload.messages)).toBe(true);
+      const geminiPrompt = String((geminiPayload.messages as Array<{ content: string }>)[0]?.content);
+      expect(geminiPrompt).toContain('Great product support.');
+      expect(geminiPrompt).toContain('Respond strictly in JSON with this schema');
 
-      const openAiCompatPayload = evalBody(
+      const openRouterPayload = evalBody(
         {
-          AI_PROVIDER: 'deepseek',
-          AI_MODEL: 'deepseek-chat',
-          DEEPSEEK_API_KEY: 'test-deepseek-key',
+          AI_PROVIDER: 'openrouter',
+          AI_MODEL: 'openrouter/free',
+          AI_API_KEY: 'test-openrouter-key',
         },
         mockLookup,
       ) as Record<string, unknown>;
 
-      expect(openAiCompatPayload.model).toBe('deepseek-chat');
-      expect(openAiCompatPayload.temperature).toBe(0.1);
-      expect(Array.isArray(openAiCompatPayload.messages)).toBe(true);
+      expect(openRouterPayload.model).toBe('openrouter/free');
+      expect(openRouterPayload.temperature).toBe(0.1);
+      expect(Array.isArray(openRouterPayload.messages)).toBe(true);
+      const openRouterPrompt = String((openRouterPayload.messages as Array<{ content: string }>)[0]?.content);
+      expect(openRouterPrompt).toContain('Great product support.');
+      expect(openRouterPrompt).toContain('Respond strictly in JSON with this schema');
+
     });
   });
 

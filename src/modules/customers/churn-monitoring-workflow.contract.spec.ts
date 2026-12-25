@@ -191,20 +191,20 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
     return found;
   }
 
-  it('uses the shared provider-agnostic AI HTTP request without an n8n OpenAI credential', () => {
+  it('uses the shared Gemini/OpenRouter HTTP request without an n8n AI credential', () => {
     const aiNode = getNode('9. AI Explanation');
     expect(aiNode.type).toBe('n8n-nodes-base.httpRequest');
-    expect(aiNode.parameters?.url).toContain('$env.AI_BASE_URL');
-    expect(aiNode.parameters?.url).toContain('$env.AI_API_FORMAT');
+    expect(aiNode.parameters?.url).toContain('$env.AI_PROVIDER');
+    expect(aiNode.parameters?.url).toContain('/chat/completions');
+    expect(aiNode.parameters?.url).not.toContain('AI_API_FORMAT');
     expect(aiNode.parameters?.jsonBody).toContain('$env.AI_MODEL');
-    expect(aiNode.parameters?.jsonBody).toContain('$env.GEMINI_MODEL');
-    expect(aiNode.parameters?.headerParameters?.parameters).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'Authorization',
-          value: expect.stringContaining('$env.GEMINI_API_KEY'),
-        }),
-      ]),
+    const keyHeader = aiNode.parameters?.headerParameters?.parameters?.find(
+      (header) => header.value?.includes('$env.AI_API_KEY'),
+    );
+    expect(keyHeader?.value).toContain('$env.AI_API_KEY');
+    expect(keyHeader?.name).toBe('Authorization');
+    expect(JSON.stringify(workflow)).not.toMatch(
+      /AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|GEMINI_MODEL/,
     );
     expect(
       (aiNode as WorkflowNode & { credentials?: unknown }).credentials,

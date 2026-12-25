@@ -1084,34 +1084,12 @@ export class CustomersService {
         .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
-        claude: 'anthropic',
       };
-      const configuredAiProvider = configuredProvider
+      const aiProvider = configuredProvider
         ? providerAliases[configuredProvider] || configuredProvider
-        : undefined;
-      const providerKeyNames = [
-        'OPENROUTER_API_KEY',
-        'OPENAI_API_KEY',
-        'GEMINI_API_KEY',
-        'DEEPSEEK_API_KEY',
-        'ANTHROPIC_API_KEY',
-      ] as const;
-      const configuredProviders = providerKeyNames
-        .filter((key) => Boolean(this.configService?.get<string>(key)?.trim()))
-        .map((key) => key.replace('_API_KEY', '').toLowerCase());
-      const aiProvider =
-        configuredAiProvider ||
-        (this.configService?.get<string>('AI_API_KEY')?.trim()
-          ? 'custom'
-          : configuredProviders.length === 1
-            ? configuredProviders[0]
-            : 'unknown');
+        : 'unknown';
       const aiModel =
-        this.configService?.get<string>('AI_MODEL')?.trim() ||
-        (aiProvider === 'gemini'
-          ? this.configService?.get<string>('GEMINI_MODEL')?.trim()
-          : undefined) ||
-        null;
+        this.configService?.get<string>('AI_MODEL')?.trim() || null;
       workflowRun.outputPayload = {
         summary: dto.summary ?? null,
         keyStrengths: dto.keyStrengths || [],

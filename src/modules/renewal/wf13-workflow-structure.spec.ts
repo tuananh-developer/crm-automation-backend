@@ -120,13 +120,14 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
       expect(node.waitBetweenTries).toBeGreaterThan(0);
 
       if (node.name === 'HTTP Request: AI Renewal Recommendation') {
-        expect(node.parameters?.url).toContain('$env.AI_BASE_URL');
+        expect(node.parameters?.url).toContain('$env.AI_PROVIDER');
         expect(node.parameters?.url).toContain('/chat/completions');
-        expect(
-          node.parameters?.headerParameters?.parameters?.find(
-            (header: { name: string }) => header.name === 'Authorization',
-          )?.value,
-        ).toContain('$env.AI_API_KEY');
+        expect(node.parameters?.url).not.toContain('AI_BASE_URL');
+        const aiKeyHeader = node.parameters?.headerParameters?.parameters?.find(
+          (header: { name: string; value?: string }) => header.value?.includes('$env.AI_API_KEY'),
+        );
+        expect(aiKeyHeader?.value).toContain('$env.AI_API_KEY');
+        expect(aiKeyHeader?.name).toBe('Authorization');
       } else {
         expect(node.parameters?.url).toContain('/api/v1/internal/n8n/renewal');
       }

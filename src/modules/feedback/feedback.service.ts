@@ -792,28 +792,10 @@ export class FeedbackService {
         .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
-        claude: 'anthropic',
       };
-      const configuredProvider = rawConfiguredProvider
+      const aiProvider = rawConfiguredProvider
         ? providerAliases[rawConfiguredProvider] || rawConfiguredProvider
-        : undefined;
-      const providerKeyNames = [
-        'OPENROUTER_API_KEY',
-        'OPENAI_API_KEY',
-        'GEMINI_API_KEY',
-        'DEEPSEEK_API_KEY',
-        'ANTHROPIC_API_KEY',
-      ] as const;
-      const configuredProviders = providerKeyNames
-        .filter((key) => Boolean(this.configService.get<string>(key)?.trim()))
-        .map((key) => key.replace('_API_KEY', '').toLowerCase());
-      const aiProvider =
-        configuredProvider ||
-        (this.configService.get<string>('AI_API_KEY')?.trim()
-          ? 'custom'
-          : configuredProviders.length === 1
-            ? configuredProviders[0]
-            : 'unknown');
+        : 'unknown';
       const fallbackMode =
         typeof dto.rawAIOutput?.classificationMode === 'string'
           ? dto.rawAIOutput.classificationMode
