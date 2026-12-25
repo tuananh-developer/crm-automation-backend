@@ -1771,6 +1771,11 @@ export class CustomersService {
     assessmentId?: string | null;
     taskType?: string;
     priority?: string;
+    title?: string;
+    description?: string | null;
+    assignedTo?: string | null;
+    sourceEntityType?: string | null;
+    sourceEntityId?: string | null;
     notes?: string;
     idempotencyKey?: string;
     dueAt?: string | null;
@@ -1798,9 +1803,20 @@ export class CustomersService {
     }
 
     const priority = (input.priority ?? 'HIGH').toUpperCase();
-    if (!['LOW', 'MEDIUM', 'HIGH'].includes(priority)) {
+    if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(priority)) {
       throw new BadRequestException('Unsupported customer task priority');
     }
+
+    const title = input.title?.trim() || 'Customer Task';
+    if (title.length > 255) {
+      throw new BadRequestException(
+        'Customer task title must be at most 255 characters',
+      );
+    }
+    const description = input.description?.trim() || null;
+    const assignedTo = input.assignedTo ?? null;
+    const sourceEntityType = input.sourceEntityType ?? null;
+    const sourceEntityId = input.sourceEntityId ?? null;
     const assessmentId = input.assessmentId ?? null;
     if (assessmentId) {
       const assessment = await this.churnAssessmentsRepository?.findOne({
@@ -1826,19 +1842,25 @@ export class CustomersService {
       providedKey ??
       `customer:${input.customerId}:assessment:${input.assessmentId ?? 'none'}:RETENTION`;
 
+    const matchesInput = (candidate: CustomerTask): boolean =>
+      candidate.customerId === input.customerId &&
+      candidate.assessmentId === assessmentId &&
+      candidate.taskType === finalTaskType &&
+      candidate.priority === priority &&
+      (candidate.title ?? 'Customer Task') === title &&
+      (candidate.description ?? null) === description &&
+      (candidate.assignedTo ?? null) === assignedTo &&
+      (candidate.sourceEntityType ?? null) === sourceEntityType &&
+      (candidate.sourceEntityId ?? null) === sourceEntityId &&
+      candidate.notes === (input.notes ?? null) &&
+      hasSamePayload(candidate.metadata ?? {}, input.metadata ?? {});
+
     const existing = await this.customerTasksRepository.findOne({
       where: { idempotencyKey: key },
     });
 
     if (existing) {
-      if (
-        existing.customerId !== input.customerId ||
-        existing.assessmentId !== assessmentId ||
-        existing.taskType !== finalTaskType ||
-        existing.priority !== priority ||
-        existing.notes !== (input.notes ?? null) ||
-        !hasSamePayload(existing.metadata ?? {}, input.metadata ?? {})
-      ) {
+      if (!matchesInput(existing)) {
         throw new ConflictException(
           'Idempotency key was already used with a different customer task',
         );
@@ -1848,10 +1870,15 @@ export class CustomersService {
 
     const task = this.customerTasksRepository.create({
       customerId: input.customerId,
-      assessmentId: input.assessmentId ?? null,
+      assessmentId,
       taskType: finalTaskType,
+      title,
+      description,
       status: 'OPEN',
       priority,
+      assignedTo,
+      sourceEntityType,
+      sourceEntityId,
       idempotencyKey: key,
       dueAt: input.dueAt ? new Date(input.dueAt) : null,
       notes: input.notes ?? null,
@@ -1868,14 +1895,7 @@ export class CustomersService {
         if (!concurrent) {
           throw error;
         }
-        if (
-          concurrent.customerId !== input.customerId ||
-          concurrent.assessmentId !== assessmentId ||
-          concurrent.taskType !== finalTaskType ||
-          concurrent.priority !== priority ||
-          concurrent.notes !== (input.notes ?? null) ||
-          !hasSamePayload(concurrent.metadata ?? {}, input.metadata ?? {})
-        ) {
+        if (!matchesInput(concurrent)) {
           throw new ConflictException(
             'Idempotency key was already used with a different customer task',
           );
