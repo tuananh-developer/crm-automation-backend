@@ -38,7 +38,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/leads/' + $json.leadId + '/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/leads/' + $json.leadId + '/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -72,7 +72,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/lead-intelligence/qualifications/' + $('Code: Validate Event').item.json.leadId + '/latest/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/lead-intelligence/qualifications/' + $('Code: Validate Event').item.json.leadId + '/latest/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -106,7 +106,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/enrichment/lead/' + $('Code: Validate Event').item.json.leadId + '/latest/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/enrichment/lead/' + $('Code: Validate Event').item.json.leadId + '/latest/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -140,7 +140,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/scoring/context/' + $('Code: Validate Event').item.json.leadId + '/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/scoring/context/' + $('Code: Validate Event').item.json.leadId + '/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -187,7 +187,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/scoring/evaluate-policy' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/scoring/evaluate-policy' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -236,7 +236,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/lead-scoring/callback' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/lead-scoring/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -317,7 +317,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/notifications/internal/create' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
