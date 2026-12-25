@@ -193,6 +193,18 @@ export class SaveRenewalDraftDto {
   communicationId?: string;
 }
 
+export class UpdateRenewalDraftDto {
+  @ApiProperty({
+    description:
+      'Edited email content, including an optional first-line Subject: header',
+    maxLength: 20000,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20000)
+  draftContent!: string;
+}
+
 export class ApproveRenewalDraftDto {
   @ApiProperty({
     description:
