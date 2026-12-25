@@ -139,7 +139,7 @@ export class CustomerTasksController {
       relations: { customer: { convertedLeads: true }, assignedUser: true },
     });
     if (!task) throw new NotFoundException('Customer task not found');
-    await this.assertAccessibleCustomerEntity(task.customer, actor);
+    this.assertAccessibleCustomerEntity(task.customer, actor);
     if (dto.assignedTo) await this.assertActiveAssignee(dto.assignedTo);
 
     if (dto.status !== undefined) {
@@ -163,14 +163,14 @@ export class CustomerTasksController {
       relations: { convertedLeads: true },
     });
     if (!customer) throw new NotFoundException('Customer not found');
-    await this.assertAccessibleCustomerEntity(customer, actor);
+    this.assertAccessibleCustomerEntity(customer, actor);
     return customer;
   }
 
-  private async assertAccessibleCustomerEntity(
+  private assertAccessibleCustomerEntity(
     customer: Customer | null | undefined,
     actor: AuthenticatedUser,
-  ): Promise<void> {
+  ): void {
     const ownedByConvertedLead = Boolean(
       customer?.convertedLeads?.some(
         (lead) => lead.ownerId === actor.id || lead.convertedBy === actor.id,
