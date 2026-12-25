@@ -181,7 +181,6 @@ describe('CustomersService', () => {
           return 'http://test-n8n:5678/webhook';
         if (key === 'AI_PROVIDER') return 'openrouter';
         if (key === 'AI_MODEL') return 'openai/gpt-4o-mini';
-        if (key === 'GEMINI_MODEL') return 'gemini-3.5-flash-lite';
         return undefined;
       }),
     };
