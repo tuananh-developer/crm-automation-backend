@@ -444,6 +444,21 @@ describe('WF15 Account Management Workflow Contract', () => {
     });
   });
 
+
+  it('normalizes CRM base URLs that already include /api/v1 for every backend HTTP node', () => {
+    const backendNodes = [
+      '2. Fetch Strategic Accounts',
+      '5. Fetch Account Health Context',
+      '7. Call Backend Account Health API',
+      '11. Create Retention Task',
+      '12. Notify Account Owner',
+    ];
+    for (const nodeName of backendNodes) {
+      const node = wf.nodes.find((n) => n.name === nodeName);
+      expect(node?.parameters?.url).toContain('replace(/\\/api\\/v1$/');
+    }
+  });
+
   it('uses valid prompt expression in Node 8 and canonical backend contracts in Nodes 7, 11, and 12', () => {
     const node7 = wf.nodes.find(
       (n) => n.name === '7. Call Backend Account Health API',
@@ -467,8 +482,10 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node9?.parameters?.jsCode).toContain('response.candidates?.[0]?.content?.parts');
 
     const node11 = wf.nodes.find((n) => n.name === '11. Create Retention Task');
-    expect(node11?.parameters?.url).toContain('/api/v1/customer-tasks');
+    expect(node11?.parameters?.url).toContain('/api/v1/internal/n8n/customer-tasks');
     expect(node11?.parameters?.jsonBody).toContain('title: $json.taskTitle');
+    expect(node11?.parameters?.jsonBody).toContain("sourceEntityType: 'AccountHealthSnapshot'");
+    expect(node11?.parameters?.jsonBody).toContain('assignedTo: $json.ownerId');
 
     const node12 = wf.nodes.find((n) => n.name === '12. Notify Account Owner');
     expect(node12?.parameters?.url).toContain(

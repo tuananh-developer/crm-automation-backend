@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { DataSource } from 'typeorm';
 import { Customer } from '../src/modules/customers/entities/customer.entity.js';
 import { AccountHealthSnapshot } from '../src/modules/customers/entities/account-health-snapshot.entity.js';
+import { CustomerTask } from '../src/modules/customers/entities/customer-task.entity.js';
 import { User } from '../src/modules/users/entities/user.entity.js';
 import { UserRole, UserStatus } from '../src/modules/users/enums/user.enum.js';
 import { JwtService } from '@nestjs/jwt';
@@ -96,6 +97,10 @@ describe('WF15 Account Health & Strategic Customers (E2E)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
+      const taskRepo = dataSource.getRepository(CustomerTask);
+      if (strategicCustomer?.id) {
+        await taskRepo.delete({ customerId: strategicCustomer.id });
+      }
       const snapRepo = dataSource.getRepository(AccountHealthSnapshot);
       if (strategicCustomer?.id) {
         await snapRepo.delete({ customerId: strategicCustomer.id });
@@ -268,6 +273,64 @@ describe('WF15 Account Health & Strategic Customers (E2E)', () => {
           followUpCompletion: 80,
         })
         .expect(401);
+    });
+  });
+
+
+  describe('WF15 Retention Task API (POST /api/v1/internal/n8n/customer-tasks)', () => {
+    it('creates and idempotently reuses a fully attributed CRITICAL retention task', async () => {
+      const health = await request(app.getHttpServer())
+        .post('/api/v1/internal/n8n/account-health/calculate')
+        .set('x-n8n-api-key', n8nApiKey)
+        .send({
+          customerId: strategicCustomer.id,
+          engagement: 20,
+          feedback: 20,
+          openIssues: 20,
+          followUpCompletion: 20,
+          evidence: ['WF15 E2E retention task fixture'],
+        })
+        .expect(201);
+
+      const snapshotId = health.body.snapshotId || health.body.id;
+      expect(snapshotId).toBeDefined();
+
+      const payload = {
+        customerId: strategicCustomer.id,
+        taskType: 'RETENTION',
+        title: 'Account Health CRITICAL: Strategic Corp',
+        description: 'Immediate owner follow-up is required.',
+        priority: 'CRITICAL',
+        assignedTo: adminUser.id,
+        sourceEntityType: 'AccountHealthSnapshot',
+        sourceEntityId: snapshotId,
+        idempotencyKey: `${strategicCustomer.id}:account-health:${snapshotId}`,
+      };
+
+      const created = await request(app.getHttpServer())
+        .post('/api/v1/internal/n8n/customer-tasks')
+        .set('x-n8n-api-key', n8nApiKey)
+        .send(payload)
+        .expect(201);
+
+      expect(created.body).toMatchObject({
+        customerId: strategicCustomer.id,
+        taskType: 'RETENTION',
+        title: payload.title,
+        description: payload.description,
+        priority: 'CRITICAL',
+        assignedTo: adminUser.id,
+        sourceEntityType: 'AccountHealthSnapshot',
+        sourceEntityId: snapshotId,
+      });
+
+      const duplicate = await request(app.getHttpServer())
+        .post('/api/v1/internal/n8n/customer-tasks')
+        .set('x-n8n-api-key', n8nApiKey)
+        .send(payload)
+        .expect(201);
+
+      expect(duplicate.body.id).toBe(created.body.id);
     });
   });
 
