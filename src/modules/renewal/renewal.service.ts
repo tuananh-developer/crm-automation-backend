@@ -427,6 +427,115 @@ export class RenewalService {
   }
 
   /**
+   * Edit a persisted renewal email before delivery. Any edit invalidates the
+   * previous consent/template/policy approval so the exact new content must be
+   * reviewed and approved again before WF13 can send it.
+   */
+  async updateDraft(
+    draftId: string,
+    dto: UpdateRenewalDraftDto,
+    actor: AuthenticatedUser,
+  ): Promise<RenewalDraft> {
+    const draft = await this.getDraft(draftId, actor);
+    const contract = await this.getContract(draft.contractId, actor);
+    const currentMeta = draft.validationResult ?? {};
+    const existingClaim = currentMeta.deliveryClaim as
+      | RenewalDeliveryClaim
+      | undefined;
+
+    if (
+      ['SENT', 'PROCESSING', 'UNKNOWN'].includes(draft.status) ||
+      existingClaim
+    ) {
+      throw new ConflictException(
+        'A renewal draft cannot be edited after delivery has started or its outcome is recorded',
+      );
+    }
+
+    const draftContent = dto.draftContent.trim();
+    if (!draftContent || draftContent.length < 10) {
+      throw new BadRequestException(
+        'Email subject and body must contain at least 10 characters',
+      );
+    }
+    if (contract.contractNumber && !draftContent.includes(contract.contractNumber)) {
+      throw new BadRequestException(
+        `Email content must reference contract number ${contract.contractNumber}`,
+      );
+    }
+    if (/\\{\\{.*?\\}\\}/.test(draftContent)) {
+      throw new BadRequestException(
+        'Email content contains unresolved template placeholders',
+      );
+    }
+
+    const previousStatus = draft.status;
+    const previousContentHash = createHash('sha256')
+      .update(draft.draftContent ?? '')
+      .digest('hex');
+    const updatedAt = new Date().toISOString();
+    const contentHash = createHash('sha256')
+      .update(draftContent)
+      .digest('hex');
+
+    draft.draftContent = draftContent;
+    draft.status = 'PENDING_APPROVAL';
+    draft.errorCode = null;
+    draft.errorMessage = null;
+    draft.validationResult = {
+      ...currentMeta,
+      consentGranted: false,
+      consentEvidenceReference: null,
+      templateApproved: false,
+      policyApproved: false,
+      approvedBy: null,
+      approvedAt: null,
+      comment: null,
+      attestationEvidence: null,
+      editedAt: updatedAt,
+      editedBy: actor.id,
+      previousContentHash,
+      contentHash,
+    };
+
+    const saved = await this.draftRepo.save(draft);
+
+    await this.ensureRenewalApprovalTask({
+      contractId: contract.id,
+      customerId: contract.customerId,
+      draftId: saved.id,
+      idempotencyKey: `approval-${saved.idempotencyKey}`,
+    });
+
+    if (this.auditLogRepo) {
+      await this.auditLogRepo.save(
+        this.auditLogRepo.create({
+          userId: actor.id,
+          action: 'RENEWAL_DRAFT_EDITED',
+          entityType: 'RenewalDraft',
+          entityId: saved.id,
+          oldValue: {
+            status: previousStatus,
+            contentHash: previousContentHash,
+          },
+          newValue: {
+            status: saved.status,
+            contentHash,
+            requiresReapproval: true,
+          },
+          metadata: {
+            contractId: contract.id,
+            contractNumber: contract.contractNumber,
+            editedAt: updatedAt,
+          },
+        }),
+      );
+    }
+
+    return saved;
+  }
+
+  /**
    * Authoritative backend-owned approval transition for a renewal draft.
    * Only an authenticated Admin or the Sales owner of the customer can approve a draft.
    * Independently verifies persisted customer outreach eligibility, template grounding
@@ -635,10 +744,13 @@ export class RenewalService {
     if (actor) {
       await this.getContract(contractId, actor);
     }
-    return this.draftRepo.find({
+    const drafts = await this.draftRepo.find({
       where: { contractId },
       order: { createdAt: 'DESC' },
     });
+    // Older WF13 runs stored audit mirrors as synthetic RenewalDraft rows.
+    // They remain in the database for traceability but are not editable proposals.
+    return drafts.filter((draft) => !draft.idempotencyKey.startsWith('audit-'));
   }
 
   /**
@@ -692,6 +804,22 @@ export class RenewalService {
       });
       if (existingTask) {
         task = existingTask;
+        if (draft && draft.status !== 'APPROVED' && draft.status !== 'SENT') {
+          task.status = 'OPEN';
+          task.description =
+            draft.recommendation ??
+            `Renewal approval required for contract ${contract.contractNumber}`;
+          task.notes =
+            draft.draftContent ??
+            `Pending human approval for contract ${contract.contractNumber}`;
+          task.metadata = {
+            ...(task.metadata ?? {}),
+            contractId: contract.id,
+            contractNumber: contract.contractNumber,
+            draftId: draft.id,
+          };
+          task = await this.customerTaskRepo.save(task);
+        }
       } else {
         const created = this.customerTaskRepo.create({
           customerId: contract.customerId,
@@ -929,10 +1057,15 @@ export class RenewalService {
         );
       }
 
-      const subject = `Contract Renewal Proposal — ${contract.contractNumber}`;
-      const bodyText =
+      const storedContent =
         draft.draftContent?.trim() ||
         `Dear ${customer.name}, your contract ${contract.contractNumber} is due for renewal.`;
+      const subjectMatch = /^Subject:\\s*(.+)\\r?\\n(?:\\r?\\n)?/i.exec(storedContent);
+      const subject = subjectMatch?.[1]?.trim() ||
+        `Contract Renewal Proposal — ${contract.contractNumber}`;
+      const bodyText = subjectMatch
+        ? storedContent.slice(subjectMatch[0].length).trim()
+        : storedContent;
       const requestHash = createHash('sha256')
         .update(
           JSON.stringify({
@@ -1369,6 +1502,31 @@ export class RenewalService {
       throw new BadRequestException(
         'idempotencyKey is required for recording attempt',
       );
+    }
+
+    if (data.draftId) {
+      const draft = await this.draftRepo.findOne({
+        where: { id: data.draftId },
+      });
+      if (!draft || draft.contractId !== data.contractId) {
+        throw new NotFoundException(
+          `Renewal draft ${data.draftId} not found for contract ${data.contractId}`,
+        );
+      }
+      if (
+        data.status === 'SENT' &&
+        !data.communicationId &&
+        !draft.communicationId
+      ) {
+        throw new BadRequestException(
+          'A SENT renewal attempt requires a confirmed communicationId',
+        );
+      }
+      draft.status = data.status;
+      if (data.communicationId) draft.communicationId = data.communicationId;
+      if (data.errorCode) draft.errorCode = data.errorCode;
+      if (data.errorMessage) draft.errorMessage = data.errorMessage;
+      return this.draftRepo.save(draft);
     }
 
     const existing = await this.draftRepo.findOne({
