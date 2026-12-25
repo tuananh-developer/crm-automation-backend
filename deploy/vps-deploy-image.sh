@@ -25,13 +25,6 @@ if [[ ! -s "$ENV_FILE" || ! -s "$COMPOSE_FILE" ]]; then
   exit 1
 fi
 
-TOTAL_RAM_MIB="$(awk '/MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)"
-if (( TOTAL_RAM_MIB < 3584 )); then
-  echo "Refusing deployment: this CRM + n8n stack needs approximately 4 GiB RAM minimum; detected ${TOTAL_RAM_MIB} MiB." >&2
-  echo "Upgrade the VPS before enabling automatic deployment. Swap is not a substitute for RAM." >&2
-  exit 1
-fi
-
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
   echo "Docker Engine and Docker Compose v2 must be installed on the VPS." >&2
   exit 1
