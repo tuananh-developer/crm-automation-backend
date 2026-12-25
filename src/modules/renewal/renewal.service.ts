@@ -680,7 +680,8 @@ export class RenewalService {
         },
       });
       for (const task of openTasks) {
-        if (task.status === 'OPEN') {
+        const taskDraftId = task.metadata?.draftId;
+        if (task.status === 'OPEN' && taskDraftId === saved.id) {
           task.status = 'COMPLETED';
           await this.customerTaskRepo.save(task);
         }
@@ -747,7 +748,7 @@ export class RenewalService {
     }
     const drafts = await this.draftRepo.find({
       where: { contractId },
-      order: { createdAt: 'DESC' },
+      order: { updatedAt: 'DESC' },
     });
     // Older WF13 runs stored audit mirrors as synthetic RenewalDraft rows.
     // They remain in the database for traceability but are not editable proposals.
