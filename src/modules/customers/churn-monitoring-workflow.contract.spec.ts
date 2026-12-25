@@ -194,8 +194,9 @@ describe('WF06 Churn Monitoring Workflow Contract & Controller Integration', () 
   it('uses the shared provider-agnostic AI HTTP request without an n8n OpenAI credential', () => {
     const aiNode = getNode('9. AI Explanation');
     expect(aiNode.type).toBe('n8n-nodes-base.httpRequest');
-    expect(aiNode.parameters?.url).toContain('$env.AI_BASE_URL');
-    expect(aiNode.parameters?.url).toContain('$env.AI_API_FORMAT');
+    expect(aiNode.parameters?.url).toContain('$env.AI_PROVIDER');
+    expect(aiNode.parameters?.url).toContain('/chat/completions');
+    expect(aiNode.parameters?.url).not.toContain('AI_API_FORMAT');
     expect(aiNode.parameters?.jsonBody).toContain('$env.AI_MODEL');
     expect(aiNode.parameters?.jsonBody).toContain('$env.GEMINI_MODEL');
     expect(aiNode.parameters?.headerParameters?.parameters).toEqual(
