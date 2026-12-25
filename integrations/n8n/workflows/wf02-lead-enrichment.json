@@ -38,7 +38,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/leads/' + $json.leadId + '/internal' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/leads/' + $json.leadId + '/internal' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -89,7 +89,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/enrichment/mock-enrichment?domain=' + encodeURIComponent($json.domain) + '&email=' + encodeURIComponent($json.email) + '&provider=' + encodeURIComponent($json.provider) }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/enrichment/mock-enrichment?domain=' + encodeURIComponent($json.domain) + '&email=' + encodeURIComponent($json.email) + '&provider=' + encodeURIComponent($json.provider) }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -153,7 +153,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/lead-enrichment/callback' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/lead-enrichment/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -234,7 +234,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'http://backend:3000' + '/api/v1/notifications/internal/create' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
