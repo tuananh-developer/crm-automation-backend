@@ -23,6 +23,30 @@
     },
     {
       "parameters": {
+        "httpMethod": "POST",
+        "path": "wf07-customer-segmentation",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "node-0-webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
+    },
+    {
+      "parameters": {
         "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1' }}/internal/n8n/segments",
         "sendQuery": true,
         "queryParameters": {
@@ -147,7 +171,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const maxPagesCap = 50;\nconst segmentsNode = $('2. Get Active Segments');\nconst fetchedPages = segmentsNode && typeof segmentsNode.all === 'function' ? segmentsNode.all() : [];\nfor (const pageItem of fetchedPages) {\n  const meta = pageItem && pageItem.json && pageItem.json.meta;\n  if (meta && typeof meta.totalPages === 'number' && meta.totalPages > maxPagesCap) {\n    throw new Error(`Segment pagination cap (${maxPagesCap} pages) reached before totalPages (${meta.totalPages}); refusing partial segment evaluation`);\n  }\n}\nif (fetchedPages.length > 0) {\n  const lastMeta = fetchedPages[fetchedPages.length - 1].json && fetchedPages[fetchedPages.length - 1].json.meta;\n  if (lastMeta && typeof lastMeta.totalPages === 'number' && fetchedPages.length < lastMeta.totalPages) {\n    throw new Error(`Incomplete segment pages fetched (${fetchedPages.length}/${lastMeta.totalPages}); pagination cap reached before exhaustion`);\n  }\n}\nconst segment = $('3. Split Segments').item.json;\nconst runResponse = $json;\nconst segmentId = segment && segment.id;\nif (!segmentId || !segment.criteria) {\n  throw new Error('Segment ID or criteria is missing');\n}\nif (!segment.isActive) {\n  throw new Error('Segment is inactive');\n}\nconst executionId = String($execution.id || '');\nif (!executionId) {\n  throw new Error('Execution ID is required');\n}\nif (!runResponse || typeof runResponse.workflowRunId !== 'string' || !runResponse.workflowRunId.trim()) {\n  throw new Error('Backend did not return a workflowRunId');\n}\nreturn {\n  json: {\n    segmentId,\n    segmentName: segment.name,\n    ownerId: segment.createdBy || (segment.creator && segment.creator.id) || null,\n    executionId,\n    criteria: segment.criteria,\n    isActive: segment.isActive,\n    cohortSize: typeof segment.customerCount === 'number' ? segment.customerCount : 0,\n    workflowRunId: runResponse.workflowRunId,\n    validatedAt: new Date().toISOString()\n  }\n};"
+        "jsCode": "const webhookPayload = ($json && $json.body && typeof $json.body === 'object') ? $json.body : null;\nconst directPayload = webhookPayload || ($json && $json.segmentId && $json.workflowRunId && !$json.id ? $json : null);\nif (directPayload && directPayload.segmentId) {\n  if (!directPayload.criteria) throw new Error('Segment ID or criteria is missing');\n  if (directPayload.isActive === false) throw new Error('Segment is inactive');\n  const executionId = String($execution.id || '');\n  if (!executionId) throw new Error('Execution ID is required');\n  if (typeof directPayload.workflowRunId !== 'string' || !directPayload.workflowRunId.trim()) {\n    throw new Error('Backend did not return a workflowRunId');\n  }\n  return {\n    json: {\n      segmentId: directPayload.segmentId,\n      segmentName: directPayload.segmentName || 'Segment',\n      ownerId: directPayload.ownerId || directPayload.triggeredByUserId || null,\n      executionId,\n      criteria: directPayload.criteria,\n      isActive: directPayload.isActive !== false,\n      cohortSize: typeof directPayload.cohortSize === 'number' ? directPayload.cohortSize : 0,\n      workflowRunId: directPayload.workflowRunId,\n      validatedAt: new Date().toISOString()\n    }\n  };\n}\nconst maxPagesCap = 50;\nconst segmentsNode = $('2. Get Active Segments');\nconst fetchedPages = segmentsNode && typeof segmentsNode.all === 'function' ? segmentsNode.all() : [];\nfor (const pageItem of fetchedPages) {\n  const meta = pageItem && pageItem.json && pageItem.json.meta;\n  if (meta && typeof meta.totalPages === 'number' && meta.totalPages > maxPagesCap) {\n    throw new Error(`Segment pagination cap (${maxPagesCap} pages) reached before totalPages (${meta.totalPages}); refusing partial segment evaluation`);\n  }\n}\nif (fetchedPages.length > 0) {\n  const lastMeta = fetchedPages[fetchedPages.length - 1].json && fetchedPages[fetchedPages.length - 1].json.meta;\n  if (lastMeta && typeof lastMeta.totalPages === 'number' && fetchedPages.length < lastMeta.totalPages) {\n    throw new Error(`Incomplete segment pages fetched (${fetchedPages.length}/${lastMeta.totalPages}); pagination cap reached before exhaustion`);\n  }\n}\nconst segment = $('3. Split Segments').item.json;\nconst runResponse = $json;\nconst segmentId = segment && segment.id;\nif (!segmentId || !segment.criteria) {\n  throw new Error('Segment ID or criteria is missing');\n}\nif (!segment.isActive) {\n  throw new Error('Segment is inactive');\n}\nconst executionId = String($execution.id || '');\nif (!executionId) {\n  throw new Error('Execution ID is required');\n}\nif (!runResponse || typeof runResponse.workflowRunId !== 'string' || !runResponse.workflowRunId.trim()) {\n  throw new Error('Backend did not return a workflowRunId');\n}\nreturn {\n  json: {\n    segmentId,\n    segmentName: segment.name,\n    ownerId: segment.createdBy || (segment.creator && segment.creator.id) || null,\n    executionId,\n    criteria: segment.criteria,\n    isActive: segment.isActive,\n    cohortSize: typeof segment.customerCount === 'number' ? segment.customerCount : 0,\n    workflowRunId: runResponse.workflowRunId,\n    validatedAt: new Date().toISOString()\n  }\n};"
       },
       "id": "node-5-validate",
       "name": "5. Validate Evaluation Request",
@@ -320,7 +344,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '').replace(/\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
         "options": {
           "timeout": 15000
         },
@@ -471,6 +495,17 @@
         [
           {
             "node": "12. Notify Backend on Anomaly",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "5. Validate Evaluation Request",
             "type": "main",
             "index": 0
           }

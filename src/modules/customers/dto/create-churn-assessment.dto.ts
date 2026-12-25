@@ -101,3 +101,43 @@ export class CreateChurnAssessmentDto {
   @IsUUID()
   workflowRunId?: string;
 }
+
+export class ChurnWorkflowCallbackDto {
+  @IsUUID()
+  workflowRunId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  assessmentId?: string;
+
+  @IsOptional()
+  @IsIn(['SUCCESS', 'FAILED'])
+  status?: 'SUCCESS' | 'FAILED';
+
+  @IsOptional()
+  @IsString()
+  explanation?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  explanationEvidence?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  @Type(() => Number)
+  explanationConfidence?: number;
+
+  @IsOptional()
+  retentionTaskCreated?: boolean;
+
+  @IsOptional()
+  @IsUUID()
+  taskId?: string;
+
+  @IsOptional()
+  @IsString()
+  errorMessage?: string;
+}

@@ -240,7 +240,9 @@ describe('CustomersService', () => {
         id: 'customer-1',
         createdBy: 'sales-1',
       });
-      (healthSnapshotsRepository.find as jest.Mock).mockResolvedValue(snapshots);
+      (healthSnapshotsRepository.find as jest.Mock).mockResolvedValue(
+        snapshots,
+      );
 
       await expect(
         service.findHealthAssessments('customer-1', salesActor),
@@ -1546,6 +1548,151 @@ describe('CustomersService', () => {
     });
   });
 
+  describe('WF06 churn workflow controls', () => {
+    it('creates a pending run and enqueues the webhook in the same transaction', async () => {
+      (customersRepository.findOne as jest.Mock).mockResolvedValue(
+        mockCustomer,
+      );
+      (workflowRunsRepository.findOne as jest.Mock).mockResolvedValue(null);
+      (workflowRunsRepository.create as jest.Mock).mockImplementation(
+        (value) => ({ ...value, id: 'wf06-run-1' }),
+      );
+      (workflowRunsRepository.save as jest.Mock).mockImplementation((value) =>
+        Promise.resolve(value),
+      );
+
+      const result = await service.triggerChurnMonitoring(
+        'customer-1',
+        mockSalesUser,
+        'client-key-1',
+      );
+
+      expect(result).toMatchObject({
+        workflowRunId: 'wf06-run-1',
+        status: WorkflowStatus.PENDING,
+      });
+      expect(workflowRunsRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workflowName: 'WF06_CHURN_MONITORING',
+          idempotencyKey: 'wf06:sales-1:customer-1:client-key-1',
+          status: WorkflowStatus.PENDING,
+        }),
+      );
+      expect(dispatcherMock.enqueue).toHaveBeenCalledWith(
+        expect.anything(),
+        'N8N_WF06_WEBHOOK_URL',
+        'wf06-churn-monitoring',
+        expect.objectContaining({
+          customerId: 'customer-1',
+          workflowRunId: 'wf06-run-1',
+        }),
+      );
+    });
+
+    it('reuses an idempotent run without enqueueing twice', async () => {
+      (customersRepository.findOne as jest.Mock).mockResolvedValue(
+        mockCustomer,
+      );
+      (workflowRunsRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'wf06-existing-run',
+        workflowName: 'WF06_CHURN_MONITORING',
+        status: WorkflowStatus.RUNNING,
+      });
+
+      const result = await service.triggerChurnMonitoring(
+        'customer-1',
+        mockSalesUser,
+        'client-key-1',
+      );
+
+      expect(result.workflowRunId).toBe('wf06-existing-run');
+      expect(workflowRunsRepository.create).not.toHaveBeenCalled();
+      expect(dispatcherMock.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('sanitizes failed run details and persists callback explanations', async () => {
+      (customersRepository.findOne as jest.Mock).mockResolvedValue(
+        mockCustomer,
+      );
+      const failedRun = {
+        id: 'wf06-run-1',
+        customerId: 'customer-1',
+        workflowName: 'WF06_CHURN_MONITORING',
+        status: WorkflowStatus.FAILED,
+        errorMessage: 'private exception with token=secret',
+        inputPayload: { private: 'input' },
+        outputPayload: { private: 'output' },
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        createdAt: new Date(),
+      };
+      (workflowRunsRepository.findOne as jest.Mock).mockResolvedValue(
+        failedRun,
+      );
+      (customerTasksRepository.findOne as jest.Mock).mockResolvedValue(null);
+
+      const status = await service.getChurnWorkflowStatus(
+        'customer-1',
+        mockSalesUser,
+        'wf06-run-1',
+      );
+
+      expect(status).toMatchObject({
+        workflowRunId: 'wf06-run-1',
+        status: WorkflowStatus.FAILED,
+        errorMessage: 'WF06 churn monitoring execution failed.',
+        retentionTaskCreated: false,
+        retentionTask: null,
+      });
+      expect(status).not.toHaveProperty('inputPayload');
+      expect(status).not.toHaveProperty('outputPayload');
+      expect(status?.errorMessage).not.toContain('secret');
+
+      const assessment = Object.assign(new CustomerChurnAssessment(), {
+        id: 'assessment-1',
+        customerId: 'customer-1',
+        metadata: { source: 'wf06' },
+      });
+      (workflowRunsRepository.findOne as jest.Mock).mockResolvedValue({
+        ...failedRun,
+        status: WorkflowStatus.RUNNING,
+        outputPayload: {},
+      });
+      (churnAssessmentsRepository.findOne as jest.Mock).mockResolvedValue(
+        assessment,
+      );
+
+      const callback = await service.handleChurnWorkflowCallback('customer-1', {
+        workflowRunId: 'wf06-run-1',
+        assessmentId: 'assessment-1',
+        explanation: 'Renewal risk is elevated.',
+        explanationEvidence: ['engagement declined'],
+        explanationConfidence: 0.9,
+        retentionTaskCreated: false,
+      });
+
+      expect(callback.status).toBe(WorkflowStatus.SUCCESS);
+      expect(assessment.metadata).toMatchObject({
+        source: 'wf06',
+        aiExplanation: {
+          summary: 'Renewal risk is elevated.',
+          evidence: ['engagement declined'],
+          confidence: 0.9,
+        },
+      });
+      expect(churnAssessmentsRepository.save).toHaveBeenCalledWith(assessment);
+      expect(workflowRunsRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: WorkflowStatus.SUCCESS,
+          outputPayload: expect.objectContaining({
+            assessmentId: 'assessment-1',
+            retentionTaskCreated: false,
+          }),
+        }),
+      );
+    });
+  });
+
   describe('churn assessments', () => {
     it('returns a bounded cohort with pagination metadata', async () => {
       (customersRepository.findAndCount as jest.Mock).mockResolvedValue([
@@ -2184,6 +2331,7 @@ describe('CustomersService', () => {
 
       expect(churnAssessmentsRepository.find).toHaveBeenCalledWith({
         where: { customerId: 'customer-1' },
+        relations: { tasks: true },
         order: { assessedAt: 'DESC' },
       });
     });

@@ -3,6 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -10,6 +13,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBody,
   ApiOperation,
@@ -234,5 +238,42 @@ export class SegmentsController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<EvaluateSegmentBulkResponseDto> {
     return this.segmentsService.evaluateAll(id, dto, actor);
+  }
+
+  @Post(':id/workflow-trigger')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary:
+      'Trigger complete n8n WF07 Customer Segmentation workflow for an active segment',
+  })
+  @ApiParam({ name: 'id', description: 'UUID of the segment' })
+  triggerWorkflow(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.segmentsService.triggerSegmentWorkflow(
+      id,
+      actor,
+      idempotencyKey,
+    );
+  }
+
+  @Get(':id/workflow-summary')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary:
+      'Get latest WF07 Customer Segmentation workflow run status and persisted summary',
+  })
+  @ApiParam({ name: 'id', description: 'UUID of the segment' })
+  @ApiQuery({ name: 'runId', required: false, type: String })
+  getWorkflowSummary(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query('runId') runId?: string,
+  ) {
+    return this.segmentsService.getSegmentWorkflowSummary(id, actor, runId);
   }
 }
