@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import { Lead } from '../leads/entities/lead.entity.js';
+import { Customer } from '../customers/entities/customer.entity.js';
 import { UserRole, UserStatus } from '../users/enums/user.enum.js';
 import { WorkflowRun } from './entities/workflow-run.entity.js';
 import { WorkflowStatus } from './enums/workflow.enum.js';
@@ -74,6 +75,7 @@ describe('WorkflowRunsService', () => {
       workflowName: 'lead-qualification',
       status: WorkflowStatus.RUNNING,
       leadId: run.leadId,
+      customerId: run.customerId,
       startedAt: run.startedAt,
       finishedAt: null,
       createdAt: run.createdAt,
@@ -95,6 +97,33 @@ describe('WorkflowRunsService', () => {
     run.lead = Object.assign(new Lead(), { ownerId: otherSalesUser.id });
     await expect(service.getById(run.id, admin)).resolves.toMatchObject({
       id: run.id,
+    });
+  });
+
+  it('allows a sales owner to read a run linked to a customer they own', async () => {
+    run.lead = undefined;
+    run.customer = Object.assign(new Customer(), { createdBy: owner.id, convertedLeads: [] });
+    run.customerId = '33333333-3333-4333-8333-333333333333';
+
+    await expect(service.getById(run.id, owner)).resolves.toMatchObject({
+      customerId: run.customerId,
+    });
+    expect(repository.findOne).toHaveBeenCalledWith({
+      where: { id: run.id },
+      relations: { lead: true, customer: { convertedLeads: true } },
+    });
+  });
+
+  it('allows a sales owner to read a run linked to a customer converted from their lead', async () => {
+    run.lead = undefined;
+    run.customer = Object.assign(new Customer(), {
+      createdBy: otherSalesUser.id,
+      convertedLeads: [Object.assign(new Lead(), { ownerId: owner.id, convertedBy: otherSalesUser.id })],
+    });
+    run.customerId = '33333333-3333-4333-8333-333333333333';
+
+    await expect(service.getById(run.id, owner)).resolves.toMatchObject({
+      customerId: run.customerId,
     });
   });
 
