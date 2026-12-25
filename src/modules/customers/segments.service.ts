@@ -3,9 +3,11 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity.js';
@@ -33,6 +35,8 @@ import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
 import { WorkflowStatus } from '../workflow/enums/workflow.enum.js';
 import { SegmentWorkflowCallbackDto } from './dto/segment-workflow-callback.dto.js';
 import { UserRole } from '../users/enums/user.enum.js';
+import { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-dispatch.service.js';
+import { isPostgresUniqueViolation } from '../../common/utils/idempotency.util.js';
 
 @Injectable()
 export class SegmentsService {
@@ -56,6 +60,12 @@ export class SegmentsService {
 
     @Optional()
     private readonly dataSource?: DataSource,
+
+    @Optional()
+    private readonly configService?: ConfigService,
+
+    @Optional()
+    private readonly dispatcher?: N8nWorkflowDispatchService,
   ) {}
 
   async create(
@@ -789,6 +799,283 @@ export class SegmentsService {
     return {
       workflowRunId: savedRun.id,
       status: savedRun.status,
+    };
+  }
+
+  async triggerSegmentWorkflow(
+    segmentId: string,
+    actor: AuthenticatedUser,
+    clientProvidedKey?: string,
+  ): Promise<{
+    message: string;
+    workflowRunId: string;
+    status: WorkflowStatus;
+  }> {
+    const segment = await this.segmentsRepository.findOne({
+      where: { id: segmentId },
+    });
+    if (!segment) {
+      throw new NotFoundException(`Segment '${segmentId}' not found`);
+    }
+    if (actor.role === UserRole.SALES && segment.createdBy !== actor.id) {
+      throw new NotFoundException(`Segment '${segmentId}' not found`);
+    }
+    if (!segment.isActive) {
+      throw new BadRequestException(
+        'Cannot run WF07 on an inactive segment. Activate the segment first.',
+      );
+    }
+
+    const n8nApiKey =
+      this.configService?.get<string>('N8N_API_KEY') ||
+      this.configService?.get<string>('N8N_WEBHOOK_SECRET');
+
+    if (!n8nApiKey) {
+      throw new InternalServerErrorException(
+        'Webhook authentication secret (N8N_API_KEY / N8N_WEBHOOK_SECRET) is not configured',
+      );
+    }
+
+    const trimmedKey =
+      typeof clientProvidedKey === 'string' ? clientProvidedKey.trim() : '';
+    if (!trimmedKey) {
+      throw new BadRequestException(
+        'Idempotency-Key header is required and cannot be empty',
+      );
+    }
+    if (trimmedKey.length > 120) {
+      throw new BadRequestException(
+        'Idempotency-Key header must be at most 120 characters',
+      );
+    }
+
+    const idempotencyKey = `wf07:${actor.id}:${segment.id}:${trimmedKey}`;
+    const dispatcher = this.dispatcher ?? new N8nWorkflowDispatchService();
+
+    let savedRun: WorkflowRun;
+    if (this.dataSource) {
+      try {
+        savedRun = await this.dataSource.transaction(async (manager) => {
+          const workflowRunsRepo = manager.getRepository(WorkflowRun);
+          const existingRun = await workflowRunsRepo.findOne({
+            where: { idempotencyKey },
+          });
+          if (existingRun) {
+            if (existingRun.workflowName !== 'WF07_CUSTOMER_SEGMENTATION') {
+              throw new ConflictException(
+                `Idempotency key is already used by another workflow: ${existingRun.workflowName}`,
+              );
+            }
+            return existingRun;
+          }
+
+          const workflowRun = workflowRunsRepo.create({
+            workflowName: 'WF07_CUSTOMER_SEGMENTATION',
+            triggeredByUserId: actor.id,
+            status: WorkflowStatus.PENDING,
+            startedAt: new Date(),
+            idempotencyKey,
+            inputPayload: {
+              segmentId: segment.id,
+              segmentName: segment.name,
+              ownerId: segment.createdBy,
+              triggeredByUserId: actor.id,
+              requestedAt: new Date().toISOString(),
+            },
+            outputPayload: null,
+          });
+
+          const run = await workflowRunsRepo.save(workflowRun);
+
+          await dispatcher.enqueue(
+            manager,
+            'N8N_WF07_WEBHOOK_URL',
+            'wf07-customer-segmentation',
+            {
+              segmentId: segment.id,
+              segmentName: segment.name,
+              ownerId: segment.createdBy,
+              criteria: segment.criteria,
+              isActive: segment.isActive,
+              workflowRunId: run.id,
+              triggeredByUserId: actor.id,
+              timestamp: new Date().toISOString(),
+            },
+          );
+
+          return run;
+        });
+      } catch (error) {
+        if (!isPostgresUniqueViolation(error)) {
+          throw error;
+        }
+        const concurrentRun = await this.workflowRunRepository.findOne({
+          where: { idempotencyKey },
+        });
+        if (!concurrentRun) {
+          throw error;
+        }
+        if (concurrentRun.workflowName !== 'WF07_CUSTOMER_SEGMENTATION') {
+          throw new ConflictException(
+            `Idempotency key is already used by another workflow: ${concurrentRun.workflowName}`,
+          );
+        }
+        savedRun = concurrentRun;
+      }
+    } else {
+      const existingRun = await this.workflowRunRepository.findOne({
+        where: { idempotencyKey },
+      });
+      if (existingRun) {
+        if (existingRun.workflowName !== 'WF07_CUSTOMER_SEGMENTATION') {
+          throw new ConflictException(
+            `Idempotency key is already used by another workflow: ${existingRun.workflowName}`,
+          );
+        }
+        savedRun = existingRun;
+      } else {
+        const workflowRun = this.workflowRunRepository.create({
+          workflowName: 'WF07_CUSTOMER_SEGMENTATION',
+          triggeredByUserId: actor.id,
+          status: WorkflowStatus.PENDING,
+          startedAt: new Date(),
+          idempotencyKey,
+          inputPayload: {
+            segmentId: segment.id,
+            segmentName: segment.name,
+            ownerId: segment.createdBy,
+            triggeredByUserId: actor.id,
+            requestedAt: new Date().toISOString(),
+          },
+          outputPayload: null,
+        });
+        savedRun = await this.workflowRunRepository.save(workflowRun);
+      }
+    }
+
+    return {
+      message: 'WF07 customer segmentation workflow queued',
+      workflowRunId: savedRun.id,
+      status: savedRun.status,
+    };
+  }
+
+  async getSegmentWorkflowSummary(
+    segmentId: string,
+    actor: AuthenticatedUser,
+    runId?: string,
+  ): Promise<{
+    workflowRunId: string;
+    segmentId: string;
+    status: WorkflowStatus;
+    startedAt: Date | null;
+    finishedAt: Date | null;
+    createdAt: Date;
+    errorMessage: string | null;
+    summary: {
+      statistics: {
+        total: number;
+        processed: number;
+        matched: number;
+        unmatched: number;
+        matchRate: string;
+      } | null;
+      aiInsights: Array<{
+        insight: string;
+        evidence: string;
+        confidence: number;
+      }>;
+      rejectedInsights: number;
+      anomalyDetected: boolean;
+      receivedAt: string | null;
+    } | null;
+  } | null> {
+    const segment = await this.segmentsRepository.findOne({
+      where: { id: segmentId },
+    });
+    if (!segment) {
+      throw new NotFoundException(`Segment '${segmentId}' not found`);
+    }
+    if (actor.role === UserRole.SALES && segment.createdBy !== actor.id) {
+      throw new NotFoundException(`Segment '${segmentId}' not found`);
+    }
+
+    const qb = this.workflowRunRepository
+      .createQueryBuilder('run')
+      .where('run.workflowName = :workflowName', {
+        workflowName: 'WF07_CUSTOMER_SEGMENTATION',
+      })
+      .andWhere("run.inputPayload ->> 'segmentId' = :segmentId", { segmentId });
+
+    if (runId) {
+      qb.andWhere('run.id = :runId', { runId });
+    } else {
+      qb.orderBy('run.createdAt', 'DESC');
+    }
+
+    const run = await qb.getOne();
+
+    if (!run) {
+      if (runId) {
+        throw new NotFoundException(`WorkflowRun '${runId}' not found`);
+      }
+      return null;
+    }
+
+    const safeErrorPattern =
+      /^N8N_EXECUTION_FAILED:([A-Z0-9_]{2,80}): ([^\r\n]{1,120})$/;
+    const errorMessage =
+      run.status === WorkflowStatus.FAILED && run.errorMessage
+        ? safeErrorPattern.test(run.errorMessage)
+          ? run.errorMessage
+          : 'WF07 segmentation execution failed.'
+        : null;
+
+    const output = run.outputPayload as Record<string, unknown> | null;
+    const hasSummary = Boolean(
+      output &&
+      (output.statistics ||
+        Array.isArray(output.aiInsights) ||
+        output.receivedAt),
+    );
+
+    return {
+      workflowRunId: run.id,
+      segmentId,
+      status: run.status,
+      startedAt: run.startedAt,
+      finishedAt: run.finishedAt,
+      createdAt: run.createdAt,
+      errorMessage,
+      summary:
+        hasSummary && output
+          ? {
+              statistics:
+                (output.statistics as {
+                  total: number;
+                  processed: number;
+                  matched: number;
+                  unmatched: number;
+                  matchRate: string;
+                }) ?? null,
+              aiInsights: Array.isArray(output.aiInsights)
+                ? (output.aiInsights as Array<{
+                    insight: string;
+                    evidence: string;
+                    confidence: number;
+                  }>)
+                : [],
+              rejectedInsights:
+                typeof output.rejectedInsights === 'number'
+                  ? output.rejectedInsights
+                  : 0,
+              anomalyDetected: Boolean(output.anomalyDetected),
+              receivedAt:
+                typeof output.receivedAt === 'string'
+                  ? output.receivedAt
+                  : null,
+            }
+          : null,
     };
   }
 
