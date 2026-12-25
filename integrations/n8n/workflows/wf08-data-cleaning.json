@@ -104,7 +104,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/data-cleaning/scans/' + $node['Code: Validate Event'].json.workflowRunId }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/data-cleaning/scans/' + $node['Code: Validate Event'].json.workflowRunId }}",
         "options": {
           "timeout": 20000
         },
@@ -139,7 +139,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/data-cleaning/scans/' + $node['Code: Validate Event'].json.workflowRunId + '/leads' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/data-cleaning/scans/' + $node['Code: Validate Event'].json.workflowRunId + '/leads' }}",
         "options": {
           "timeout": 30000
         },
@@ -272,7 +272,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/data-cleaning/callback' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/data-cleaning/callback' }}",
         "options": {
           "timeout": 30000
         },
@@ -346,7 +346,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/data-cleaning/notify-reviewer' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/data-cleaning/notify-reviewer' }}",
         "options": {
           "timeout": 15000
         },
