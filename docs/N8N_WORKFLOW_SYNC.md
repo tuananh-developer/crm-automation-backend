@@ -57,12 +57,11 @@ AI_MODEL=gemini-3.8-flash
 AI_API_KEY=your-gemini-api-key
 ```
 
-Set one explicit provider and model, then put that provider's credential in the
-single `AI_API_KEY` variable. Supported providers are Gemini, OpenRouter,
-OpenAI, DeepSeek and Anthropic. The workflow selects the matching endpoint,
-authentication header and request format from `AI_PROVIDER`; do not set
-`AI_API_FORMAT`, `AI_BASE_URL`, or provider-specific key variables. No local
-OpenAI SDK or credential is required; n8n sends the HTTP request directly.
+Set `AI_PROVIDER` to `gemini` or `openrouter`, choose that provider's model
+in `AI_MODEL`, and store its API key in the one shared `AI_API_KEY` variable.
+The workflow chooses the correct HTTPS endpoint from `AI_PROVIDER` and sends
+the request directly from n8n. No provider-specific key variables or local SDK
+are required.
 
 
 Use `./scripts/compose.sh` for local Docker Compose operations. The wrapper
