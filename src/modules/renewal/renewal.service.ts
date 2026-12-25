@@ -378,8 +378,9 @@ export class RenewalService {
     const amountMatches =
       sourceAmount === null
         ? citedAmount === null
-        : Number.isFinite(citedAmount) &&
-          Math.abs(citedAmount - sourceAmount) < 0.005;
+        : citedAmount !== null &&
+        Number.isFinite(citedAmount) &&
+        Math.abs(citedAmount - sourceAmount) < 0.005;
 
     // Strip caller-forged consent/template/policy/approval flags. Grounding is
     // fail-closed and requires both workflow grounding and amount verification.
