@@ -24,7 +24,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers?page=1&limit=100",
+        "url": "={{ 'http://backend:3000/api/v1' }}/internal/n8n/customers?page=1&limit=100",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -58,7 +58,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const first = $input.first().json || {};\nif (!Array.isArray(first.data) || !first.meta) throw new Error('Invalid customer cohort response');\nconst totalPages = Number(first.meta.totalPages);\nconst expectedTotal = Number(first.meta.total);\nconst limit = Number(first.meta.limit);\nif (!Number.isInteger(totalPages) || totalPages < 0 || totalPages > 1000 || !Number.isInteger(expectedTotal) || expectedTotal < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid cohort pagination metadata');\nif (expectedTotal === 0) { if (totalPages !== 0 || first.data.length !== 0) throw new Error('Inconsistent empty customer cohort response'); return []; }\nif (totalPages < 1) throw new Error('Non-empty cohort has no pages');\nconst customers = [...first.data];\nconst baseUrl = $env.CRM_API_BASE_URL;\nconst apiKey = $env.N8N_API_KEY;\nif (!baseUrl || !apiKey) throw new Error('CRM_API_BASE_URL and N8N_API_KEY are required');\nfor (let page = 2; page <= totalPages; page++) {\n  const response = await this.helpers.httpRequest({ method: 'GET', url: baseUrl.replace(/\\/$/, '') + '/internal/n8n/customers?page=' + page + '&limit=' + limit, headers: { 'x-n8n-api-key': apiKey }, json: true, timeout: 30000 });\n  if (!response || !Array.isArray(response.data)) throw new Error('Invalid customer cohort page ' + page);\n  customers.push(...response.data);\n}\nif (customers.length !== expectedTotal) throw new Error('Customer cohort pagination incomplete');\nreturn customers.map(customer => ({ json: customer }));"
+        "jsCode": "const first = $input.first().json || {};\nif (!Array.isArray(first.data) || !first.meta) throw new Error('Invalid customer cohort response');\nconst totalPages = Number(first.meta.totalPages);\nconst expectedTotal = Number(first.meta.total);\nconst limit = Number(first.meta.limit);\nif (!Number.isInteger(totalPages) || totalPages < 0 || totalPages > 1000 || !Number.isInteger(expectedTotal) || expectedTotal < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid cohort pagination metadata');\nif (expectedTotal === 0) { if (totalPages !== 0 || first.data.length !== 0) throw new Error('Inconsistent empty customer cohort response'); return []; }\nif (totalPages < 1) throw new Error('Non-empty cohort has no pages');\nconst customers = [...first.data];\nconst baseUrl = 'http://backend:3000/api/v1';\nconst apiKey = $env.N8N_API_KEY;\nif (!apiKey) throw new Error('N8N_API_KEY is required');\nfor (let page = 2; page <= totalPages; page++) {\n  const response = await this.helpers.httpRequest({ method: 'GET', url: baseUrl.replace(/\\/$/, '') + '/internal/n8n/customers?page=' + page + '&limit=' + limit, headers: { 'x-n8n-api-key': apiKey }, json: true, timeout: 30000 });\n  if (!response || !Array.isArray(response.data)) throw new Error('Invalid customer cohort page ' + page);\n  customers.push(...response.data);\n}\nif (customers.length !== expectedTotal) throw new Error('Customer cohort pagination incomplete');\nreturn customers.map(customer => ({ json: customer }));"
       },
       "id": "node-3-split-customers",
       "name": "3. Split Customer Batch",
@@ -84,7 +84,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers/{{ $json.customerId }}/churn-context",
+        "url": "={{ 'http://backend:3000/api/v1' }}/internal/n8n/customers/{{ $json.customerId }}/churn-context",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -131,7 +131,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customers/{{ $json.customerId }}/churn-assessments",
+        "url": "={{ 'http://backend:3000/api/v1' }}/internal/n8n/customers/{{ $json.customerId }}/churn-assessments",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ asOfDate: $json.asOfDate, evidence: $json.evidence, coverage: $json.coverage, metadata: { correlationId: $json.correlationId, source: 'WF06' } }) }}",
@@ -278,7 +278,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CRM_API_BASE_URL }}/internal/n8n/customer-tasks",
+        "url": "={{ 'http://backend:3000/api/v1' }}/internal/n8n/customer-tasks",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ customerId: $json.customerId, assessmentId: $json.assessmentId, taskType: 'RETENTION', priority: 'HIGH', idempotencyKey: 'wf06:' + $json.customerId + ':' + $json.assessmentId + ':RETENTION', notes: $json.explanation || 'High churn risk retention follow-up', metadata: { correlationId: $json.correlationId, riskLevel: $json.riskLevel, score: $json.score } }) }}",
