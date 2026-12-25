@@ -95,6 +95,53 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     }
   });
 
+  it.each([
+    [
+      'integrations/n8n/workflows/wf06-churn-monitoring.json',
+      '9. AI Explanation',
+    ],
+    [
+      'integrations/n8n/workflows/wf07-customer-segmentation.json',
+      '9. Generate AI Insights',
+    ],
+  ])('%s builds system and user messages for both providers', (path, nodeName) => {
+    const workflow = readWorkflow(path);
+    const aiRequest = workflow.nodes.find((node) => node.name === nodeName);
+    const rawExpr = String(aiRequest?.parameters?.jsonBody ?? '');
+    expect(rawExpr.startsWith('={{') && rawExpr.endsWith('}}')).toBe(true);
+    const exprBody = rawExpr.slice(3, -2).trim();
+
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    const evaluate = new Function(
+      '$env',
+      '$json',
+      `return (${exprBody});`,
+    ) as (env: Record<string, string>, input: Record<string, unknown>) => unknown;
+    const input = { score: 42, evidence: ['recent usage decline'] };
+    const env = {
+      AI_MODEL: 'gemini-2.5-flash',
+      AI_API_KEY: 'test-key',
+    };
+
+    const gemini = evaluate(
+      { ...env, AI_PROVIDER: 'gemini' },
+      input,
+    ) as {
+      systemInstruction?: { parts?: Array<{ text?: string }> };
+      contents?: Array<{ parts?: Array<{ text?: string }> }>;
+    };
+    expect(gemini.systemInstruction?.parts?.[0]?.text).toBeTruthy();
+    expect(gemini.contents?.[0]?.parts?.[0]?.text).toBe(JSON.stringify(input));
+
+    const openRouter = evaluate(
+      { ...env, AI_PROVIDER: 'openrouter' },
+      input,
+    ) as { messages?: Array<{ role?: string; content?: string }> };
+    expect(openRouter.messages).toHaveLength(2);
+    expect(openRouter.messages?.[0]?.role).toBe('system');
+    expect(openRouter.messages?.[1]?.content).toBe(JSON.stringify(input));
+  });
+
   it('normalizes Chat Completions and native Gemini text responses', () => {
     const workflow = readWorkflow(AI_WORKFLOWS[0]);
     const parser = workflow.nodes.find(
