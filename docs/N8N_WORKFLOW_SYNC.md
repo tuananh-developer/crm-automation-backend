@@ -41,7 +41,6 @@ N8N_VERSION=2.39.8
 N8N_ENCRYPTION_KEY=<existing-instance-encryption-key>
 N8N_RUNNERS_AUTH_TOKEN=<fresh-32-byte-random-token>
 N8N_PUBLIC_API_KEY=<your-n8n-public-api-key>
-BACKEND_INTERNAL_URL=http://host.docker.internal:3000
 ```
 
 Copy `.env.n8n.example` to `.env.n8n` if needed. Preserve the exact
@@ -122,6 +121,8 @@ If n8n contains multiple workflows with the same exact name, the script skips
 that definition. Resolve the duplicate names in n8n first, then rerun the sync.
 
 ## 4. Important boundary
+
+All workflow definitions call the backend through the Docker Compose service DNS name `http://backend:3000` (API prefix `/api/v1`). No backend URL environment variable is required in n8n. This address is intended for workflows running inside the project's Docker Compose network.
 
 This synchronizes workflow definitions, not external services. RabbitMQ queues
 and bindings are provisioned separately by the Docker Compose RabbitMQ
