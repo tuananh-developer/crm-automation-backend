@@ -1565,7 +1565,6 @@ describe('FeedbackService', () => {
           AI_API_KEY: 'test-gemini-key',
         },
         mockLookup,
-      )
       ) as Record<string, unknown>;
 
       expect(geminiPayload).toEqual({
@@ -1581,7 +1580,6 @@ describe('FeedbackService', () => {
           AI_API_KEY: 'test-openrouter-key',
         },
         mockLookup,
-      )
       ) as Record<string, unknown>;
 
       expect(openRouterPayload).toEqual({
