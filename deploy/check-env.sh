@@ -86,8 +86,8 @@ if [[ "$(read_env LOCAL_RABBITMQ_USER)" == "guest" ]]; then
 fi
 
 backend_internal_url="$(read_env BACKEND_INTERNAL_URL)"
-if [[ "$backend_internal_url" != http://* && "$backend_internal_url" != https://* ]]; then
-  echo "BACKEND_INTERNAL_URL must be an HTTP(S) origin reachable from the n8n container." >&2
+if [[ ! "$backend_internal_url" =~ ^https?://[^/]+/?$ ]]; then
+  echo "BACKEND_INTERNAL_URL must be an HTTP(S) origin without a path, reachable from the n8n container." >&2
   exit 1
 fi
 
