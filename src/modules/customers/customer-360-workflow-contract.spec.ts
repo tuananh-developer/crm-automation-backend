@@ -205,7 +205,6 @@ describe('WF05 Customer 360 Workflow Contract', () => {
           AI_API_KEY: 'test-gemini-key',
         },
         { prompt: 'Summarize customer 360.' },
-      )
       ) as Record<string, unknown>;
 
       expect(geminiPayload).toEqual({
@@ -221,7 +220,6 @@ describe('WF05 Customer 360 Workflow Contract', () => {
           AI_API_KEY: 'test-openrouter-key',
         },
         { prompt: 'Summarize customer 360.' },
-      )
       ) as Record<string, unknown>;
 
       expect(openRouterPayload).toEqual({
