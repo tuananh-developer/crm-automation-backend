@@ -167,7 +167,7 @@ describe('WF09 - Workflow & Contract Verification', () => {
       expect(parseNode?.parameters?.jsCode).not.toContain('evaluatedAt');
     });
 
-    it('sends Gemini and OpenRouter with the shared Chat Completions request shape', () => {
+    it('sends native Gemini and OpenRouter request payloads with provider-specific routing', () => {
       const aiNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: AI Summarizer',
       );
@@ -188,10 +188,13 @@ describe('WF09 - Workflow & Contract Verification', () => {
         { prompt: 'Summarize conversation.' },
       ) as Record<string, unknown>;
 
+      expect(String(aiNode?.parameters?.url)).toContain('/v1beta/models/');
+      expect(String(aiNode?.parameters?.url)).toContain('/api/v1/chat/completions');
       expect(geminiPayload).toEqual({
-        model: 'gemini-2.5-flash',
-        messages: [{ role: 'user', content: 'Summarize conversation.' }],
-        temperature: 0.2,
+        contents: [
+          { role: 'user', parts: [{ text: 'Summarize conversation.' }] },
+        ],
+        generationConfig: { temperature: 0.2 },
       });
 
       const openRouterPayload = evalBody(
