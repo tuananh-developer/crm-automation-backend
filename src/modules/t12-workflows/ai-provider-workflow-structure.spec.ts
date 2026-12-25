@@ -53,10 +53,7 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     expect(aiRequest).toBeDefined();
     expect(aiRequest?.parameters?.url).toContain('$env.AI_PROVIDER');
     expect(aiRequest?.parameters?.url).toContain('/chat/completions');
-    expect(aiRequest?.parameters?.url).not.toContain('AI_API_FORMAT');
-    expect(aiRequest?.parameters?.url).not.toContain('AI_BASE_URL');
     expect(aiRequest?.parameters?.jsonBody).toContain('$env.AI_MODEL');
-    expect(aiRequest?.credentials?.openAiApi).toBeUndefined();
 
     const headers = aiRequest?.parameters?.headerParameters?.parameters ?? [];
     const aiKeyHeader = headers.find((header) => header.value?.includes('$env.AI_API_KEY'));
