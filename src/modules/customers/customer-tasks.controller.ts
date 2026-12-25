@@ -92,7 +92,7 @@ export class CustomerTasksController {
       description: dto.description?.trim() || null,
       priority: dto.priority ?? 'MEDIUM',
       assignedTo: dto.assignedTo ?? null,
-      dueAt: dto.dueAt ? new Date(dto.dueAt).toISOString() : null,
+      dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
       notes: dto.notes ?? null,
       sourceEntityType: dto.sourceEntityType ?? null,
       sourceEntityId: dto.sourceEntityId ?? null,
@@ -108,7 +108,7 @@ export class CustomerTasksController {
         (existing.description ?? null) === normalized.description &&
         String(existing.priority) === normalized.priority &&
         (existing.assignedTo ?? null) === normalized.assignedTo &&
-        (existing.dueAt?.toISOString() ?? null) === normalized.dueAt &&
+        (existing.dueAt?.toISOString() ?? null) === (normalized.dueAt?.toISOString() ?? null) &&
         (existing.notes ?? null) === normalized.notes &&
         (existing.sourceEntityType ?? null) === normalized.sourceEntityType &&
         (existing.sourceEntityId ?? null) === normalized.sourceEntityId &&
