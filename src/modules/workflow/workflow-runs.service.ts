@@ -40,17 +40,18 @@ export class WorkflowRunsService {
     const qb = this.workflowRunsRepository
       .createQueryBuilder('run')
       .leftJoin('run.lead', 'lead')
-      .leftJoin('run.customer', 'customer');
+      .leftJoin('run.customer', 'customer')
+      .leftJoin('customer.convertedLeads', 'convertedLead');
     if (actor.role === UserRole.SALES) {
       qb.andWhere(
-        '(run.triggeredByUserId = :actorId OR lead.ownerId = :actorId OR customer.createdBy = :actorId)',
+        '(run.triggeredByUserId = :actorId OR lead.ownerId = :actorId OR customer.createdBy = :actorId OR convertedLead.ownerId = :actorId OR convertedLead.convertedBy = :actorId)',
         { actorId: actor.id },
       );
     }
     if (query.status) qb.andWhere('run.status = :status', { status: query.status });
     if (query.workflowName) qb.andWhere('run.workflowName = :workflowName', { workflowName: query.workflowName });
     qb.orderBy('run.createdAt', 'DESC').skip((page - 1) * limit).take(limit);
-    const [runs, total] = await qb.getManyAndCount();
+    const [runs, total] = await qb.distinct(true).getManyAndCount();
     return {
       data: runs.map((run) => ({
         id: run.id,
