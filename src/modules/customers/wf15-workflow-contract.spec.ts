@@ -498,11 +498,14 @@ describe('WF15 Account Management Workflow Contract', () => {
     const node8 = wf.nodes.find((n) => n.name === '8. Call AI Explanation');
     expect(node8?.type).toBe('n8n-nodes-base.httpRequest');
     expect(node8?.parameters?.method).toBe('POST');
-    expect(node8?.parameters?.url).toContain('/chat/completions');
-    expect(node8?.parameters?.url).toContain('generativelanguage.googleapis.com/v1beta/openai');
+    expect(node8?.parameters?.url).toContain('/api/v1/chat/completions');
+    expect(node8?.parameters?.url).toContain('generativelanguage.googleapis.com/v1beta/models/');
+    expect(node8?.parameters?.url).toContain(':generateContent');
     expect(node8?.parameters?.jsonBody).toContain('AI_PROVIDER');
     expect(node8?.parameters?.jsonBody).toContain('AI_MODEL');
     expect(node8?.parameters?.jsonBody).toContain('recommendedActions');
+    expect(node8?.parameters?.jsonBody).toContain("role: 'system'");
+    expect(node8?.parameters?.jsonBody).toContain('content: systemPrompt');
 
     const node9 = wf.nodes.find((n) => n.name === '9. Parse AI Output & Validate Actions');
     expect(node9?.parameters?.jsCode).toContain('response.choices?.[0]?.message?.content');
