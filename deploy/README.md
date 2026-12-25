@@ -1,17 +1,16 @@
-# CRM production deployment: Vercel + EC2 + PostgreSQL + Tailscale
+# CRM production deployment: Vercel + Ubuntu VPS + Docker Hub + SSH
 
 ## Architecture
 
-- Vercel hosts the Next.js frontend and deploys it from the frontend GitHub repository.
-- One Ubuntu EC2 instance runs NestJS Backend, PostgreSQL, RabbitMQ, n8n, and Caddy as Docker Compose services.
-- PostgreSQL stores CRM business data in the persistent `postgres_data` Docker volume; n8n uses SQLite in its own persistent volume.
-- The Frontend stays on Vercel; no frontend container is deployed to EC2.
-- The existing Docker Hub repository `tanhisme/crm-automation-backend` stores the backend runtime image and deployment-config bundle under separate immutable tags.
-- GitHub Actions runs CI, publishes both images, and invokes AWS Systems Manager Run Command. EC2 pulls versioned images from Docker Hub; it does not clone the GitHub repository.
-- Caddy is the public ingress for the API and the n8n webhook/form endpoints only.
-- Tailscale runs on the EC2 host. Tailscale Serve exposes the n8n editor over HTTPS on tailnet port 8443 to authenticated devices only; this avoids sharing host port 443 with Caddy.
+- Vercel hosts the Next.js frontend.
+- One Ubuntu VPS runs NestJS Backend, PostgreSQL, RabbitMQ, n8n, and Caddy with Docker Compose.
+- PostgreSQL business data is persisted in the `postgres_data` Docker volume; n8n SQLite data is persisted in `n8n_data`.
+- GitHub Actions runs CI for pull requests and pushes to `main`. A successful CI run on `main` pauses at the protected `production` environment and waits for your manual approval.
+- Only after approval does GitHub Actions build the backend and deployment-config images, push immutable commit tags plus moving `latest` tags to Docker Hub, then connect to the VPS over SSH.
+- The VPS does not build from source. It pulls the immutable image, runs migrations, recreates the required containers, and verifies the backend health endpoint.
+- Caddy is the public ingress for the API and n8n webhook/form endpoints only. SSH local port forwarding provides private access to the n8n editor; no VPN or extra public port is required.
 
-This is a cost-conscious single-instance deployment. EC2 remains a single point of failure and this is not a highly available architecture.
+This is a single-server deployment and is not highly available. 4 GiB RAM is strongly recommended; 8 GiB is preferred. The deployment script does not enforce a RAM threshold, so a smaller VPS may still attempt deployment, but memory pressure can cause containers to be killed/restarted or the deployment to fail. Swap can reduce some out-of-memory failures but does not replace RAM.
 
 ## Public and private endpoints
 
@@ -19,107 +18,116 @@ This is a cost-conscious single-instance deployment. EC2 remains a single point 
 | --- | --- |
 | CRM API | Public HTTPS through Caddy at `API_DOMAIN` |
 | n8n production/test webhooks | Public HTTPS through Caddy at `N8N_WEBHOOK_DOMAIN`, limited to webhook/form paths |
-| n8n Editor and REST API | Tailscale only at `N8N_EDITOR_BASE_URL` |
+| n8n Editor and REST API | SSH local-forward tunnel to `127.0.0.1:5678`; never public |
 | RabbitMQ and RabbitMQ Management | Docker internal network only |
 | Backend, n8n, and PostgreSQL ports | Not exposed to the public network |
-| EC2 administration | AWS Systems Manager Session Manager / Run Command; optionally SSH over Tailscale |
+| VPS administration | SSH; n8n editor is accessible only through an SSH local-forward tunnel |
 
-Caddy returns 404 for the root path and every non-webhook/form path on the public n8n hostname. This keeps the editor and n8n REST API off the public ingress. The n8n container publishes port 5678 on host loopback only; Tailscale Serve listens on tailnet HTTPS port 8443 and proxies to that loopback port, leaving public Caddy HTTPS on 443.
+Caddy returns 404 for the root path and every non-webhook/form path on the public n8n hostname. This keeps the editor and n8n REST API off the public ingress. The n8n container publishes port 5678 on host loopback only. To use the editor, create an SSH tunnel from your workstation; the editor is not exposed on the VPS public interfaces.
 
 The n8n editor and webhook URLs intentionally use different hostnames. This follows n8n's reverse-proxy guidance for separating the editor from public webhooks and forms. Do not add a catch-all reverse proxy for the n8n webhook hostname.
 
-## EC2 requirements
+## VPS requirements
 
-- Ubuntu 26.04 x86_64.
-- At least 4 GiB RAM; 8 GiB is recommended for comfortable headroom.
-- At least 10 GiB free root disk; 30 GiB gp3 is a reasonable initial allocation.
+- Ubuntu 24.04 LTS or newer, x86_64.
+- 4 GiB RAM strongly recommended; 8 GiB preferred. Smaller instances are not blocked by the deploy script but may run out of memory under load.
+- At least 30 GiB disk recommended for images, logs, and persistent data.
 - Docker Engine and Docker Compose v2.
-- SSM Agent online in Systems Manager and an instance profile with `AmazonSSMManagedInstanceCore`.
-- Tailscale installed by the bootstrap script, with the EC2 device authorized in your tailnet.
-- Tailscale MagicDNS and HTTPS certificates / Serve enabled for your tailnet in the Tailscale admin console.
-- Outbound HTTPS access to AWS Systems Manager, Docker Hub, and Tailscale.
-- Security Group inbound TCP 80 and 443 only. Do not expose 3000, 5672, 15672, 5678, or 5432. Prefer no public SSH rule; use SSM or Tailscale SSH if needed.
-- Use an Elastic IP if using `nip.io` for the public API and webhook hostnames.
+- Public DNS names for `API_DOMAIN` and `N8N_WEBHOOK_DOMAIN`, both pointing to the VPS.
+- Inbound TCP 80 and 443 for Caddy. Do not expose 3000, 5672, 15672, 5678, or 5432 publicly.
+- SSH access for the GitHub Actions deploy user. Use a dedicated key and passwordless sudo.
 
-## One-time EC2 bootstrap (no GitHub checkout)
+The deployment script does not block on detected RAM. Monitor memory and container restarts closely on smaller VPS plans.
 
-The deployment-config image contains the production Compose file, Caddyfile, RabbitMQ definitions, environment checker, and deployment scripts. It is published into the existing Docker Hub repository using `config-*` tags.
+## One-time VPS setup
 
-Create the deployment directory:
+Docker Engine and Compose must already be installed. The deployment files are distributed through the config image; no Git checkout is needed on the VPS.
+
+After the first approved release has published `config-latest`, run on the VPS:
 
 ```bash
 sudo mkdir -p /opt/crm-automation-backend
-```
-
-After the deployment-config image has been published, run:
-
-```bash
 sudo docker pull tanhisme/crm-automation-backend:config-latest
 sudo docker run --rm -v /opt/crm-automation-backend:/target tanhisme/crm-automation-backend:config-latest
-sudo bash /opt/crm-automation-backend/deploy/bootstrap-ec2.sh
+# The config installer creates .env.production from the example only when missing.
+# Do not overwrite an existing production environment file.
+sudo chmod 600 /opt/crm-automation-backend/deploy/.env.production
+sudo nano /opt/crm-automation-backend/deploy/.env.production
 ```
 
-Run bootstrap from an interactive terminal (SSH over Tailscale or an SSM Session Manager shell). The script:
+Fill all required values: public API/webhook domains, ACME email, Vercel frontend origin, the localhost-only n8n editor settings from the example, and unique random secrets for PostgreSQL, RabbitMQ, JWT, n8n API/webhook, and n8n encryption. Configure AI and SMTP only when needed. The example memory limits are for the 4 GiB baseline; increase them only on larger VPS plans.
 
-1. Preserves an existing non-placeholder `.env.production`; when migrating an older deployment it renames the legacy `N8N_DOMAIN` value to `N8N_WEBHOOK_DOMAIN`.
-2. Installs and starts Tailscale on the EC2 host. The first run prints a Tailscale login URL; authorize the EC2 device in your tailnet.
-3. Reads the EC2 node's MagicDNS name and configures `N8N_EDITOR_BASE_URL` to use that private Tailscale HTTPS hostname.
-4. Prompts for public API/webhook domains, ACME email, frontend origin, and the AI provider, model and API key.
-5. Generates separate PostgreSQL admin/application passwords plus unique RabbitMQ, JWT, n8n API, webhook, and n8n encryption secrets locally on EC2.
-6. Selects container memory limits based on detected instance RAM and validates the production environment without printing secrets.
-7. Pulls prebuilt images, starts Compose without building, configures Tailscale Serve, and checks the backend health, public API HTTPS, and n8n editor isolation.
+Validate without printing secrets:
 
-When Tailscale first requests authorization, open the printed URL from a browser, approve the device, and allow HTTPS certificates / Serve for the tailnet if the admin console requests it. Install Tailscale on your laptop and sign in to the same tailnet to open the n8n editor URL printed at the end of bootstrap.
+```bash
+sudo bash /opt/crm-automation-backend/deploy/check-env.sh
+sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml config --quiet
+```
 
-The bootstrap script preserves an existing non-placeholder `.env.production`. It never regenerates live secrets. Keep `/opt/crm-automation-backend/deploy/.env.production` root-only. Never paste its contents into chat or commit it. Preserve `N8N_ENCRYPTION_KEY` permanently after n8n has stored credentials; never run `docker compose down -v`.
+Keep the n8n editor private; do not publish port 5678 or change its `127.0.0.1` bind. Tailscale is not required. From your workstation, run `ssh -N -L 5678:127.0.0.1:5678 <deploy-user>@<VPS_PUBLIC_IP>`, then open `http://localhost:5678/` in your browser. Keep the SSH session running while using the editor.
+
+The config installer preserves an existing `.env.production`; it never overwrites production secrets. Preserve `N8N_ENCRYPTION_KEY` after n8n stores credentials. Never run `docker compose down -v`.
 
 ## Vercel frontend configuration
 
 In the Vercel project for the frontend, set the production API base URL to the public API endpoint:
 
 ```dotenv
-NEXT_PUBLIC_API_BASE_URL=https://api.<EC2_PUBLIC_IP>.nip.io/api/v1
+NEXT_PUBLIC_API_BASE_URL=https://api.<VPS_PUBLIC_IP>.nip.io/api/v1
 ```
 
-Use the actual `API_DOMAIN` selected during EC2 bootstrap (or your custom API domain), then redeploy the frontend so the Next.js build picks up the new public environment variable. In the backend `.env.production`, `FRONTEND_URL` must be the exact Vercel production origin only, for example `https://crm-automation-frontend.vercel.app` (no path).
+Use the actual `API_DOMAIN` configured on the VPS (or your custom API domain), then redeploy the frontend. In the backend `.env.production`, `FRONTEND_URL` must be the exact Vercel production origin only, for example `https://crm-automation-frontend.vercel.app` (no path).
 
-## GitHub Actions configuration
+## GitHub Actions approval gate
 
-In the backend repository, configure:
+Create the repository environment **before merging this workflow change**:
 
-**Repository Variables**
+1. Open **Settings → Environments → New environment**.
+2. Name it exactly `production`.
+3. Under **Deployment protection rules**, enable **Required reviewers** and add your GitHub account.
+4. Leave **Prevent self-review** unchecked so you can approve releases triggered by your own merge.
+5. Save the protection rules.
+
+After CI passes on `main`, the release job displays **Waiting**. Open the Actions run, select **Review deployments**, then choose **Approve and deploy**. Rejecting the pending job prevents both Docker Hub publishing and VPS deployment.
+
+This repository is public, so required reviewers are available on GitHub Free. See [GitHub environment approvals](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [reviewing deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments).
+
+## GitHub Actions variables and secrets
+
+Repository variable:
 - `DOCKERHUB_USERNAME=tanhisme`
-- `AWS_REGION=ap-southeast-2` (or the AWS region where the EC2 instance is created)
-- `AWS_EC2_INSTANCE_ID=<your EC2 instance ID>`
-- `ENABLE_EC2_DEPLOY=false` until one-time bootstrap and public API / private n8n checks succeed.
 
-**Repository Secrets**
-- `DOCKERHUB_TOKEN` (Docker Hub access token with read/write access to `tanhisme/crm-automation-backend`)
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
+Repository secret:
+- `DOCKERHUB_TOKEN`: Docker Hub PAT with Read & Write access to `tanhisme/crm-automation-backend`.
 
-The EC2 instance role must include `AmazonSSMManagedInstanceCore`. The GitHub IAM identity needs least-privilege SSM permissions for the target instance and `AWS-RunShellScript`, plus read-command-invocation permissions.
+Environment secrets under `production`:
+- `VPS_HOST`: VPS public IP or hostname.
+- `VPS_USER`: SSH account used by Actions.
+- `VPS_SSH_PRIVATE_KEY`: private key corresponding to the public key installed for that account.
+- `VPS_KNOWN_HOSTS`: pinned SSH host-key line(s), verified out-of-band.
+- `VPS_SSH_PORT`: optional; defaults to `22`.
 
-## CI/CD release flow
+The deploy account must be able to run `sudo -n` and Docker without an interactive password prompt. No AWS keys, EC2 variables, or SSM permissions are used.
 
-1. A PR runs CI (lint, build, unit tests, migrations, E2E, deployment Compose validation, Caddyfile validation, and deployment-bundle image validation).
-2. After merge to `main`, the successful main-branch CI run triggers the publish workflow.
-3. GitHub Actions builds and pushes two image variants into the same Docker Hub repository:
-   - Runtime: `tanhisme/crm-automation-backend:sha-xxxxxxx`
-   - Deployment config: `tanhisme/crm-automation-backend:config-sha-xxxxxxx`
-   Both variants also receive `latest` and `config-latest` tags for one-time bootstrap convenience.
-4. When `ENABLE_EC2_DEPLOY=true`, GitHub Actions invokes SSM. EC2 pulls the matching config bundle, installs deployment files while preserving `.env.production`, pulls the matching runtime image, runs migrations, updates Backend/n8n/Caddy, restarts Caddy with the new config, reapplies Tailscale Serve, and waits for the Backend health endpoint.
-5. Stale CI runs are skipped if their commit is no longer the current `main` head.
+For the first setup, leave VPS secrets absent: the first approved run will publish images and explicitly skip VPS deployment. Finish the one-time server setup, configure SSH, then add the environment secrets. Following approved releases deploy automatically.
 
-EC2 does not need Git, GitHub credentials, or application source code. It only pulls versioned image tags from Docker Hub and receives deployment commands through SSM.
+## Release lifecycle
+
+1. Pull request: CI checks code, tests, migrations, Compose, and the deployment bundle. No image is published.
+2. Merge to `main`: CI runs again for the merge commit.
+3. CI passes: the release job pauses at the protected `production` environment. Docker Hub has not been changed yet.
+4. You approve: GitHub Actions builds and pushes `sha-xxxxxxx`, `latest`, `config-sha-xxxxxxx`, and `config-latest` tags.
+5. When VPS secrets are configured, Actions connects by SSH, installs the matching config bundle without overwriting `.env.production`, pulls the immutable backend image, runs migrations, restarts the required containers, keeps the n8n editor loopback-only, and checks `/api/v1/health`.
+6. Every step and log is visible in the same GitHub Actions run. Stale releases are refused if `main` advances.
+
+The VPS only pulls and runs prebuilt images. Docker build time and resource usage stay on GitHub-hosted runners.
 
 ## Operations
 
 ```bash
 sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml ps
 sudo docker compose --env-file /opt/crm-automation-backend/deploy/.env.production -f /opt/crm-automation-backend/deploy/compose.production.yml logs --tail=150 backend backend-migrate postgres n8n rabbitmq caddy
-sudo tailscale status
-sudo tailscale serve status
+ssh -N -L 5678:127.0.0.1:5678 <deploy-user>@<VPS_PUBLIC_IP>
 ```
 
-Back up PostgreSQL regularly and keep the EC2 Docker volumes (especially `postgres_data`, `n8n_data`, and `rabbitmq_data`). Do not use `docker compose down -v`.
+Back up PostgreSQL regularly and preserve Docker volumes (especially `postgres_data`, `n8n_data`, and `rabbitmq_data`). Do not use `docker compose down -v`.

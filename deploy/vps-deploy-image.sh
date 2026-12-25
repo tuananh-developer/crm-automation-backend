@@ -15,15 +15,21 @@ if [[ ! "$IMAGE_TAG" =~ ^sha-[0-9a-f]{7}$ ]]; then
   echo "Refusing non-immutable image tag: $IMAGE_TAG" >&2
   exit 2
 fi
-if [[ ! -f "$ENV_FILE" || ! -f "$COMPOSE_FILE" ]]; then
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Run this script as root (the GitHub Actions deploy user must have passwordless sudo)." >&2
+  exit 1
+fi
+if [[ ! -s "$ENV_FILE" || ! -s "$COMPOSE_FILE" ]]; then
   echo "Production environment or Compose configuration is missing." >&2
-  echo "Run deploy/bootstrap-ec2.sh once before enabling automatic deployment." >&2
+  echo "Complete the one-time VPS setup in deploy/README.md first." >&2
   exit 1
 fi
-if [[ "${EUID}" -ne 0 ]]; then
-  echo "Run this script as root (the SSM workflow invokes it with sudo)." >&2
+
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+  echo "Docker Engine and Docker Compose v2 must be installed on the VPS." >&2
   exit 1
 fi
+# The n8n editor remains bound to 127.0.0.1:5678 and is accessed via SSH port forwarding.
 
 exec 9>/var/lock/crm-automation-deploy.lock
 flock 9
@@ -31,7 +37,7 @@ flock 9
 set_env_value() {
   local key="$1" value="$2"
   if grep -qE "^${key}=" "$ENV_FILE"; then
-    sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+    sed -i "s#^${key}=.*#${key}=${value}#" "$ENV_FILE"
   else
     printf '\n%s=%s\n' "$key" "$value" >> "$ENV_FILE"
   fi
@@ -44,37 +50,29 @@ compose() {
 echo "Deploying backend image tag: $IMAGE_TAG"
 set_env_value BACKEND_IMAGE_TAG "$IMAGE_TAG"
 
-if ! compose config --quiet; then
-  echo "Compose configuration validation failed." >&2
-  exit 1
-fi
-
-if ! compose pull backend backend-migrate; then
-  echo "Failed to pull the requested backend image." >&2
-  exit 1
-fi
+bash "$APP_DIR/deploy/check-env.sh" "$ENV_FILE"
+compose config --quiet
+compose pull backend backend-migrate
 
 if ! compose up -d --no-build backend n8n caddy; then
-  echo "Backend deployment, database migration, or proxy/automation restart failed. Recent logs:" >&2
+  echo "Backend deployment, database migration, or dependent service startup failed. Recent logs:" >&2
   compose logs --tail=160 backend-migrate backend n8n caddy >&2 || true
   exit 1
 fi
 
-# Caddyfile is bind-mounted and the admin API is disabled; restart it to load updated config.
 if ! compose restart caddy; then
   echo "Caddy restart failed after deployment config update." >&2
   compose logs --tail=100 caddy >&2 || true
   exit 1
 fi
 
-bash "$APP_DIR/deploy/configure-tailscale-serve.sh"
-
 echo "Waiting for backend health endpoint..."
 for attempt in $(seq 1 60); do
   if compose exec -T backend node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" >/dev/null 2>&1; then
     echo "Backend health check passed."
-    compose ps backend backend-migrate rabbitmq n8n caddy
+    compose ps backend backend-migrate postgres rabbitmq n8n caddy
     echo "Deployment completed: backend=$IMAGE_TAG"
+    echo "n8n editor remains private on 127.0.0.1:5678; use SSH local forwarding to access it."
     exit 0
   fi
   sleep 5

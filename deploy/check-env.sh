@@ -44,7 +44,7 @@ for key in "${required_secrets[@]}"; do
   seen_secrets["$value"]="$key"
 done
 
-for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_TAILSCALE_DNS_NAME N8N_EDITOR_BASE_URL FRONTEND_URL ACME_EMAIL POSTGRES_ADMIN_USER LOCAL_DB_HOST LOCAL_DB_PORT LOCAL_DB_NAME LOCAL_DB_USER LOCAL_RABBITMQ_USER; do
+for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_HOST N8N_PROTOCOL N8N_EDITOR_BASE_URL N8N_SECURE_COOKIE FRONTEND_URL ACME_EMAIL POSTGRES_ADMIN_USER LOCAL_DB_HOST LOCAL_DB_PORT LOCAL_DB_NAME LOCAL_DB_USER LOCAL_RABBITMQ_USER; do
   value="$(read_env "$key")"
   if [[ -z "$value" ]]; then
     echo "$key must be set in $ENV_FILE." >&2
@@ -57,11 +57,11 @@ if [[ "$(read_env NODE_ENV)" != "production" ]]; then
   exit 1
 fi
 if [[ "$(read_env USE_LOCAL_DB)" != "true" || "$(read_env USE_LOCAL_AMQP)" != "true" || "$(read_env ALLOW_LOCAL_INFRA_IN_PRODUCTION)" != "true" ]]; then
-  echo "Expected EC2 mode: private Compose PostgreSQL + private Compose RabbitMQ." >&2
+  echo "Expected private Compose PostgreSQL + private Compose RabbitMQ." >&2
   exit 1
 fi
 if [[ -n "$(read_env DATABASE_URL)" ]]; then
-  echo "DATABASE_URL must be empty when PostgreSQL runs on EC2." >&2
+  echo "DATABASE_URL must be empty when PostgreSQL runs in the private Compose network." >&2
   exit 1
 fi
 if [[ "$(read_env LOCAL_DB_HOST)" != "postgres" || "$(read_env LOCAL_DB_PORT)" != "5432" ]]; then
@@ -93,8 +93,10 @@ fi
 
 api_domain="$(read_env API_DOMAIN)"
 n8n_webhook_domain="$(read_env N8N_WEBHOOK_DOMAIN)"
-tailscale_dns_name="$(read_env N8N_TAILSCALE_DNS_NAME)"
+n8n_host="$(read_env N8N_HOST)"
+n8n_protocol="$(read_env N8N_PROTOCOL)"
 editor_base_url="$(read_env N8N_EDITOR_BASE_URL)"
+secure_cookie="$(read_env N8N_SECURE_COOKIE)"
 
 if [[ "$api_domain" == "$n8n_webhook_domain" ]]; then
   echo "API_DOMAIN and N8N_WEBHOOK_DOMAIN must be different hostnames." >&2
@@ -104,8 +106,8 @@ if [[ "$api_domain" == *example.com* || "$n8n_webhook_domain" == *example.com* ]
   echo "Replace example.com hostnames with real DNS names." >&2
   exit 1
 fi
-if [[ "$editor_base_url" != "https://${tailscale_dns_name}:8443/" ]]; then
-  echo "N8N_EDITOR_BASE_URL must exactly match the HTTPS Tailscale DNS name, including its trailing slash." >&2
+if [[ "$n8n_host" != "localhost" || "$n8n_protocol" != "http" || "$editor_base_url" != "http://localhost:5678/" || "$secure_cookie" != "false" ]]; then
+  echo "Keep the n8n editor on localhost over HTTP; access it through an SSH local-forward tunnel, not a public port." >&2
   exit 1
 fi
 
