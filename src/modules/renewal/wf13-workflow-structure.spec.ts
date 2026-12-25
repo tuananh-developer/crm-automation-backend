@@ -173,6 +173,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
       contractNumber: 'CTR-2026-100',
       renewalDate: '2026-12-15T00:00:00.000Z',
       urgency: 'HIGH',
+      amount: '12000.00',
     };
 
     const groundedResult = fn(
@@ -186,6 +187,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
                   'Hello, your contract CTR-2026-100 renews on 2026-12-15.',
                 citedContractNumber: 'CTR-2026-100',
                 citedRenewalDate: '2026-12-15',
+                citedAmount: 12000,
               }),
             },
           },
@@ -208,6 +210,9 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
         sourceCustomerId: 'customer-uuid-1',
         citedContractNumber: 'CTR-2026-100',
         citedRenewalDate: '2026-12-15',
+        sourceAmount: 12000,
+        citedAmount: 12000,
+        amountMatches: true,
       },
     });
 
@@ -245,6 +250,71 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
         grounded: false,
       }),
     });
+  });
+
+  it('uses backend amount as the canonical contract value and rejects a mismatched AI amount', () => {
+    const aiNode = workflow.nodes.find(
+      (node) => node.name === 'HTTP Request: AI Renewal Recommendation',
+    );
+    const promptBody = aiNode?.parameters?.jsonBody ?? '';
+    expect(promptBody).toContain('$json.amount');
+    expect(promptBody).not.toContain('$json.value ||');
+
+    const validateNode = workflow.nodes.find(
+      (node) => node.name === 'Code: Validate Draft',
+    );
+    const jsCode = validateNode?.parameters?.jsCode;
+    expect(jsCode).toContain('amountMatches');
+    expect(jsCode).toContain('contract.amount');
+  });
+
+  it('rejects an AI-cited amount that differs from the canonical backend amount', () => {
+    const validateNode = workflow.nodes.find(
+      (node) => node.name === 'Code: Validate Draft',
+    );
+    const fn = new Function('$json', '$node', '$env', validateNode?.parameters?.jsCode ?? '') as (
+      $json: Record<string, unknown>,
+      $node: Record<string, { json: Record<string, unknown> }>,
+      $env: Record<string, string>,
+    ) => Record<string, unknown>;
+    const result = fn(
+      {
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              recommendation: 'Renew CTR-2026-100',
+              draftContent: 'Your contract CTR-2026-100 renews on 2026-12-15.',
+              citedContractNumber: 'CTR-2026-100',
+              citedRenewalDate: '2026-12-15',
+              citedAmount: 0,
+            }),
+          },
+        }],
+      },
+      {
+        'Code: Calculate Renewal Urgency': {
+          json: {
+            id: 'contract-uuid-1',
+            customerId: 'customer-uuid-1',
+            contractNumber: 'CTR-2026-100',
+            renewalDate: '2026-12-15T00:00:00.000Z',
+            urgency: 'HIGH',
+            amount: '12000.00',
+          },
+        },
+      },
+      { AI_PROVIDER: 'openrouter', AI_MODEL: 'openai/gpt-4o-mini' },
+    );
+
+    expect(result).toMatchObject({
+      validationResult: {
+        grounded: false,
+        sourceAmount: 12000,
+        citedAmount: 0,
+        amountMatches: false,
+      },
+    });
+    expect(result.recommendation).toBe('Standard renewal terms review for CTR-2026-100');
   });
 
   it('evaluates eligibility condition in the IF node with expressions', () => {
