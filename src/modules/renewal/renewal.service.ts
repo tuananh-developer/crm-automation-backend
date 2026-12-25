@@ -463,7 +463,7 @@ export class RenewalService {
         `Email content must reference contract number ${contract.contractNumber}`,
       );
     }
-    if (/\\{\\{.*?\\}\\}/.test(draftContent)) {
+    if (/\{\{.*?\}\}/.test(draftContent)) {
       throw new BadRequestException(
         'Email content contains unresolved template placeholders',
       );
@@ -1060,7 +1060,7 @@ export class RenewalService {
       const storedContent =
         draft.draftContent?.trim() ||
         `Dear ${customer.name}, your contract ${contract.contractNumber} is due for renewal.`;
-      const subjectMatch = /^Subject:\\s*(.+)\\r?\\n(?:\\r?\\n)?/i.exec(storedContent);
+      const subjectMatch = /^Subject:\s*(.+)\r?\n(?:\r?\n)?/i.exec(storedContent);
       const subject = subjectMatch?.[1]?.trim() ||
         `Contract Renewal Proposal — ${contract.contractNumber}`;
       const bodyText = subjectMatch
