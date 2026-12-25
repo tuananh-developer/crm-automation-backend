@@ -57,11 +57,11 @@ if [[ "$(read_env NODE_ENV)" != "production" ]]; then
   exit 1
 fi
 if [[ "$(read_env USE_LOCAL_DB)" != "true" || "$(read_env USE_LOCAL_AMQP)" != "true" || "$(read_env ALLOW_LOCAL_INFRA_IN_PRODUCTION)" != "true" ]]; then
-  echo "Expected EC2 mode: private Compose PostgreSQL + private Compose RabbitMQ." >&2
+  echo "Expected private Compose PostgreSQL + private Compose RabbitMQ." >&2
   exit 1
 fi
 if [[ -n "$(read_env DATABASE_URL)" ]]; then
-  echo "DATABASE_URL must be empty when PostgreSQL runs on EC2." >&2
+  echo "DATABASE_URL must be empty when PostgreSQL runs in the private Compose network." >&2
   exit 1
 fi
 if [[ "$(read_env LOCAL_DB_HOST)" != "postgres" || "$(read_env LOCAL_DB_PORT)" != "5432" ]]; then
