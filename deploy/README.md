@@ -10,7 +10,7 @@
 - The VPS does not build from source. It pulls the immutable image, runs migrations, recreates the required containers, and verifies the backend health endpoint.
 - Caddy is the public ingress for the API and n8n webhook/form endpoints only. SSH local port forwarding provides private access to the n8n editor; no VPN or extra public port is required.
 
-This is a single-server deployment and is not highly available. Use a VPS with at least 4 GiB RAM; 8 GiB is recommended. The previous 1.9 GiB VPS configuration is below the stack's minimum.
+This is a single-server deployment and is not highly available. 4 GiB RAM is strongly recommended; 8 GiB is preferred. The deployment script does not enforce a RAM threshold, so a smaller VPS may still attempt deployment, but memory pressure can cause containers to be killed/restarted or the deployment to fail. Swap can reduce some out-of-memory failures but does not replace RAM.
 
 ## Public and private endpoints
 
@@ -30,14 +30,14 @@ The n8n editor and webhook URLs intentionally use different hostnames. This foll
 ## VPS requirements
 
 - Ubuntu 24.04 LTS or newer, x86_64.
-- At least 4 GiB RAM; 8 GiB is recommended. Swap does not replace RAM.
+- 4 GiB RAM strongly recommended; 8 GiB preferred. Smaller instances are not blocked by the deploy script but may run out of memory under load.
 - At least 30 GiB disk recommended for images, logs, and persistent data.
 - Docker Engine and Docker Compose v2.
 - Public DNS names for `API_DOMAIN` and `N8N_WEBHOOK_DOMAIN`, both pointing to the VPS.
 - Inbound TCP 80 and 443 for Caddy. Do not expose 3000, 5672, 15672, 5678, or 5432 publicly.
 - SSH access for the GitHub Actions deploy user. Use a dedicated key and passwordless sudo.
 
-The deployment script refuses to deploy if it detects less than 3584 MiB RAM.
+The deployment script does not block on detected RAM. Monitor memory and container restarts closely on smaller VPS plans.
 
 ## One-time VPS setup
 
