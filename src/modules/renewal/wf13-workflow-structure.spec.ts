@@ -127,7 +127,7 @@ describe('WF13 - AI Renewal Management Agent Workflow Structure', () => {
           (header: { name: string; value?: string }) => header.value?.includes('$env.AI_API_KEY'),
         );
         expect(aiKeyHeader?.value).toContain('$env.AI_API_KEY');
-        expect(aiKeyHeader?.name).toContain('anthropic');
+        expect(aiKeyHeader?.name).toBe('Authorization');
       } else {
         expect(node.parameters?.url).toContain('/api/v1/internal/n8n/renewal');
       }
