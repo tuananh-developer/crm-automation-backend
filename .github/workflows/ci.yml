@@ -106,6 +106,7 @@ jobs:
       - name: Prepare ephemeral CI environment
         run: |
           cp deploy/.env.production.example deploy/.env.production
+          sed -i 's#^BACKEND_INTERNAL_URL=.*#BACKEND_INTERNAL_URL=http://ci-placeholder.invalid#' deploy/.env.production
           for key in POSTGRES_ADMIN_PASSWORD LOCAL_DB_PASSWORD LOCAL_RABBITMQ_PASSWORD JWT_SECRET N8N_API_KEY N8N_WEBHOOK_SECRET N8N_ENCRYPTION_KEY; do
             value="$(openssl rand -hex 32)"
             sed -i "s|^${key}=.*|${key}=${value}|" deploy/.env.production
@@ -130,7 +131,7 @@ jobs:
             sed -i "s#^${key}=.*#${key}=${value}#" .env.n8n
           done
           bash -n scripts/compose.sh
-          ./scripts/compose.sh config --quiet
+          BACKEND_INTERNAL_URL=ci-placeholder ./scripts/compose.sh config --quiet
       - name: Validate shell scripts and production environment
         run: |
           bash -n deploy/check-env.sh

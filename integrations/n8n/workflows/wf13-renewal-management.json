@@ -88,7 +88,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/contracts?days=30' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/contracts?days=30' }}",
         "options": {
           "timeout": 15000
         },
@@ -135,7 +135,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/contracts/' + $json.id }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/contracts/' + $json.id }}",
         "options": {
           "timeout": 15000
         },
@@ -239,7 +239,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/drafts' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/drafts' }}",
         "options": {
           "timeout": 15000
         },
@@ -299,7 +299,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/send-message' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/send-message' }}",
         "options": {
           "timeout": 15000
         },
@@ -335,7 +335,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/approval-tasks' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/approval-tasks' }}",
         "options": {
           "timeout": 15000
         },
@@ -371,7 +371,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://localhost:3000') + '/api/v1/internal/n8n/renewal/record-attempt' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/renewal/record-attempt' }}",
         "options": {
           "timeout": 15000
         },
