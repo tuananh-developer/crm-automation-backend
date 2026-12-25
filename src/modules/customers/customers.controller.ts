@@ -324,6 +324,47 @@ export class CustomersController {
     return this.customersService.findChurnAssessments(customerId, actor);
   }
 
+  @Post(':customerId/churn-assessments/trigger')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary:
+      'Trigger WF06 Churn Monitoring workflow for an authorized customer',
+  })
+  @ApiParam({ name: 'customerId', description: 'UUID of the customer' })
+  triggerChurnMonitoring(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.customersService.triggerChurnMonitoring(
+      customerId,
+      actor,
+      idempotencyKey,
+    );
+  }
+
+  @Get(':customerId/churn-assessments/workflow-status')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary:
+      'Get latest WF06 Churn Monitoring workflow run status for a customer',
+  })
+  @ApiParam({ name: 'customerId', description: 'UUID of the customer' })
+  @ApiQuery({ name: 'runId', required: false, type: String })
+  getChurnWorkflowStatus(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query('runId') runId?: string,
+  ) {
+    return this.customersService.getChurnWorkflowStatus(
+      customerId,
+      actor,
+      runId,
+    );
+  }
+
   @Get(':customerId/health-assessments')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({
