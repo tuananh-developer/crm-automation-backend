@@ -12,6 +12,9 @@ interface WorkflowNode {
     jsonBody?: string;
     authentication?: string;
     nodeCredentialType?: string;
+    headerParameters?: {
+      parameters?: Array<{ name: string; value: string }>;
+    };
     messages?: {
       values?: Array<{ role?: string; content?: string }>;
     };
@@ -108,7 +111,12 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node2?.parameters?.url).toContain(
       '/api/v1/internal/n8n/account-health/customers?isStrategic=true',
     );
-    expect(node2?.parameters?.nodeCredentialType).toBe('httpHeaderAuth');
+    expect(node2?.parameters?.authentication).toBeUndefined();
+    expect(node2?.parameters?.nodeCredentialType).toBeUndefined();
+    expect(node2?.parameters?.headerParameters?.parameters).toContainEqual({
+      name: 'x-n8n-api-key',
+      value: '={{ $env.N8N_API_KEY }}',
+    });
   });
 
   it('configures Node 3 to extract and filter strategic customers from paginated { data, meta } and flat structures', () => {
@@ -413,11 +421,15 @@ describe('WF15 Account Management Workflow Contract', () => {
                   recommendedActions: [
                     {
                       type: 'CREATE_RETENTION_TASK',
-                      evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
+                      evidence: [
+                        { customerId: 'cust-1', snapshotId: 'snap-1' },
+                      ],
                     },
                     {
                       type: 'INVALID_ACTION',
-                      evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
+                      evidence: [
+                        { customerId: 'cust-1', snapshotId: 'snap-1' },
+                      ],
                     },
                   ],
                 }),
@@ -444,18 +456,109 @@ describe('WF15 Account Management Workflow Contract', () => {
     });
   });
 
+  it('normalizes both CRM_API_BASE_URL and CRM_BACKEND_URL with or without trailing /api/v1 and uses x-n8n-api-key header auth on every backend HTTP node', () => {
+    const evaluateUrlExpression = (
+      expression: string,
+      env: Record<string, string | undefined>,
+      json: Record<string, unknown> = { id: 'cust-123' },
+    ): string => {
+      const inner = expression.replace(/^=\{\{\s*/, '').replace(/\s*\}\}$/, '');
+      return vm.runInNewContext(inner, { $env: env, $json: json }) as string;
+    };
 
-  it('normalizes CRM base URLs that already include /api/v1 for every backend HTTP node', () => {
-    const backendNodes = [
-      '2. Fetch Strategic Accounts',
-      '5. Fetch Account Health Context',
-      '7. Call Backend Account Health API',
-      '11. Create Retention Task',
-      '12. Notify Account Owner',
+    const backendNodes: Array<{ name: string; expectedPath: string }> = [
+      {
+        name: '2. Fetch Strategic Accounts',
+        expectedPath:
+          '/api/v1/internal/n8n/account-health/customers?isStrategic=true&limit=100',
+      },
+      {
+        name: '5. Fetch Account Health Context',
+        expectedPath:
+          '/api/v1/internal/n8n/account-health/customers/cust-123/context',
+      },
+      {
+        name: '7. Call Backend Account Health API',
+        expectedPath: '/api/v1/internal/n8n/account-health/calculate',
+      },
+      {
+        name: '11. Create Retention Task',
+        expectedPath: '/api/v1/internal/n8n/customer-tasks',
+      },
+      {
+        name: '12. Notify Account Owner',
+        expectedPath: '/api/v1/notifications/internal/create',
+      },
     ];
-    for (const nodeName of backendNodes) {
-      const node = wf.nodes.find((n) => n.name === nodeName);
-      expect(node?.parameters?.url).toContain('replace(/\\/api\\/v1$/');
+
+    const envCases: Array<{
+      label: string;
+      env: Record<string, string | undefined>;
+      expectedOrigin: string;
+    }> = [
+      {
+        label: 'CRM_API_BASE_URL without /api/v1',
+        env: { CRM_API_BASE_URL: 'http://backend:3000' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_API_BASE_URL with trailing /',
+        env: { CRM_API_BASE_URL: 'http://backend:3000/' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_API_BASE_URL with /api/v1',
+        env: { CRM_API_BASE_URL: 'http://backend:3000/api/v1' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_API_BASE_URL with /api/v1/',
+        env: { CRM_API_BASE_URL: 'http://backend:3000/api/v1/' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_BACKEND_URL without /api/v1 (CRM_API_BASE_URL unset)',
+        env: { CRM_BACKEND_URL: 'http://backend:3000' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_BACKEND_URL with trailing / (CRM_API_BASE_URL unset)',
+        env: { CRM_BACKEND_URL: 'http://backend:3000/' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_BACKEND_URL with /api/v1 (CRM_API_BASE_URL unset)',
+        env: { CRM_BACKEND_URL: 'http://backend:3000/api/v1' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'CRM_BACKEND_URL with /api/v1/ (CRM_API_BASE_URL unset)',
+        env: { CRM_BACKEND_URL: 'http://backend:3000/api/v1/' },
+        expectedOrigin: 'http://backend:3000',
+      },
+      {
+        label: 'both env vars unset (default fallback)',
+        env: {},
+        expectedOrigin: 'http://localhost:3000',
+      },
+    ];
+
+    for (const { name, expectedPath } of backendNodes) {
+      const node = wf.nodes.find((n) => n.name === name);
+      expect(node).toBeDefined();
+      expect(node?.parameters?.authentication).toBeUndefined();
+      expect(node?.parameters?.nodeCredentialType).toBeUndefined();
+      expect(node?.parameters?.headerParameters?.parameters).toContainEqual({
+        name: 'x-n8n-api-key',
+        value: '={{ $env.N8N_API_KEY }}',
+      });
+
+      const urlExpr = node?.parameters?.url ?? '';
+      for (const envCase of envCases) {
+        const resolved = evaluateUrlExpression(urlExpr, envCase.env);
+        expect(resolved).toBe(`${envCase.expectedOrigin}${expectedPath}`);
+        expect(resolved).not.toContain('/api/v1/api/v1');
+      }
     }
   });
 
@@ -472,19 +575,31 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node8?.type).toBe('n8n-nodes-base.httpRequest');
     expect(node8?.parameters?.method).toBe('POST');
     expect(node8?.parameters?.url).toContain('/chat/completions');
-    expect(node8?.parameters?.url).toContain('generativelanguage.googleapis.com/v1beta/openai');
+    expect(node8?.parameters?.url).toContain(
+      'generativelanguage.googleapis.com/v1beta/openai',
+    );
     expect(node8?.parameters?.jsonBody).toContain('AI_PROVIDER');
     expect(node8?.parameters?.jsonBody).toContain('AI_MODEL');
     expect(node8?.parameters?.jsonBody).toContain('recommendedActions');
 
-    const node9 = wf.nodes.find((n) => n.name === '9. Parse AI Output & Validate Actions');
-    expect(node9?.parameters?.jsCode).toContain('response.choices?.[0]?.message?.content');
-    expect(node9?.parameters?.jsCode).toContain('response.candidates?.[0]?.content?.parts');
+    const node9 = wf.nodes.find(
+      (n) => n.name === '9. Parse AI Output & Validate Actions',
+    );
+    expect(node9?.parameters?.jsCode).toContain(
+      'response.choices?.[0]?.message?.content',
+    );
+    expect(node9?.parameters?.jsCode).toContain(
+      'response.candidates?.[0]?.content?.parts',
+    );
 
     const node11 = wf.nodes.find((n) => n.name === '11. Create Retention Task');
-    expect(node11?.parameters?.url).toContain('/api/v1/internal/n8n/customer-tasks');
+    expect(node11?.parameters?.url).toContain(
+      '/api/v1/internal/n8n/customer-tasks',
+    );
     expect(node11?.parameters?.jsonBody).toContain('title: $json.taskTitle');
-    expect(node11?.parameters?.jsonBody).toContain("sourceEntityType: 'AccountHealthSnapshot'");
+    expect(node11?.parameters?.jsonBody).toContain(
+      "sourceEntityType: 'AccountHealthSnapshot'",
+    );
     expect(node11?.parameters?.jsonBody).toContain('assignedTo: $json.ownerId');
 
     const node12 = wf.nodes.find((n) => n.name === '12. Notify Account Owner');
