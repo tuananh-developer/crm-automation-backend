@@ -20,8 +20,9 @@ export class CreateCustomerTaskDto {
   assessmentId?: string | null;
 
   @IsOptional()
-  @IsIn(['RETENTION'])
-  taskType?: 'RETENTION';
+  @IsString()
+  @MaxLength(50)
+  taskType?: string;
 
   @IsOptional()
   @IsIn(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])

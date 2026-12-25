@@ -18,6 +18,7 @@ import { SegmentsService } from './segments.service.js';
 import { SegmentsController } from './segments.controller.js';
 import { CustomersService } from './customers.service.js';
 import { CustomersController } from './customers.controller.js';
+import { CustomerTasksController } from './customer-tasks.controller.js';
 import { AccountHealthService } from './account-health.service.js';
 import { AccountHealthController } from './account-health.controller.js';
 import { AccountHealthSnapshot } from './entities/account-health-snapshot.entity.js';
@@ -59,6 +60,7 @@ import { WorkflowExecutionClaimsService } from '../t12-workflows/workflow-execut
     AccountHealthController,
     SegmentsController,
     CustomersController,
+    CustomerTasksController,
     InternalChurnController,
     InternalCustomerTasksController,
     InternalSegmentsWorkflowController,

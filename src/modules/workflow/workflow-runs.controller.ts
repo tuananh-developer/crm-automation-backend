@@ -4,6 +4,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -22,6 +23,28 @@ import { WorkflowRunsService } from './workflow-runs.service.js';
 @UseGuards(JwtAuthGuard)
 export class WorkflowRunsController {
   constructor(private readonly workflowRunsService: WorkflowRunsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'List sanitized workflow run history visible to the authenticated user',
+  })
+  async list(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+    @Query('workflowName') workflowName?: string,
+  ) {
+    return this.workflowRunsService.list(
+      {
+        page: page ? Number(page) : 1,
+        limit: limit ? Number(limit) : 20,
+        status,
+        workflowName,
+      },
+      actor,
+    );
+  }
 
   @Get(':runId')
   @ApiOperation({
