@@ -597,6 +597,37 @@ describe('RenewalService', () => {
       );
     });
 
+    it('marks a draft ungrounded when the AI-cited amount differs from the contract amount', async () => {
+      draftRepo.findOne.mockResolvedValue(null);
+      contractRepo.findOne.mockResolvedValue({
+        id: 'c-1',
+        customerId: 'cust-1',
+        status: 'ACTIVE',
+        amount: '12000.00',
+      } as unknown as Contract);
+
+      const saved = await service.saveDraft({
+        contractId: 'c-1',
+        customerId: 'cust-1',
+        idempotencyKey: 'amount-mismatch-draft-key',
+        validationResult: {
+          grounded: true,
+          citedAmount: 0,
+        },
+      });
+
+      expect(saved.validationResult).toMatchObject({
+        grounded: false,
+        sourceAmount: 12000,
+        citedAmount: 0,
+        amountMatches: false,
+        consentGranted: false,
+        templateApproved: false,
+        policyApproved: false,
+      });
+      expect(saved.canAutoSend).toBe(false);
+    });
+
     it('12. Transitions draft to APPROVED via approveDraft with actor audit and unlocks canAutoSend', async () => {
       const salesActor = {
         id: 'sales-owner-1',
