@@ -1567,11 +1567,12 @@ describe('FeedbackService', () => {
         mockLookup,
       ) as Record<string, unknown>;
 
-      expect(geminiPayload).toEqual({
-        model: 'gemini-2.5-flash',
-        messages: [{ role: 'user', content: 'Great product support.' }],
-        temperature: 0.1,
-      });
+      expect(geminiPayload.model).toBe('gemini-2.5-flash');
+      expect(geminiPayload.temperature).toBe(0.1);
+      expect(Array.isArray(geminiPayload.messages)).toBe(true);
+      const geminiPrompt = String((geminiPayload.messages as Array<{ content: string }>)[0]?.content);
+      expect(geminiPrompt).toContain('Great product support.');
+      expect(geminiPrompt).toContain('Respond strictly in JSON with this schema');
 
       const openRouterPayload = evalBody(
         {
@@ -1582,11 +1583,12 @@ describe('FeedbackService', () => {
         mockLookup,
       ) as Record<string, unknown>;
 
-      expect(openRouterPayload).toEqual({
-        model: 'openrouter/free',
-        messages: [{ role: 'user', content: 'Great product support.' }],
-        temperature: 0.1,
-      });
+      expect(openRouterPayload.model).toBe('openrouter/free');
+      expect(openRouterPayload.temperature).toBe(0.1);
+      expect(Array.isArray(openRouterPayload.messages)).toBe(true);
+      const openRouterPrompt = String((openRouterPayload.messages as Array<{ content: string }>)[0]?.content);
+      expect(openRouterPrompt).toContain('Great product support.');
+      expect(openRouterPrompt).toContain('Respond strictly in JSON with this schema');
 
     });
   });
