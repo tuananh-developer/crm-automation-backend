@@ -357,9 +357,9 @@ describe('RenewalService', () => {
       } as unknown as CustomerTask;
 
       draftRepo.findOne.mockResolvedValue(draftRecord);
-      draftRepo.save.mockImplementation(async (value) => {
+      draftRepo.save.mockImplementation((value) => {
         Object.assign(draftRecord, value);
-        return draftRecord;
+        return Promise.resolve(draftRecord);
       });
       contractRepo.findOne.mockResolvedValue({
         id: 'c-edit-1',
@@ -374,9 +374,9 @@ describe('RenewalService', () => {
         createdBy: 'sales-owner-1',
       } as unknown as Customer);
       customerTaskRepo.findOne.mockResolvedValue(task);
-      customerTaskRepo.save.mockImplementation(async (value) => {
+      customerTaskRepo.save.mockImplementation((value) => {
         Object.assign(task, value);
-        return task;
+        return Promise.resolve(task);
       });
 
       const updated = await service.updateDraft(
