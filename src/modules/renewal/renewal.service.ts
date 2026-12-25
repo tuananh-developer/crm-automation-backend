@@ -28,6 +28,7 @@ import type {
   SaveRenewalDraftDto,
   SendRenewalMessageDto,
   UpdateContractDto,
+  UpdateRenewalDraftDto,
 } from './dto/renewal.dto.js';
 
 export const RENEWAL_MAIL_TRANSPORT = 'RENEWAL_MAIL_TRANSPORT';
