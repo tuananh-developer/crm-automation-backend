@@ -47,7 +47,7 @@ export class QualificationResponseDto {
   reviewRequired!: boolean;
 
   @ApiPropertyOptional({
-    description: 'Nhà cung cấp mô hình AI (OpenAI, Anthropic...)',
+    description: 'Nhà cung cấp mô hình AI (Gemini, OpenRouter)',
   })
   modelProvider!: string | null;
 
