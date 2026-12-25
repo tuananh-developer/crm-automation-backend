@@ -339,7 +339,7 @@ describe('RenewalService', () => {
         status: 'APPROVED',
         idempotencyKey: 'renewal-draft-v2-c-edit-1-2027-01-08',
         draftContent:
-          'Subject: Old subject\\n\\nOld content for CTR-EDIT-001.',
+          'Subject: Old subject\n\nOld content for CTR-EDIT-001.',
         validationResult: {
           grounded: true,
           consentGranted: true,
@@ -383,7 +383,7 @@ describe('RenewalService', () => {
         'draft-edit-1',
         {
           draftContent:
-            'Subject: Updated renewal for CTR-EDIT-001\\n\\nPlease review the updated terms for CTR-EDIT-001.',
+            'Subject: Updated renewal for CTR-EDIT-001\n\nPlease review the updated terms for CTR-EDIT-001.',
         },
         admin,
       );
@@ -964,7 +964,7 @@ describe('RenewalService', () => {
         customerId: 'cust-1',
         status: 'APPROVED',
         draftContent:
-          'Subject: Renewal details for CTR-2026-777\\n\\nDear customer, your renewal proposal is ready.',
+          'Subject: Renewal details for CTR-2026-777\n\nDear customer, your renewal proposal is ready.',
         validationResult: {
           consentGranted: true,
           consentEvidenceReference: 'consent-record-test-001',
