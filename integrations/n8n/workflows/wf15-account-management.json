@@ -31,7 +31,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "={{ ((\"http://backend:3000\").replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers?isStrategic=true&limit=100\" }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers?isStrategic=true&limit=100\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
@@ -93,7 +93,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "={{ ((\"http://backend:3000\").replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers/\" + $json.id + \"/context\" }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers/\" + $json.id + \"/context\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
@@ -141,7 +141,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ ((\"http://backend:3000\").replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/calculate\" }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/calculate\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
@@ -265,7 +265,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ ((\"http://backend:3000\").replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/customer-tasks\" }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/customer-tasks\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
@@ -303,7 +303,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ ((\"http://backend:3000\").replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/notifications/internal/create\" }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/notifications/internal/create\" }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "options": {
