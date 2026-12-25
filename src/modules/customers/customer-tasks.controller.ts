@@ -1,5 +1,5 @@
 import {
-  Body, Controller, ForbiddenException, Get, NotFoundException, Param,
+  Body, ConflictException, Controller, Get, NotFoundException, Param,
   ParseUUIDPipe, Patch, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -35,6 +35,7 @@ export class CustomerTasksController {
     const qb = this.tasks.createQueryBuilder('task')
       .leftJoinAndSelect('task.customer', 'customer')
       .leftJoinAndSelect('task.assignedUser', 'assignee')
+      .leftJoin('customer.convertedLeads', 'convertedLead')
       .orderBy('task.createdAt', 'DESC');
     if (customerId) {
       await this.customersService.findOne(customerId, actor);
@@ -42,7 +43,7 @@ export class CustomerTasksController {
     }
     if (status) qb.andWhere('task.status = :status', { status });
     if (actor.role === UserRole.SALES) {
-      qb.andWhere('customer.createdBy = :actorId', { actorId: actor.id });
+      qb.andWhere('(customer.createdBy = :actorId OR convertedLead.ownerId = :actorId)', { actorId: actor.id });
     }
     return qb.take(100).getMany();
   }
@@ -58,7 +59,7 @@ export class CustomerTasksController {
     const existing = await this.tasks.findOne({ where: { idempotencyKey: key } });
     if (existing) {
       if (existing.customerId !== customer.id || existing.title !== (dto.title?.trim() || 'Customer Task')) {
-        throw new ForbiddenException('Idempotency key is already used by another task');
+        throw new ConflictException('Idempotency key is already used by another task');
       }
       return existing;
     }
@@ -87,9 +88,8 @@ export class CustomerTasksController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     const task = await this.tasks.findOne({ where: { id: taskId }, relations: { customer: true, assignedUser: true } });
-    if (!task || (actor.role === UserRole.SALES && task.customer?.createdBy !== actor.id)) {
-      throw new NotFoundException('Customer task not found');
-    }
+    if (!task) throw new NotFoundException('Customer task not found');
+    await this.customersService.findOne(task.customerId, actor);
     if (dto.assignedTo) {
       const assignee = await this.users.findOne({ where: { id: dto.assignedTo, status: UserStatus.ACTIVE } });
       if (!assignee) throw new NotFoundException('Active assignee not found');
