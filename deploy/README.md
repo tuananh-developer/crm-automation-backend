@@ -50,7 +50,8 @@ After the first approved release has published `config-latest`, run on the VPS:
 sudo mkdir -p /opt/crm-automation-backend
 sudo docker pull tanhisme/crm-automation-backend:config-latest
 sudo docker run --rm -v /opt/crm-automation-backend:/target tanhisme/crm-automation-backend:config-latest
-sudo cp /opt/crm-automation-backend/deploy/.env.production.example /opt/crm-automation-backend/deploy/.env.production
+# The config installer creates .env.production from the example only when missing.
+# Do not overwrite an existing production environment file.
 sudo chmod 600 /opt/crm-automation-backend/deploy/.env.production
 sudo nano /opt/crm-automation-backend/deploy/.env.production
 ```
