@@ -36,10 +36,7 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
   echo "Docker Engine and Docker Compose v2 must be installed on the VPS." >&2
   exit 1
 fi
-if ! command -v tailscale >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-  echo "Tailscale and jq must be installed on the VPS for the private n8n editor." >&2
-  exit 1
-fi
+# The n8n editor remains bound to 127.0.0.1:5678 and is accessed via SSH port forwarding.
 
 exec 9>/var/lock/crm-automation-deploy.lock
 flock 9
@@ -76,14 +73,13 @@ if ! compose restart caddy; then
   exit 1
 fi
 
-bash "$APP_DIR/deploy/configure-tailscale-serve.sh"
-
 echo "Waiting for backend health endpoint..."
 for attempt in $(seq 1 60); do
   if compose exec -T backend node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" >/dev/null 2>&1; then
     echo "Backend health check passed."
     compose ps backend backend-migrate postgres rabbitmq n8n caddy
     echo "Deployment completed: backend=$IMAGE_TAG"
+    echo "n8n editor remains private on 127.0.0.1:5678; use SSH local forwarding to access it."
     exit 0
   fi
   sleep 5
