@@ -42,7 +42,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $json.customerId + '/360/claim-and-profile' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $json.customerId + '/360/claim-and-profile' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -83,7 +83,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/interactions' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/interactions' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -119,7 +119,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/intelligence' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/intelligence' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -155,7 +155,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/follow-ups' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/follow-ups' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -191,7 +191,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/segments?workflowRunId=' + $('Code: Validate Customer Request').item.json.workflowRunId + '&n8nExecutionId=' + encodeURIComponent(String($execution.id)) }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/segments?workflowRunId=' + $('Code: Validate Customer Request').item.json.workflowRunId + '&n8nExecutionId=' + encodeURIComponent(String($execution.id)) }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -228,7 +228,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/feedback' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/feedback' }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -333,7 +333,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/360/callback' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/customers/' + $('Code: Validate Customer Request').item.json.customerId + '/360/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
