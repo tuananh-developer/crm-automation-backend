@@ -8,6 +8,7 @@ interface WorkflowNode {
   parameters?: {
     jsCode?: string;
     url?: string;
+    method?: string;
     jsonBody?: string;
     authentication?: string;
     nodeCredentialType?: string;
@@ -403,22 +404,26 @@ describe('WF15 Account Management Workflow Contract', () => {
           evidence: ['Open issues metric: 25/100'],
         },
         {
-          message: {
-            content: JSON.stringify({
-              summary: 'Account has 3 unresolved issues.',
-              hasRiskOrOpportunity: true,
-              recommendedActions: [
-                {
-                  type: 'CREATE_RETENTION_TASK',
-                  evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
-                },
-                {
-                  type: 'INVALID_ACTION',
-                  evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
-                },
-              ],
-            }),
-          },
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: 'Account has 3 unresolved issues.',
+                  hasRiskOrOpportunity: true,
+                  recommendedActions: [
+                    {
+                      type: 'CREATE_RETENTION_TASK',
+                      evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
+                    },
+                    {
+                      type: 'INVALID_ACTION',
+                      evidence: [{ customerId: 'cust-1', snapshotId: 'snap-1' }],
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
         },
       );
 
@@ -449,10 +454,17 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node7?.parameters?.jsonBody).toContain('evidence: $json.evidence');
 
     const node8 = wf.nodes.find((n) => n.name === '8. Call AI Explanation');
-    const promptContent =
-      node8?.parameters?.messages?.values?.[0]?.content ?? '';
-    expect(promptContent).not.toContain('${{');
-    expect(promptContent).toContain('recommendedActions');
+    expect(node8?.type).toBe('n8n-nodes-base.httpRequest');
+    expect(node8?.parameters?.method).toBe('POST');
+    expect(node8?.parameters?.url).toContain('/chat/completions');
+    expect(node8?.parameters?.url).toContain('generativelanguage.googleapis.com/v1beta/openai');
+    expect(node8?.parameters?.jsonBody).toContain('AI_PROVIDER');
+    expect(node8?.parameters?.jsonBody).toContain('AI_MODEL');
+    expect(node8?.parameters?.jsonBody).toContain('recommendedActions');
+
+    const node9 = wf.nodes.find((n) => n.name === '9. Parse AI Output & Validate Actions');
+    expect(node9?.parameters?.jsCode).toContain('response.choices?.[0]?.message?.content');
+    expect(node9?.parameters?.jsCode).toContain('response.candidates?.[0]?.content?.parts');
 
     const node11 = wf.nodes.find((n) => n.name === '11. Create Retention Task');
     expect(node11?.parameters?.url).toContain('/api/v1/customer-tasks');
