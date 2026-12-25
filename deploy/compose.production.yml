@@ -60,13 +60,13 @@ services:
       NODE_ENV: production
       GENERIC_TIMEZONE: Asia/Ho_Chi_Minh
       TZ: Asia/Ho_Chi_Minh
-      N8N_HOST: ${N8N_TAILSCALE_DNS_NAME:?Set N8N_TAILSCALE_DNS_NAME}
+      N8N_HOST: ${N8N_HOST:-localhost}
       N8N_PORT: 5678
-      N8N_PROTOCOL: https
-      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:?Set N8N_EDITOR_BASE_URL}
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:-http://localhost:5678/}
       N8N_WEBHOOK_URL: https://${N8N_WEBHOOK_DOMAIN:?Set N8N_WEBHOOK_DOMAIN}/
       N8N_PROXY_HOPS: 1
-      N8N_SECURE_COOKIE: "true"
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_PERSONALIZATION_ENABLED: "false"
@@ -101,7 +101,7 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
-      # Tailscale Serve is the only path to the editor; never bind n8n to public interfaces.
+      # Keep the editor private; access it through an SSH local-forward tunnel.
       - "127.0.0.1:5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
