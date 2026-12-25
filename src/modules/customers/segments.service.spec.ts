@@ -444,6 +444,126 @@ describe('SegmentsService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('evaluates customer with configured AI provider and persists AI assignment', async () => {
+      const envMap: Record<string, string> = {
+        AI_PROVIDER: 'openrouter',
+        AI_MODEL: 'openai/gpt-4o-mini',
+        OPENROUTER_API_KEY: 'sk-test-openrouter',
+      };
+      const aiService = new SegmentsService(
+        customersRepository as never,
+        segmentsRepository as never,
+        customerSegmentsRepository as never,
+        usersRepository as never,
+        workflowRunRepository as never,
+        undefined,
+        { get: jest.fn((k: string) => envMap[k]) } as never,
+      );
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
+      (customersRepository.findOne as jest.Mock).mockResolvedValue(
+        mockCustomer,
+      );
+      (customerSegmentsRepository.findOne as jest.Mock).mockResolvedValue(null);
+
+      const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  matched: true,
+                  confidence: 0.92,
+                  reason: 'Enterprise technology customer with high spend',
+                }),
+              },
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+      try {
+        const result = await aiService.evaluateCustomer(
+          'segment-1',
+          {
+            customerId: 'customer-1',
+            assignmentType: SegmentAssignmentType.AI,
+          },
+          adminActor,
+        );
+
+        expect(result.matched).toBe(true);
+        expect(result.assignmentType).toBe(SegmentAssignmentType.AI);
+        expect(result.confidence).toBe(0.92);
+        expect(result.assignmentReason).toBe(
+          'Enterprise technology customer with high spend',
+        );
+        expect(fetchSpy).toHaveBeenCalledWith(
+          'https://openrouter.ai/api/v1/chat/completions',
+          expect.objectContaining({ method: 'POST' }),
+        );
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('omits temperature when AI_PROVIDER uses anthropic format', async () => {
+      const envMap: Record<string, string> = {
+        AI_PROVIDER: 'anthropic',
+        AI_MODEL: 'claude-opus-4-7',
+        ANTHROPIC_API_KEY: 'sk-ant-test',
+      };
+      const aiService = new SegmentsService(
+        customersRepository as never,
+        segmentsRepository as never,
+        customerSegmentsRepository as never,
+        usersRepository as never,
+        workflowRunRepository as never,
+        undefined,
+        { get: jest.fn((k: string) => envMap[k]) } as never,
+      );
+      (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
+      (customersRepository.findOne as jest.Mock).mockResolvedValue(
+        mockCustomer,
+      );
+      (customerSegmentsRepository.findOne as jest.Mock).mockResolvedValue(null);
+
+      const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          content: [
+            {
+              text: JSON.stringify({
+                matched: false,
+                confidence: 0.2,
+                reason: 'Criteria not met',
+              }),
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+      try {
+        const result = await aiService.evaluateCustomer(
+          'segment-1',
+          {
+            customerId: 'customer-1',
+            assignmentType: SegmentAssignmentType.AI,
+          },
+          adminActor,
+        );
+
+        expect(result.matched).toBe(false);
+        expect(result.assignmentType).toBe(SegmentAssignmentType.AI);
+        const callBody = JSON.parse(
+          (fetchSpy.mock.calls[0]?.[1]?.body as string) ?? '{}',
+        ) as Record<string, unknown>;
+        expect(callBody).not.toHaveProperty('temperature');
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
     it('matches customer matching the criteria and assigns segment', async () => {
       (segmentsRepository.findOne as jest.Mock).mockResolvedValue(mockSegment);
       (customersRepository.findOne as jest.Mock).mockResolvedValue(
@@ -1277,10 +1397,14 @@ describe('SegmentsService', () => {
       const createRunNode = getNode('4. Create Workflow Run');
       expect(createRunNode.type).toBe('n8n-nodes-base.httpRequest');
       expect(createRunNode.parameters?.method).toBe('POST');
-      expect(createRunNode.parameters?.url).toContain('$env.BACKEND_INTERNAL_URL');
+      expect(createRunNode.parameters?.url).toContain(
+        '$env.BACKEND_INTERNAL_URL',
+      );
       expect(createRunNode.parameters?.url).toContain("'/api/v1'");
       expect(createRunNode.parameters?.url).not.toContain('CRM_API_BASE_URL');
-      expect(createRunNode.parameters?.url).toContain('/internal/n8n/segments/{{ $json.id }}/workflow-runs');
+      expect(createRunNode.parameters?.url).toContain(
+        '/internal/n8n/segments/{{ $json.id }}/workflow-runs',
+      );
 
       const headers =
         createRunNode.parameters?.headerParameters?.parameters ?? [];
@@ -1597,6 +1721,47 @@ describe('SegmentsService', () => {
       expect(() => runValidateWithPages([{ page: 1, totalPages: 3 }])).toThrow(
         /pagination cap reached before exhaustion/i,
       );
+    });
+
+    it('normalizes BACKEND_INTERNAL_URL with or without trailing slash or /api/v1 across all WF07 backend HTTP nodes', () => {
+      const backendNodes = [
+        '2. Get Active Segments',
+        '4. Create Workflow Run',
+        '6. Evaluate Segment',
+        '11. Save Workflow Summary',
+        '12. Notify Backend on Anomaly',
+      ];
+      const evaluateTemplate = (
+        template: string,
+        env: Record<string, string | undefined>,
+      ): string =>
+        template.replace(/\{\{([\s\S]*?)\}\}/g, (_m, expr: string) => {
+          const trimmed = expr.trim();
+          // eslint-disable-next-line @typescript-eslint/no-implied-eval
+          const fn = new Function('$env', '$json', `return (${trimmed});`) as (
+            e: Record<string, string | undefined>,
+            j: Record<string, unknown>,
+          ) => string;
+          return String(fn(env, { id: 'seg-1', segmentId: 'seg-1' }));
+        });
+
+      const envCases = [
+        { BACKEND_INTERNAL_URL: 'http://backend:3000' },
+        { BACKEND_INTERNAL_URL: 'http://backend:3000/' },
+        { BACKEND_INTERNAL_URL: 'http://backend:3000/api/v1' },
+        { BACKEND_INTERNAL_URL: 'http://backend:3000/api/v1/' },
+      ];
+
+      for (const name of backendNodes) {
+        const node = getNode(name);
+        const urlTemplate = (node.parameters?.url ?? '').replace(/^=/, '');
+        for (const env of envCases) {
+          const resolved = evaluateTemplate(urlTemplate, env);
+          expect(resolved).toMatch(/^http:\/\/backend:3000\/api\/v1\//);
+          expect(resolved).not.toContain('/api/v1/api/v1');
+          expect(resolved).not.toContain('3000//');
+        }
+      }
     });
   });
 });
