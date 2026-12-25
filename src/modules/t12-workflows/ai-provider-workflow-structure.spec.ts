@@ -135,16 +135,14 @@ describe('n8n provider-agnostic AI workflow contract', () => {
         first: () => ({ json: input }),
         all: () => [{ json: input }],
       });
-      const nodeLookup = new Proxy(
-        {} as Record<string, unknown>,
-        {
-          get: () => ({
-            json: input,
-            first: () => ({ json: input }),
-            all: () => [{ json: input }],
-          }),
-        },
-      );
+      const nodeLookupTarget: Record<string, unknown> = {};
+      const nodeLookup = new Proxy(nodeLookupTarget, {
+        get: () => ({
+          json: input,
+          first: () => ({ json: input }),
+          all: () => [{ json: input }],
+        }),
+      });
       const n8nInput = {
         first: () => ({ json: input }),
         all: () => [{ json: input }],
