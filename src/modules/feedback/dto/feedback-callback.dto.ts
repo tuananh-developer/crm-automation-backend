@@ -71,7 +71,7 @@ export class FeedbackCallbackDto {
   classificationMode?: string;
 
   @ApiPropertyOptional({
-    description: 'Provider name (e.g. OPENROUTER, OPENAI, GEMINI, ANTHROPIC, FALLBACK_HEURISTIC)',
+    description: 'Provider name (e.g. OPENROUTER, GEMINI, FALLBACK_HEURISTIC)',
   })
   @IsOptional()
   @IsString()
