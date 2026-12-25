@@ -44,7 +44,7 @@ for key in "${required_secrets[@]}"; do
   seen_secrets["$value"]="$key"
 done
 
-for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_HOST N8N_PROTOCOL N8N_EDITOR_BASE_URL N8N_SECURE_COOKIE FRONTEND_URL ACME_EMAIL POSTGRES_ADMIN_USER LOCAL_DB_HOST LOCAL_DB_PORT LOCAL_DB_NAME LOCAL_DB_USER LOCAL_RABBITMQ_USER; do
+for key in API_DOMAIN N8N_WEBHOOK_DOMAIN N8N_HOST N8N_PROTOCOL N8N_EDITOR_BASE_URL N8N_SECURE_COOKIE FRONTEND_URL ACME_EMAIL BACKEND_INTERNAL_URL POSTGRES_ADMIN_USER LOCAL_DB_HOST LOCAL_DB_PORT LOCAL_DB_NAME LOCAL_DB_USER LOCAL_RABBITMQ_USER; do
   value="$(read_env "$key")"
   if [[ -z "$value" ]]; then
     echo "$key must be set in $ENV_FILE." >&2
@@ -82,6 +82,12 @@ if [[ "$(read_env LOCAL_RABBITMQ_HOST)" != "rabbitmq" ]]; then
 fi
 if [[ "$(read_env LOCAL_RABBITMQ_USER)" == "guest" ]]; then
   echo "Do not use RabbitMQ's default guest account." >&2
+  exit 1
+fi
+
+backend_internal_url="$(read_env BACKEND_INTERNAL_URL)"
+if [[ "$backend_internal_url" != http://* && "$backend_internal_url" != https://* ]]; then
+  echo "BACKEND_INTERNAL_URL must be an HTTP(S) origin reachable from the n8n container." >&2
   exit 1
 fi
 
