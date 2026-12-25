@@ -1,11 +1,11 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
-  MaxLength,
   IsUUID,
   MaxLength,
 } from 'class-validator';
