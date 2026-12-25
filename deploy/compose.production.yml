@@ -83,7 +83,6 @@ services:
       # n8n uses its default SQLite database on the persistent n8n_data volume.
       DB_TYPE: sqlite
       DB_SQLITE_POOL_SIZE: 2
-      BACKEND_INTERNAL_URL: http://backend:3000
       N8N_API_KEY: ${N8N_API_KEY:?Set N8N_API_KEY}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Set N8N_WEBHOOK_SECRET}
       AI_PROVIDER: ${AI_PROVIDER:-}
