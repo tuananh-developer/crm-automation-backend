@@ -1095,9 +1095,9 @@ export class LeadIntelligenceService {
    * Mock external enrichment service for local development, n8n workflows, and testing.
    * Can simulate failure with `fail=true` to test retries and error handling.
    *
-   * This endpoint returns fabricated data for arbitrary domains and emails. It is
-   * therefore gated to development/test environments only. In any other environment
-   * the request is rejected before any payload is generated.
+   * This endpoint returns synthetic data for arbitrary domains and emails. It is
+   * available in development/test and can be explicitly enabled for authenticated
+   * production demos/QA with MOCK_ENRICHMENT_ENABLED=true.
    */
   mockEnrichment(query: {
     domain?: string;
@@ -2114,13 +2114,24 @@ export class LeadIntelligenceService {
     )
       .toLowerCase()
       .trim();
+    const mockEnabled =
+      (
+        this.configService?.get<string>('MOCK_ENRICHMENT_ENABLED') ||
+        process.env.MOCK_ENRICHMENT_ENABLED ||
+        ''
+      )
+        .trim()
+        .toLowerCase() === 'true';
 
-    if (nodeEnv && ['development', 'test'].includes(nodeEnv)) {
+    if (
+      ['development', 'test'].includes(nodeEnv) ||
+      (nodeEnv === 'production' && mockEnabled)
+    ) {
       return;
     }
 
     throw new ForbiddenException(
-      'Mock enrichment endpoints are only available in development and test environments',
+      'Mock enrichment is disabled in production unless MOCK_ENRICHMENT_ENABLED=true',
     );
   }
 

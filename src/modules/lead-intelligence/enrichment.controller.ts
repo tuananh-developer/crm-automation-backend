@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -46,7 +45,7 @@ export class EnrichmentController {
   @ApiOperation({
     summary: 'Mock external enrichment service for testing & n8n',
     description:
-      'Simulates an external enrichment provider (Clearbit / Apollo / Mock) for local development and n8n workflows.',
+      'Simulates enrichment data for local development and authenticated production demos/QA when MOCK_ENRICHMENT_ENABLED=true.',
   })
   @ApiQuery({
     name: 'domain',
@@ -81,11 +80,6 @@ export class EnrichmentController {
     @Query('provider') provider?: string,
     @Query('fail') fail?: string,
   ): MockEnrichmentResponseDto {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ForbiddenException(
-        'Mock enrichment endpoint is disabled in production',
-      );
-    }
     return this.leadIntelligenceService.mockEnrichment({
       domain,
       email,

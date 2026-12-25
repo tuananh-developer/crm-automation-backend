@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -257,6 +258,57 @@ describe('LeadIntelligenceService', () => {
       interactionsRepo as Repository<Interaction>,
       enrichmentsRepo as Repository<LeadEnrichment>,
     );
+  });
+
+  describe('Mock enrichment production access', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalMockEnabled = process.env.MOCK_ENRICHMENT_ENABLED;
+
+    afterEach(() => {
+      if (originalNodeEnv === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = originalNodeEnv;
+      }
+
+      if (originalMockEnabled === undefined) {
+        delete process.env.MOCK_ENRICHMENT_ENABLED;
+      } else {
+        process.env.MOCK_ENRICHMENT_ENABLED = originalMockEnabled;
+      }
+    });
+
+    it('allows synthetic mock enrichment in production when explicitly enabled', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.MOCK_ENRICHMENT_ENABLED = 'true';
+
+      const result = service.mockEnrichment({
+        domain: 'acme.com',
+        provider: 'mock',
+      });
+
+      expect(result.provider).toBe('mock');
+      expect(result.company.name).toBe('Acme Solutions');
+      expect(result.rawResponse.source).toBe('mock-enrichment-v1');
+    });
+
+    it('rejects synthetic mock enrichment in production when disabled', () => {
+      process.env.NODE_ENV = 'production';
+      delete process.env.MOCK_ENRICHMENT_ENABLED;
+
+      expect(() =>
+        service.mockEnrichment({ domain: 'acme.com', provider: 'mock' }),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('rejects synthetic mock enrichment in production when the flag is false', () => {
+      process.env.NODE_ENV = 'production';
+      process.env.MOCK_ENRICHMENT_ENABLED = 'false';
+
+      expect(() =>
+        service.mockEnrichment({ domain: 'acme.com', provider: 'mock' }),
+      ).toThrow(ForbiddenException);
+    });
   });
 
   describe('WF01 internal n8n context endpoints', () => {
