@@ -7,7 +7,7 @@
 - PostgreSQL stores CRM business data in the persistent `postgres_data` Docker volume; n8n uses SQLite in its own persistent volume.
 - The Frontend stays on Vercel; no frontend container is deployed to EC2.
 - The existing Docker Hub repository `tanhisme/crm-automation-backend` stores the backend runtime image and deployment-config bundle under separate immutable tags.
-- GitHub Actions runs CI, publishes both images, and invokes AWS Systems Manager Run Command. EC2 pulls versioned images from Docker Hub; it does not clone the GitHub repository.
+- GitHub Actions runs CI and publishes both images to Docker Hub after a successful `main` CI run. The workflow does not deploy to AWS or update any server; a deployment target pulls the published image separately.
 - Caddy is the public ingress for the API and the n8n webhook/form endpoints only.
 - Tailscale runs on the EC2 host. Tailscale Serve exposes the n8n editor over HTTPS on tailnet port 8443 to authenticated devices only; this avoids sharing host port 443 with Caddy.
 
@@ -85,20 +85,15 @@ Use the actual `API_DOMAIN` selected during EC2 bootstrap (or your custom API do
 
 ## GitHub Actions configuration
 
-In the backend repository, configure:
+In the backend repository, configure only:
 
 **Repository Variables**
 - `DOCKERHUB_USERNAME=tanhisme`
-- `AWS_REGION=ap-southeast-2` (or the AWS region where the EC2 instance is created)
-- `AWS_EC2_INSTANCE_ID=<your EC2 instance ID>`
-- `ENABLE_EC2_DEPLOY=false` until one-time bootstrap and public API / private n8n checks succeed.
 
 **Repository Secrets**
-- `DOCKERHUB_TOKEN` (Docker Hub access token with read/write access to `tanhisme/crm-automation-backend`)
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
+- `DOCKERHUB_TOKEN` (Docker Hub access token with read/write access to `tanhisme/crm-automation-backend`).
 
-The EC2 instance role must include `AmazonSSMManagedInstanceCore`. The GitHub IAM identity needs least-privilege SSM permissions for the target instance and `AWS-RunShellScript`, plus read-command-invocation permissions.
+No AWS credentials, EC2 instance variables, or SSM permissions are required by this workflow.
 
 ## CI/CD release flow
 
@@ -108,10 +103,10 @@ The EC2 instance role must include `AmazonSSMManagedInstanceCore`. The GitHub IA
    - Runtime: `tanhisme/crm-automation-backend:sha-xxxxxxx`
    - Deployment config: `tanhisme/crm-automation-backend:config-sha-xxxxxxx`
    Both variants also receive `latest` and `config-latest` tags for one-time bootstrap convenience.
-4. When `ENABLE_EC2_DEPLOY=true`, GitHub Actions invokes SSM. EC2 pulls the matching config bundle, installs deployment files while preserving `.env.production`, pulls the matching runtime image, runs migrations, updates Backend/n8n/Caddy, restarts Caddy with the new config, reapplies Tailscale Serve, and waits for the Backend health endpoint.
-5. Stale CI runs are skipped if their commit is no longer the current `main` head.
+4. The workflow ends after publishing. It does not connect to AWS, invoke SSM, or update EC2/VPS. Deploying a published image to the target server is a separate operation.
+5. The immutable `sha-xxxxxxx` tags identify the exact backend build from the CI-passing commit; use these tags when deploying to avoid accidentally pulling a later `latest` image.
 
-EC2 does not need Git, GitHub credentials, or application source code. It only pulls versioned image tags from Docker Hub and receives deployment commands through SSM.
+The publish workflow needs no Git, SSH, AWS credentials, or application source code on the target server. AWS-specific bootstrap and SSM deployment scripts remain in the repository as separate deployment utilities, but this workflow does not invoke them.
 
 ## Operations
 
