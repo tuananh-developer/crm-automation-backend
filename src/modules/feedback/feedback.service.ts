@@ -792,7 +792,6 @@ export class FeedbackService {
         .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
-        claude: 'anthropic',
       };
       const aiProvider = rawConfiguredProvider
         ? providerAliases[rawConfiguredProvider] || rawConfiguredProvider
