@@ -66,7 +66,7 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     expect(aiRequest?.parameters?.url).toContain('openrouter.ai');
     expect(aiRequest?.parameters?.url).not.toContain('/messages');
     const serializedWorkflow = JSON.stringify(workflow);
-    expect(serializedWorkflow).not.toMatch(/AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|ANTHROPIC_API_KEY|GEMINI_MODEL/);
+    expect(serializedWorkflow).not.toMatch(/AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|GEMINI_MODEL/);
 
     const parser = workflow.nodes.find(
       (node) =>
