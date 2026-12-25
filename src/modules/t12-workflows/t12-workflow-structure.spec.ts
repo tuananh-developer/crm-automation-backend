@@ -193,6 +193,31 @@ describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
     expect(followup?.parameters?.url).not.toContain('$execution.id');
   });
 
+  it('keeps WF08 reviewer routing bound to pre-callback findings after the HTTP response replaces $json', () => {
+    const workflow = readWorkflow(
+      'integrations/n8n/workflows/wf08-data-cleaning.json',
+    );
+    const condition = workflow.nodes.find(
+      (node) => node.name === 'IF: Manual Review Needed',
+    )?.parameters?.conditions?.conditions?.[0]?.leftValue;
+    const findings = workflow.nodes.find(
+      (node) => node.name === 'Code: Validate Findings and Safety Flags',
+    )?.parameters?.jsCode ?? '';
+    const trueBranch =
+      workflow.connections['IF: Manual Review Needed']?.main?.[0] ?? [];
+
+    expect(condition).toBe(
+      "={{ $node['Code: Validate Findings and Safety Flags'].json.manualReviewNeeded }}",
+    );
+    expect(condition).not.toBe('={{ $json.manualReviewNeeded }}');
+    expect(findings).toContain('manualReviewNeeded,duplicateCandidates');
+    expect(trueBranch).toContainEqual(
+      expect.objectContaining({
+        node: 'HTTP Request: Backend Notify Reviewer',
+      }),
+    );
+  });
+
   it('does not auto-apply incomplete phone numbers in WF08', () => {
     const workflow = readWorkflow(
       'integrations/n8n/workflows/wf08-data-cleaning.json',
