@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  GoneException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
+import * as nodemailer from 'nodemailer';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -15,6 +18,7 @@ import {
   CustomerFeedback,
   FeedbackStatus,
 } from './entities/customer-feedback.entity.js';
+import { CustomerFeedbackSurvey } from './entities/customer-feedback-survey.entity.js';
 import {
   CustomerTask,
   CustomerTaskPriority,
@@ -33,8 +37,11 @@ import { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-dispat
 import {
   CreateCustomerTaskDto,
   CreateFeedbackDto,
+  CreateFeedbackSurveyDto,
   FeedbackCallbackDto,
+  SubmitPublicFeedbackDto,
 } from './dto/index.js';
+import { buildFeedbackSurveyEmail } from './feedback-survey-email.template.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import { UserRole } from '../users/enums/user.enum.js';
 
@@ -65,7 +72,394 @@ export class FeedbackService {
 
     @Optional()
     private readonly dispatcher?: N8nWorkflowDispatchService,
+
+    @Optional()
+    @InjectRepository(CustomerFeedbackSurvey)
+    private readonly surveysRepository?: Repository<CustomerFeedbackSurvey>,
   ) {}
+
+  private hashSurveyToken(rawToken: string): string {
+    return createHash('sha256').update(rawToken).digest('hex');
+  }
+
+  private assertWorkflowDispatchKeyConfigured(): void {
+    const apiKey =
+      this.configService.get<string>('N8N_API_KEY') ||
+      this.configService.get<string>('N8N_WEBHOOK_SECRET');
+
+    if (!apiKey) {
+      const errorMsg =
+        'N8N_API_KEY is not configured; cannot securely dispatch to n8n (Fail-Closed)';
+      this.logger.error(errorMsg);
+      throw new InternalServerErrorException(errorMsg);
+    }
+  }
+
+  private async persistAndDispatchFeedback(
+    manager: EntityManager,
+    customer: Customer,
+    params: {
+      content: string;
+      source: string;
+      channel?: string;
+      rating?: number | null;
+      triggeredByUserId: string | null;
+    },
+  ) {
+    const safeContent = this.redactSensitiveContent(params.content);
+    const feedbackRepo = manager.getRepository(CustomerFeedback);
+    const runsRepo = manager.getRepository(WorkflowRun);
+
+    const feedback = feedbackRepo.create({
+      customerId: customer.id,
+      source: params.source,
+      channel: params.channel ?? null,
+      content: safeContent,
+      contentRedacted: safeContent,
+      rating: params.rating ?? null,
+      status: FeedbackStatus.NEW,
+      receivedAt: new Date(),
+    });
+    const savedFeedback = await feedbackRepo.save(feedback);
+
+    const workflowRun = runsRepo.create({
+      workflowName: 't12-wf14-customer-feedback',
+      customerId: customer.id,
+      triggeredByUserId: params.triggeredByUserId,
+      status: WorkflowStatus.PENDING,
+      startedAt: new Date(),
+      inputPayload: {
+        feedbackId: savedFeedback.id,
+        customerId: customer.id,
+        rating: savedFeedback.rating,
+        source: savedFeedback.source,
+      },
+    });
+    const savedRun = await runsRepo.save(workflowRun);
+
+    savedFeedback.workflowRunId = savedRun.id;
+    await feedbackRepo.save(savedFeedback);
+
+    const dispatchPayload = {
+      feedbackId: savedFeedback.id,
+      workflowRunId: savedRun.id,
+      customerId: customer.id,
+      customerName: customer.name,
+      companyName: customer.companyName,
+      createdBy: customer.createdBy,
+      safeContent,
+      rating: savedFeedback.rating,
+      source: savedFeedback.source,
+      channel: savedFeedback.channel || 'WEB',
+      timestamp: savedFeedback.receivedAt.toISOString(),
+    };
+
+    if (this.dispatcher) {
+      await this.dispatcher.enqueue(
+        manager,
+        'N8N_WF14_WEBHOOK_URL',
+        't12-wf14-customer-feedback',
+        dispatchPayload,
+      );
+    } else {
+      const outboxRepo = manager.getRepository(OutboxEvent);
+      const outboxEvent = outboxRepo.create({
+        eventType: 'n8n.workflow.dispatch.requested',
+        exchange: '',
+        routingKey: '',
+        transport: OutboxTransport.HTTP,
+        destination: 'N8N_WF14_WEBHOOK_URL',
+        destinationPath: 't12-wf14-customer-feedback',
+        payload: dispatchPayload,
+        status: OutboxEventStatus.PENDING,
+        attempts: 0,
+        lastError: null,
+        nextAttemptAt: null,
+        publishedAt: null,
+        lockedUntil: null,
+        lockToken: null,
+      });
+      await outboxRepo.save(outboxEvent);
+    }
+
+    this.logger.log(
+      `Created WorkflowRun ${savedRun.id} and enqueued OutboxEvent for feedback ${savedFeedback.id} of customer ${customer.id}`,
+    );
+
+    return { savedFeedback, savedRun };
+  }
+
+  private async trySendSurveyInvitationEmail(params: {
+    to: string;
+    customerName: string;
+    companyName?: string | null;
+    surveyUrl: string;
+    expiresAt: Date;
+  }): Promise<{ sent: boolean; error: string | null }> {
+    const host = this.configService.get<string>('SMTP_HOST')?.trim();
+    const from = this.configService.get<string>('SMTP_FROM_EMAIL')?.trim();
+    const portValue = this.configService.get<string>('SMTP_PORT');
+    const port = portValue ? Number(portValue) : 587;
+    const user = this.configService.get<string>('SMTP_USER')?.trim();
+    const pass = this.configService.get<string>('SMTP_PASS')?.trim();
+
+    if (!host || !from) {
+      return {
+        sent: false,
+        error:
+          'SMTP chưa được cấu hình (thiếu SMTP_HOST hoặc SMTP_FROM_EMAIL).',
+      };
+    }
+    if (Boolean(user) !== Boolean(pass)) {
+      return {
+        sent: false,
+        error:
+          'Cấu hình SMTP chưa đầy đủ (SMTP_USER và SMTP_PASS phải đi cùng nhau).',
+      };
+    }
+
+    const email = buildFeedbackSurveyEmail({
+      customerName: params.customerName,
+      companyName: params.companyName,
+      surveyUrl: params.surveyUrl,
+      expiresAt: params.expiresAt,
+    });
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: this.configService.get<string>('SMTP_SECURE') === 'true',
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+      tls: { rejectUnauthorized: true },
+      ...(user && pass ? { auth: { user, pass } } : {}),
+    });
+
+    try {
+      await transporter.sendMail({
+        from,
+        to: params.to,
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+      });
+      return { sent: true, error: null };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Failed to send feedback survey email: ${msg}`);
+      return { sent: false, error: msg };
+    } finally {
+      transporter.close();
+    }
+  }
+
+  async createFeedbackSurvey(
+    customerId: string,
+    dto: CreateFeedbackSurveyDto,
+    user: AuthenticatedUser,
+  ) {
+    if (!this.surveysRepository) {
+      throw new InternalServerErrorException(
+        'CustomerFeedbackSurvey repository is not configured',
+      );
+    }
+
+    const customer = await this.validateCustomerAccess(user, customerId);
+    const expiresInDays = dto.expiresInDays ?? 7;
+    const expiresAt = new Date(
+      Date.now() + expiresInDays * 24 * 60 * 60 * 1000,
+    );
+    const recipientEmail = dto.recipientEmail?.trim() || customer.email || null;
+
+    if (dto.sendEmail && !recipientEmail) {
+      throw new BadRequestException(
+        'Customer does not have an email address on file; provide recipientEmail to send invite.',
+      );
+    }
+
+    const rawToken = randomBytes(32).toString('base64url');
+    const tokenHash = this.hashSurveyToken(rawToken);
+    const frontendBase = (
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3001'
+    ).replace(/\/+$/, '');
+    const surveyUrl = `${frontendBase}/feedback/survey/${rawToken}`;
+
+    const survey = this.surveysRepository.create({
+      customerId: customer.id,
+      tokenHash,
+      createdBy: user.id,
+      recipientEmail,
+      expiresAt,
+      usedAt: null,
+      emailSentAt: null,
+      feedbackId: null,
+    });
+    const saved = await this.surveysRepository.save(survey);
+
+    let emailSent = false;
+    let emailError: string | null = null;
+    if (dto.sendEmail && recipientEmail) {
+      const mailOutcome = await this.trySendSurveyInvitationEmail({
+        to: recipientEmail,
+        customerName: customer.name,
+        companyName: customer.companyName,
+        surveyUrl,
+        expiresAt,
+      });
+      emailSent = mailOutcome.sent;
+      emailError = mailOutcome.error;
+      if (emailSent) {
+        saved.emailSentAt = new Date();
+        await this.surveysRepository.save(saved);
+      }
+    }
+
+    return {
+      surveyId: saved.id,
+      surveyUrl,
+      recipientEmail: saved.recipientEmail,
+      expiresAt: saved.expiresAt,
+      emailSent,
+      emailSentAt: saved.emailSentAt,
+      emailError,
+      createdAt: saved.createdAt,
+    };
+  }
+
+  async listCustomerFeedbackSurveys(
+    customerId: string,
+    user: AuthenticatedUser,
+  ) {
+    if (!this.surveysRepository) {
+      return [];
+    }
+    await this.validateCustomerAccess(user, customerId);
+    const rows = await this.surveysRepository.find({
+      where: { customerId },
+      order: { createdAt: 'DESC' },
+      take: 25,
+    });
+
+    const now = Date.now();
+    return rows.map((row) => ({
+      id: row.id,
+      customerId: row.customerId,
+      recipientEmail: row.recipientEmail,
+      emailSentAt: row.emailSentAt,
+      expiresAt: row.expiresAt,
+      usedAt: row.usedAt,
+      feedbackId: row.feedbackId,
+      createdAt: row.createdAt,
+      status: row.usedAt
+        ? 'USED'
+        : row.expiresAt.getTime() <= now
+          ? 'EXPIRED'
+          : 'ACTIVE',
+    }));
+  }
+
+  async getPublicSurveyMetadata(rawToken: string) {
+    if (!this.surveysRepository) {
+      throw new InternalServerErrorException(
+        'CustomerFeedbackSurvey repository is not configured',
+      );
+    }
+    const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+    if (token.length < 24 || token.length > 256) {
+      throw new NotFoundException('Invalid survey link');
+    }
+
+    const tokenHash = this.hashSurveyToken(token);
+    const survey = await this.surveysRepository.findOne({
+      where: { tokenHash },
+      relations: { customer: true },
+    });
+
+    if (!survey || !survey.customer) {
+      throw new NotFoundException('Survey link not found');
+    }
+
+    const status = survey.usedAt
+      ? 'USED'
+      : survey.expiresAt.getTime() <= Date.now()
+        ? 'EXPIRED'
+        : 'ACTIVE';
+
+    // Data minimization: never expose email, phone, internal IDs, or notes.
+    return {
+      status,
+      customerName: survey.customer.name,
+      companyName: survey.customer.companyName ?? null,
+      expiresAt: survey.expiresAt,
+      usedAt: survey.usedAt,
+    };
+  }
+
+  async submitPublicFeedback(rawToken: string, dto: SubmitPublicFeedbackDto) {
+    if (!this.dataSource || !this.surveysRepository) {
+      throw new InternalServerErrorException(
+        'Database transaction support is required for public feedback submission',
+      );
+    }
+    const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+    if (token.length < 24 || token.length > 256) {
+      throw new NotFoundException('Invalid survey link');
+    }
+
+    this.assertWorkflowDispatchKeyConfigured();
+    const tokenHash = this.hashSurveyToken(token);
+
+    return this.dataSource.transaction(async (manager) => {
+      const surveyRepo = manager.getRepository(CustomerFeedbackSurvey);
+      const customerRepo = manager.getRepository(Customer);
+
+      const survey = await surveyRepo.findOne({
+        where: { tokenHash },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!survey) {
+        throw new NotFoundException('Survey link not found');
+      }
+      if (survey.usedAt) {
+        throw new ConflictException(
+          'This feedback survey link has already been submitted.',
+        );
+      }
+      if (survey.expiresAt.getTime() <= Date.now()) {
+        throw new GoneException('This feedback survey link has expired.');
+      }
+
+      const customer = await customerRepo.findOne({
+        where: { id: survey.customerId },
+      });
+      if (!customer) {
+        throw new NotFoundException('Associated customer not found');
+      }
+
+      const { savedFeedback } = await this.persistAndDispatchFeedback(
+        manager,
+        customer,
+        {
+          content: dto.content,
+          source: 'CUSTOMER_SURVEY',
+          channel: 'SURVEY_LINK',
+          rating: dto.rating ?? null,
+          triggeredByUserId: survey.createdBy ?? null,
+        },
+      );
+
+      survey.usedAt = new Date();
+      survey.feedbackId = savedFeedback.id;
+      await surveyRepo.save(survey);
+
+      return {
+        message: 'Thank you for sharing your feedback!',
+        feedbackId: savedFeedback.id,
+        receivedAt: savedFeedback.receivedAt,
+      };
+    });
+  }
 
   public redactSensitiveContent(rawText: string): string {
     if (!rawText) return '';
@@ -117,97 +511,20 @@ export class FeedbackService {
 
   async createFeedback(dto: CreateFeedbackDto, user: AuthenticatedUser) {
     const customer = await this.validateCustomerAccess(user, dto.customerId);
-
-    const apiKey =
-      this.configService.get<string>('N8N_API_KEY') ||
-      this.configService.get<string>('N8N_WEBHOOK_SECRET');
-
-    if (!apiKey) {
-      const errorMsg =
-        'N8N_API_KEY is not configured; cannot securely dispatch to n8n (Fail-Closed)';
-      this.logger.error(errorMsg);
-      throw new InternalServerErrorException(errorMsg);
-    }
+    this.assertWorkflowDispatchKeyConfigured();
 
     const safeContent = this.redactSensitiveContent(dto.content);
 
     const executeInTransaction = async (manager: EntityManager) => {
-      const feedbackRepo = manager.getRepository(CustomerFeedback);
-      const runsRepo = manager.getRepository(WorkflowRun);
-
-      const feedback = feedbackRepo.create({
-        customerId: customer.id,
-        source: dto.source || 'WEB',
-        content: safeContent,
-        contentRedacted: safeContent,
-        rating: dto.rating ?? null,
-        status: FeedbackStatus.NEW,
-        receivedAt: new Date(),
-      });
-      const savedFeedback = await feedbackRepo.save(feedback);
-
-      const workflowRun = runsRepo.create({
-        workflowName: 't12-wf14-customer-feedback',
-        customerId: customer.id,
-        triggeredByUserId: user.id,
-        status: WorkflowStatus.PENDING,
-        startedAt: new Date(),
-        inputPayload: {
-          feedbackId: savedFeedback.id,
-          customerId: customer.id,
-          rating: savedFeedback.rating,
-          source: savedFeedback.source,
+      const { savedFeedback, savedRun } = await this.persistAndDispatchFeedback(
+        manager,
+        customer,
+        {
+          content: dto.content,
+          source: dto.source || 'PHONE_CALL',
+          rating: dto.rating ?? null,
+          triggeredByUserId: user.id,
         },
-      });
-      const savedRun = await runsRepo.save(workflowRun);
-
-      savedFeedback.workflowRunId = savedRun.id;
-      await feedbackRepo.save(savedFeedback);
-
-      const dispatchPayload = {
-        feedbackId: savedFeedback.id,
-        workflowRunId: savedRun.id,
-        customerId: customer.id,
-        customerName: customer.name,
-        companyName: customer.companyName,
-        createdBy: customer.createdBy,
-        safeContent,
-        rating: savedFeedback.rating,
-        source: savedFeedback.source,
-        channel: savedFeedback.channel || 'WEB',
-        timestamp: savedFeedback.receivedAt.toISOString(),
-      };
-
-      if (this.dispatcher) {
-        await this.dispatcher.enqueue(
-          manager,
-          'N8N_WF14_WEBHOOK_URL',
-          't12-wf14-customer-feedback',
-          dispatchPayload,
-        );
-      } else {
-        const outboxRepo = manager.getRepository(OutboxEvent);
-        const outboxEvent = outboxRepo.create({
-          eventType: 'n8n.workflow.dispatch.requested',
-          exchange: '',
-          routingKey: '',
-          transport: OutboxTransport.HTTP,
-          destination: 'N8N_WF14_WEBHOOK_URL',
-          destinationPath: 't12-wf14-customer-feedback',
-          payload: dispatchPayload,
-          status: OutboxEventStatus.PENDING,
-          attempts: 0,
-          lastError: null,
-          nextAttemptAt: null,
-          publishedAt: null,
-          lockedUntil: null,
-          lockToken: null,
-        });
-        await outboxRepo.save(outboxEvent);
-      }
-
-      this.logger.log(
-        `Created WorkflowRun ${savedRun.id} and enqueued OutboxEvent for feedback ${savedFeedback.id} of customer ${customer.id}`,
       );
 
       return {
@@ -469,8 +786,10 @@ export class FeedbackService {
       workflowRun.errorMessage = isSuccess
         ? null
         : (dto.errorMessage ?? 'Workflow execution reported failure');
-      const rawConfiguredProvider =
-        this.configService.get<string>('AI_PROVIDER')?.trim().toLowerCase();
+      const rawConfiguredProvider = this.configService
+        .get<string>('AI_PROVIDER')
+        ?.trim()
+        .toLowerCase();
       const providerAliases: Record<string, string> = {
         google: 'gemini',
         claude: 'anthropic',

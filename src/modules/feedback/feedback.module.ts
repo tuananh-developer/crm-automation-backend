@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomerFeedback } from './entities/customer-feedback.entity.js';
+import { CustomerFeedbackSurvey } from './entities/customer-feedback-survey.entity.js';
 import { CustomerTask } from './entities/customer-task.entity.js';
 import { Customer } from '../customers/entities/customer.entity.js';
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
@@ -17,6 +18,7 @@ import { N8nWorkflowDispatchService } from '../t12-workflows/n8n-workflow-dispat
   imports: [
     TypeOrmModule.forFeature([
       CustomerFeedback,
+      CustomerFeedbackSurvey,
       CustomerTask,
       Customer,
       WorkflowRun,
