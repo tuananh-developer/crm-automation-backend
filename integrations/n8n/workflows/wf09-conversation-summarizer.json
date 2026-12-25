@@ -55,7 +55,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/conversation-transcripts/' + $json.transcriptId + '/internal/redact' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/conversation-transcripts/' + $json.transcriptId + '/internal/redact' }}",
         "method": "PUT",
         "sendHeaders": true,
         "headerParameters": {
@@ -91,7 +91,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + ($('Code: Normalize/Redact').item.json.customerId ? ('/api/v1/customers/' + $('Code: Normalize/Redact').item.json.customerId + '/internal') : ($('Code: Normalize/Redact').item.json.leadId ? ('/api/v1/leads/' + $('Code: Normalize/Redact').item.json.leadId + '/internal') : '/api/v1/health')) }}",
+        "url": "={{ 'http://backend:3000' + ($('Code: Normalize/Redact').item.json.customerId ? ('/api/v1/customers/' + $('Code: Normalize/Redact').item.json.customerId + '/internal') : ($('Code: Normalize/Redact').item.json.leadId ? ('/api/v1/leads/' + $('Code: Normalize/Redact').item.json.leadId + '/internal') : '/api/v1/health')) }}",
         "method": "GET",
         "sendHeaders": true,
         "headerParameters": {
@@ -194,7 +194,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/conversation-transcripts/' + $json.transcriptId + '/callback' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/conversation-transcripts/' + $json.transcriptId + '/callback' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -230,7 +230,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/internal/n8n/conversation-transcripts/' + $('Code: Parse and Validate Summary/Actions').first().json.transcriptId + '/action-items' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/conversation-transcripts/' + $('Code: Parse and Validate Summary/Actions').first().json.transcriptId + '/action-items' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
@@ -266,7 +266,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://host.docker.internal:3000') + '/api/v1/internal/n8n/conversation-transcripts/' + $('Code: Parse and Validate Summary/Actions').first().json.transcriptId + '/notify' }}",
+        "url": "={{ 'http://backend:3000' + '/api/v1/internal/n8n/conversation-transcripts/' + $('Code: Parse and Validate Summary/Actions').first().json.transcriptId + '/notify' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
