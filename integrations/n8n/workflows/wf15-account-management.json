@@ -32,8 +32,6 @@
       "parameters": {
         "method": "GET",
         "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers?isStrategic=true&limit=100\" }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
         },
@@ -45,7 +43,7 @@
               "value": "application/json"
             },
             {
-              "name": "x-n8n-api-key",
+              "name": "X-N8N-API-KEY",
               "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
@@ -94,8 +92,6 @@
       "parameters": {
         "method": "GET",
         "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/customers/\" + $json.id + \"/context\" }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
         },
@@ -107,7 +103,7 @@
               "value": "application/json"
             },
             {
-              "name": "x-n8n-api-key",
+              "name": "X-N8N-API-KEY",
               "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
@@ -142,8 +138,6 @@
       "parameters": {
         "method": "POST",
         "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/account-health/calculate\" }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
         },
@@ -155,7 +149,7 @@
               "value": "application/json"
             },
             {
-              "name": "x-n8n-api-key",
+              "name": "X-N8N-API-KEY",
               "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
@@ -266,8 +260,6 @@
       "parameters": {
         "method": "POST",
         "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/internal/n8n/customer-tasks\" }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
         },
@@ -279,7 +271,7 @@
               "value": "application/json"
             },
             {
-              "name": "x-n8n-api-key",
+              "name": "X-N8N-API-KEY",
               "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
@@ -304,8 +296,6 @@
       "parameters": {
         "method": "POST",
         "url": "={{ (($env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '')).replace(/\\/+$/, \"\").replace(/\\/api\\/v1$/, \"\")) + \"/api/v1/notifications/internal/create\" }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
         },
@@ -317,7 +307,7 @@
               "value": "application/json"
             },
             {
-              "name": "x-n8n-api-key",
+              "name": "X-N8N-API-KEY",
               "value": "={{ $env.N8N_API_KEY }}"
             }
           ]

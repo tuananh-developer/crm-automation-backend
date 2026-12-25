@@ -12,6 +12,9 @@ interface WorkflowNode {
     jsonBody?: string;
     authentication?: string;
     nodeCredentialType?: string;
+    headerParameters?: {
+      parameters?: Array<{ name: string; value: string }>;
+    };
     messages?: {
       values?: Array<{ role?: string; content?: string }>;
     };
@@ -108,7 +111,12 @@ describe('WF15 Account Management Workflow Contract', () => {
     expect(node2?.parameters?.url).toContain(
       '/api/v1/internal/n8n/account-health/customers?isStrategic=true',
     );
-    expect(node2?.parameters?.nodeCredentialType).toBe('httpHeaderAuth');
+    expect(node2?.parameters?.authentication).toBeUndefined();
+    expect(node2?.parameters?.nodeCredentialType).toBeUndefined();
+    expect(node2?.parameters?.headerParameters?.parameters).toContainEqual({
+      name: 'X-N8N-API-KEY',
+      value: '={{ $env.N8N_API_KEY }}',
+    });
   });
 
   it('configures Node 3 to extract and filter strategic customers from paginated { data, meta } and flat structures', () => {
@@ -444,6 +452,25 @@ describe('WF15 Account Management Workflow Contract', () => {
     });
   });
 
+
+  it('uses an explicit X-N8N-API-KEY header without requiring an n8n credential selection on every backend node', () => {
+    const backendNodes = [
+      '2. Fetch Strategic Accounts',
+      '5. Fetch Account Health Context',
+      '7. Call Backend Account Health API',
+      '11. Create Retention Task',
+      '12. Notify Account Owner',
+    ];
+    for (const nodeName of backendNodes) {
+      const node = wf.nodes.find((n) => n.name === nodeName);
+      expect(node?.parameters?.authentication).toBeUndefined();
+      expect(node?.parameters?.nodeCredentialType).toBeUndefined();
+      expect(node?.parameters?.headerParameters?.parameters).toContainEqual({
+        name: 'X-N8N-API-KEY',
+        value: '={{ $env.N8N_API_KEY }}',
+      });
+    }
+  });
 
   it('normalizes CRM base URLs that already include /api/v1 for every backend HTTP node', () => {
     const backendNodes = [
