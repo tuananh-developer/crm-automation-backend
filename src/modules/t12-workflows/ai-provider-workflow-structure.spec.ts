@@ -47,21 +47,23 @@ describe('n8n provider-agnostic AI workflow contract', () => {
     const aiRequest = workflow.nodes.find(
       (node) =>
         node.type === 'n8n-nodes-base.httpRequest' &&
-        node.parameters?.url?.includes('$env.AI_BASE_URL'),
+        node.parameters?.url?.includes('$env.AI_PROVIDER'),
     );
 
     expect(aiRequest).toBeDefined();
-    expect(aiRequest?.parameters?.url).toContain('$env.AI_API_FORMAT');
+    expect(aiRequest?.parameters?.url).toContain('$env.AI_PROVIDER');
+    expect(aiRequest?.parameters?.url).toContain('/chat/completions');
+    expect(aiRequest?.parameters?.url).not.toContain('AI_API_FORMAT');
+    expect(aiRequest?.parameters?.url).not.toContain('AI_BASE_URL');
     expect(aiRequest?.parameters?.jsonBody).toContain('$env.AI_MODEL');
     expect(aiRequest?.credentials?.openAiApi).toBeUndefined();
 
     const headers = aiRequest?.parameters?.headerParameters?.parameters ?? [];
-    expect(headers.find((header) => header.name === 'Authorization')?.value).toContain(
-      '$env.AI_API_KEY',
-    );
-    expect(headers.find((header) => header.name === 'Authorization')?.value).toContain(
-      '$env.OPENROUTER_API_KEY',
-    );
+    const aiKeyHeader = headers.find((header) => header.value?.includes('$env.AI_API_KEY'));
+    expect(aiKeyHeader?.value).toContain('$env.AI_API_KEY');
+    expect(aiKeyHeader?.name).toContain('anthropic');
+    const serializedWorkflow = JSON.stringify(workflow);
+    expect(serializedWorkflow).not.toMatch(/AI_API_FORMAT|AI_BASE_URL|GEMINI_API_KEY|OPENROUTER_API_KEY|OPENAI_API_KEY|DEEPSEEK_API_KEY|ANTHROPIC_API_KEY|GEMINI_MODEL/);
 
     const parser = workflow.nodes.find(
       (node) =>
