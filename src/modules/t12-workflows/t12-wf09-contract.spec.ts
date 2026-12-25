@@ -186,7 +186,6 @@ describe('WF09 - Workflow & Contract Verification', () => {
           AI_API_KEY: 'test-gemini-key',
         },
         { prompt: 'Summarize conversation.' },
-      )
       ) as Record<string, unknown>;
 
       expect(geminiPayload).toEqual({
@@ -202,7 +201,6 @@ describe('WF09 - Workflow & Contract Verification', () => {
           AI_API_KEY: 'test-openrouter-key',
         },
         { prompt: 'Summarize conversation.' },
-      )
       ) as Record<string, unknown>;
 
       expect(openRouterPayload).toEqual({
