@@ -11,6 +11,7 @@ export interface WorkflowRunStatus {
   workflowName: string;
   status: WorkflowStatus;
   leadId: string | null;
+  customerId: string | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;
@@ -93,6 +94,7 @@ export class WorkflowRunsService {
       workflowName: run.workflowName,
       status: run.status,
       leadId: run.leadId,
+      customerId: run.customerId,
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
       createdAt: run.createdAt,
