@@ -878,7 +878,8 @@ describe('RenewalService', () => {
         contractId: 'c-1',
         customerId: 'cust-1',
         status: 'APPROVED',
-        draftContent: 'Dear customer, your renewal proposal is ready.',
+        draftContent:
+          'Subject: Renewal details for CTR-2026-777\\n\\nDear customer, your renewal proposal is ready.',
         validationResult: {
           consentGranted: true,
           consentEvidenceReference: 'consent-record-test-001',
@@ -898,6 +899,8 @@ describe('RenewalService', () => {
       expect(mailTransportService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'client@acme.example.com',
+          subject: 'Renewal details for CTR-2026-777',
+          text: 'Dear customer, your renewal proposal is ready.',
         }),
       );
       expect(sent.status).toBe('SENT');
