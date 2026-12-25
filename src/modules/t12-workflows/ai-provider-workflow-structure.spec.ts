@@ -183,7 +183,7 @@ describe('n8n provider-agnostic AI workflow contract', () => {
       expect(gemini.generationConfig?.temperature).toEqual(expect.any(Number));
 
       const openRouter = evaluate(
-        { ...commonEnv, AI_PROVIDER: 'openrouter' },
+        { ...commonEnv, AI_PROVIDER: 'openrouter', AI_MODEL: 'openrouter/free' },
         input,
         lookup,
         nodeLookup,
