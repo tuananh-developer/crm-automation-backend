@@ -32,7 +32,7 @@ The n8n editor and webhook URLs intentionally use different hostnames. This foll
 - Ubuntu 24.04 LTS or newer, x86_64.
 - At least 4 GiB RAM; 8 GiB is recommended. Swap does not replace RAM.
 - At least 30 GiB disk recommended for images, logs, and persistent data.
-- Docker Engine and Docker Compose v2.
+- Docker Engine, Docker Compose v2, and `jq`.
 - Tailscale installed and connected to your tailnet. Enable MagicDNS, HTTPS certificates, and Serve.
 - Public DNS names for `API_DOMAIN` and `N8N_WEBHOOK_DOMAIN`, both pointing to the VPS.
 - Inbound TCP 80 and 443 for Caddy. Do not expose 3000, 5672, 15672, 5678, or 5432 publicly.
