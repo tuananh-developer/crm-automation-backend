@@ -511,6 +511,7 @@ export class SalesMeetingsService {
     const sectionMarker = /^\s*(?:Decision|Decisions|Risk|Risks|Action items?|Requirements|Participants|Meeting|Customer|Sales Representative)\s*:/i;
     const transcriptFindings: Array<Record<string, unknown>> = [];
     let current: string[] = [];
+    let collecting = false;
 
     const flush = () => {
       const text = current.join(' ').replace(/\s+/g, ' ').trim();
@@ -521,16 +522,18 @@ export class SalesMeetingsService {
         });
       }
       current = [];
+      collecting = false;
     };
 
     for (const line of String(transcript || '').split(/\r?\n/)) {
       const match = line.match(marker);
       if (match) {
         flush();
-        current = match[1].trim() ? [match[1].trim()] : [];
+        collecting = true;
+        if (match[1].trim()) current = [match[1].trim()];
         continue;
       }
-      if (!current.length) continue;
+      if (!collecting) continue;
       if (!line.trim() || sectionMarker.test(line)) {
         flush();
         continue;
