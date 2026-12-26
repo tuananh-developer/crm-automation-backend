@@ -532,6 +532,11 @@ export class DecideQuoteApprovalDto {
   @IsString()
   @MaxLength(2000)
   comment?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Active workspace user to assign the created CustomerTask to.' })
+  @IsOptional()
+  @IsUUID()
+  assignedTo?: string;
 }
 
 export class CreateCatalogItemDto {
