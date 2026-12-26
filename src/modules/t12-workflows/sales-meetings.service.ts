@@ -488,9 +488,10 @@ export class SalesMeetingsService {
       if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
 
       const source = candidate as Record<string, unknown>;
-      const textField = fields.find(
-        (field) => typeof source[field] === 'string' && (source[field] as string).trim(),
-      );
+      const textField = fields.find((field) => {
+        const value = source[field];
+        return typeof value === 'string' && value.trim().length > 0;
+      });
       if (!textField) continue;
 
       const rawText = source[textField];
