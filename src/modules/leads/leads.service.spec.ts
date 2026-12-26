@@ -143,9 +143,7 @@ describe('LeadsService', () => {
       save: jest.fn(),
     };
 
-    interactionsRepository = {
-      find: jest.fn(),
-    };
+    interactionsRepository = { find: jest.fn(), create: jest.fn(), save: jest.fn() };
 
     usersRepository = {
       findOne: jest.fn(),
@@ -692,6 +690,26 @@ describe('LeadsService', () => {
       );
 
       expect(customersRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createInteraction', () => {
+    it('records a Lead activity and attributes it to the authenticated Sales user', async () => {
+      const lead = buildLead({ ownerId: salesActor.id });
+      const occurredAt = '2026-12-26T03:00:00.000Z';
+      const activity = { leadId: lead.id, type: 'CALL', channel: 'PHONE', subject: 'Discovery call', content: 'Discussed requirements.', metadata: null, occurredAt: new Date(occurredAt), createdBy: salesActor.id } as Interaction;
+      (leadsRepository.findOne as jest.Mock).mockResolvedValue(lead);
+      (interactionsRepository.create as jest.Mock).mockReturnValue(activity);
+      (interactionsRepository.save as jest.Mock).mockResolvedValue(activity);
+      const result = await service.createInteraction(lead.id, { type: 'CALL' as never, channel: ' PHONE ', subject: ' Discovery call ', content: ' Discussed requirements. ', occurredAt }, salesActor);
+      expect(result).toBe(activity);
+      expect(interactionsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ leadId: lead.id, type: 'CALL', channel: 'PHONE', subject: 'Discovery call', content: 'Discussed requirements.', createdBy: salesActor.id, occurredAt: new Date(occurredAt) }));
+      expect(interactionsRepository.save).toHaveBeenCalledWith(activity);
+    });
+    it('denies Sales activity creation for a Lead owned by another user', async () => {
+      (leadsRepository.findOne as jest.Mock).mockResolvedValue(buildLead({ ownerId: 'other-owner' }));
+      await expect(service.createInteraction('lead-123', { type: 'NOTE' as never, content: 'No access' }, salesActor)).rejects.toThrow(NotFoundException);
+      expect(interactionsRepository.save).not.toHaveBeenCalled();
     });
   });
 

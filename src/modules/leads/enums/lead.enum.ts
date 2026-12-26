@@ -12,6 +12,7 @@ export enum InteractionType {
   CALL = 'CALL',
   MEETING = 'MEETING',
   MESSAGE = 'MESSAGE',
+  NOTE = 'NOTE',
   FORM_SUBMIT = 'FORM_SUBMIT',
   PAGE_VIEW = 'PAGE_VIEW',
 }

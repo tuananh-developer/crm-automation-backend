@@ -21,6 +21,7 @@ import type { PaginatedResponseDto } from '../../common/index.js';
 import {
   ConvertLeadResponseDto,
   CreateLeadDto,
+  CreateLeadInteractionDto,
   CreateLeadSourceDto,
   LeadResponseDto,
   LeadSourceResponseDto,
@@ -636,10 +637,21 @@ export class LeadsService {
     this.assertLeadAccess(lead, actor);
 
     const safeLimit = Math.max(1, Math.min(limit ?? 20, 100));
-    return this.interactionsRepository.find({
-      where: { leadId },
-      order: { occurredAt: 'DESC' },
-      take: safeLimit,
+    return this.interactionsRepository.find({ where: { leadId }, order: { occurredAt: 'DESC' }, take: safeLimit });
+  }
+
+  /** Record an actual activity and bind it to the authenticated actor. */
+  async createInteraction(leadId: string, dto: CreateLeadInteractionDto, actor: AuthenticatedUser): Promise<Interaction> {
+    const lead = await this.leadsRepository.findOne({ where: { id: leadId } });
+    if (!lead) throw new NotFoundException(`Lead with ID '${leadId}' not found`);
+    this.assertLeadAccess(lead, actor);
+    const content = dto.content.trim();
+    if (!content) throw new BadRequestException('Activity notes cannot be empty');
+    const interaction = this.interactionsRepository.create({
+      leadId: lead.id, type: dto.type, channel: dto.channel?.trim() || null,
+      subject: dto.subject?.trim() || null, content, metadata: null,
+      occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(), createdBy: actor.id,
     });
+    return this.interactionsRepository.save(interaction);
   }
 }

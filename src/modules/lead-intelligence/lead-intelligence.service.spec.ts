@@ -236,9 +236,7 @@ describe('LeadIntelligenceService', () => {
       find: jest.fn(),
     };
 
-    interactionsRepo = {
-      find: jest.fn(),
-    };
+    interactionsRepo = { find: jest.fn().mockResolvedValue([mockInteraction]) };
 
     enrichmentsRepo = {
       create: jest.fn(),
@@ -740,6 +738,27 @@ describe('LeadIntelligenceService', () => {
       expect(leadsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: LeadStatus.QUALIFIED }),
       );
+    });
+
+    it('forces review when no Interaction existed at the workflow start', async () => {
+      const currentLead = { ...mockLead, status: LeadStatus.QUALIFYING };
+      const forcedReview = { ...mockQualification, status: QualificationStatus.NEEDS_REVIEW, confidence: 0.95, reason: 'No recorded Lead interactions existed when this qualification run started.' };
+      (interactionsRepo.find as jest.Mock).mockResolvedValue([]);
+      (leadsRepo.findOne as jest.Mock).mockResolvedValue(currentLead);
+      (qualificationsRepo.create as jest.Mock).mockReturnValue(forcedReview);
+      (qualificationsRepo.save as jest.Mock).mockResolvedValue(forcedReview);
+      (workflowRunsRepo.findOne as jest.Mock).mockResolvedValue({ ...mockWorkflowRun });
+      (workflowRunsRepo.save as jest.Mock).mockImplementation((run) => Promise.resolve(run));
+      (leadsRepo.save as jest.Mock).mockImplementation((lead) => Promise.resolve(lead));
+      const task = { id: 'review-no-interaction', leadId: 'lead-123', workflowRunId: 'wf-run-123', assignedTo: 'user-owner-123', status: ReviewStatus.PENDING, reason: forcedReview.reason };
+      (reviewTasksRepo.create as jest.Mock).mockReturnValue(task);
+      (reviewTasksRepo.save as jest.Mock).mockResolvedValue(task);
+      (notificationsRepo.create as jest.Mock).mockReturnValue({ id: 'notif-no-interaction' });
+      (notificationsRepo.save as jest.Mock).mockResolvedValue({ id: 'notif-no-interaction' });
+      const result = await service.handleQualificationCallback({ leadId: 'lead-123', workflowRunId: 'wf-run-123', status: QualificationStatus.QUALIFIED, confidence: 0.95, reason: 'Strong profile fit' });
+      expect(qualificationsRepo.create).toHaveBeenCalledWith(expect.objectContaining({ status: QualificationStatus.NEEDS_REVIEW, reason: expect.stringContaining('No recorded Lead interactions') }));
+      expect(result).toMatchObject({ reviewRequired: true, leadStatus: LeadStatus.QUALIFYING, reviewTaskId: task.id });
+      expect(reviewTasksRepo.create).toHaveBeenCalledWith(expect.objectContaining({ reason: expect.stringContaining('No recorded Lead interactions') }));
     });
 
     it('should automatically accept DISQUALIFIED with high confidence and update status to LOST', async () => {
