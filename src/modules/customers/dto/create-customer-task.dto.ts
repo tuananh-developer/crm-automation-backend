@@ -2,7 +2,6 @@ import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsIn,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -11,9 +10,13 @@ import {
 } from 'class-validator';
 
 export class CreateCustomerTaskDto {
+  @IsOptional()
   @IsUUID()
-  @IsNotEmpty()
-  customerId!: string;
+  customerId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  leadId?: string;
 
   @IsOptional()
   @IsUUID()

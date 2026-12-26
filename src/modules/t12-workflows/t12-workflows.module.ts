@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Interaction } from '../leads/entities/interaction.entity.js';
 import { Customer } from '../customers/entities/customer.entity.js';
+import { CustomerTask } from '../customers/entities/customer-task.entity.js';
 import { CustomerSegment } from '../customers/entities/customer-segment.entity.js';
 import { LeadQualification } from '../lead-intelligence/entities/lead-qualification.entity.js';
 import { LeadScore } from '../lead-intelligence/entities/lead-score.entity.js';
@@ -44,6 +45,7 @@ const ENTITIES = [
   WorkflowRun,
   Lead,
   Customer,
+  CustomerTask,
   Interaction,
   LeadQualification,
   LeadScore,

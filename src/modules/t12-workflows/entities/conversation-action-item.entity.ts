@@ -51,6 +51,9 @@ export class ConversationActionItem {
   @Column({ name: 'owner_attendee_id', type: 'uuid', nullable: true })
   ownerAttendeeId!: string | null;
 
+  @Column({ name: 'assigned_to', type: 'uuid', nullable: true })
+  assignedTo!: string | null;
+
   @Column({ name: 'due_date', type: 'timestamptz', nullable: true })
   dueDate!: Date | null;
 
@@ -89,13 +92,6 @@ export class ConversationActionItem {
   @ManyToOne('User', { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'owner_attendee_id' })
   assignedUser?: User | null;
-
-  get assignedTo(): string | null {
-    return this.ownerAttendeeId;
-  }
-  set assignedTo(value: string | null) {
-    this.ownerAttendeeId = value;
-  }
 
   get dueAt(): Date | null {
     return this.dueDate;

@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { DataSource, In, Repository, type EntityManager } from 'typeorm';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Customer } from '../customers/entities/customer.entity.js';
+import { CustomerTask } from '../customers/entities/customer-task.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { UserRole, UserStatus } from '../users/enums/user.enum.js';
 import { WorkflowRun } from '../workflow/entities/workflow-run.entity.js';
@@ -815,6 +816,11 @@ export class SalesMeetingsService {
       const itemRepository = manager.getRepository(ConversationActionItem);
       const summaryRepository = manager.getRepository(ConversationSummary);
       const meetingRepository = manager.getRepository(SalesMeeting);
+      const taskRepository = manager.getRepository(CustomerTask);
+      const notificationRepository = manager.getRepository(Notification);
+      const userRepository = manager.getRepository(User);
+      const leadRepository = manager.getRepository(Lead);
+      const customerRepository = manager.getRepository(Customer);
 
       const item = await itemRepository.findOne({
         where: { id: actionItemId },
@@ -845,16 +851,194 @@ export class SalesMeetingsService {
         );
       }
 
+      let taskId: string | null = null;
+      if (dto.decision === 'CONFIRM') {
+        const assigneeId = (
+          dto.assignedTo ||
+          item.assignedTo ||
+          item.ownerAttendeeId ||
+          ''
+        ).trim();
+        if (!assigneeId) {
+          throw new BadRequestException(
+            'Choose an active workspace user before confirming this meeting action',
+          );
+        }
+
+        const assignee = await userRepository.findOne({
+          where: { id: assigneeId, status: UserStatus.ACTIVE },
+        });
+        if (!assignee) {
+          throw new NotFoundException('Active task assignee not found');
+        }
+
+        const lead = meeting.leadId
+          ? await leadRepository.findOne({ where: { id: meeting.leadId } })
+          : null;
+        if (meeting.leadId && !lead) {
+          throw new NotFoundException('Meeting lead not found');
+        }
+
+        const customerId =
+          meeting.customerId ?? lead?.convertedCustomerId ?? null;
+        if (meeting.customerId && lead?.convertedCustomerId &&
+            meeting.customerId !== lead.convertedCustomerId) {
+          throw new ConflictException(
+            'Meeting customer does not match the lead conversion record',
+          );
+        }
+        if (customerId) {
+          const customer = await customerRepository.findOne({
+            where: { id: customerId },
+          });
+          if (!customer) {
+            throw new NotFoundException('Meeting customer not found');
+          }
+        }
+        if (!customerId && !meeting.leadId) {
+          throw new BadRequestException(
+            'Meeting must be linked to a CRM customer or lead before creating a task',
+          );
+        }
+
+        const taskKey = `wf11:action-item:${item.id}`;
+        const confidence = Number(item.confidence);
+        const taskPayload = {
+          customerId,
+          leadId: meeting.leadId ?? null,
+          assessmentId: null,
+          churnAssessmentId: null,
+          customerFeedbackId: null,
+          customerIssueId: null,
+          healthAssessmentId: null,
+          workflowRunId: item.workflowRunId,
+          taskType: 'MEETING_ACTION',
+          title: item.title,
+          description: item.description ?? item.evidence ?? null,
+          notes: item.evidence ? `Meeting evidence: ${item.evidence}` : null,
+          priority: Number.isFinite(confidence) && confidence >= 0.85 ? 'HIGH' : 'MEDIUM',
+          status: 'OPEN',
+          assignedTo: assigneeId,
+          createdBy: actor.id,
+          dueAt: item.dueDate ?? null,
+          idempotencyKey: taskKey,
+          sourceEntityType: 'ConversationActionItem',
+          sourceEntityId: item.id,
+          metadata: {
+            meetingId: meeting.id,
+            summaryId: item.summaryId,
+            actionItemId: item.id,
+            workflowRunId: item.workflowRunId,
+            evidence: item.evidence,
+            confidence: Number.isFinite(confidence) ? confidence : null,
+            confirmationNote: dto.comment?.trim() || null,
+          },
+          completedAt: null,
+        };
+
+        const existingTask = await taskRepository.findOne({
+          where: { idempotencyKey: taskKey },
+          lock: { mode: 'pessimistic_write' },
+        });
+        let task: CustomerTask;
+        if (existingTask) {
+          const samePayload = hasSamePayload(
+            {
+              customerId: existingTask.customerId ?? null,
+              leadId: existingTask.leadId ?? null,
+              taskType: existingTask.taskType,
+              title: existingTask.title,
+              description: existingTask.description ?? null,
+              assignedTo: existingTask.assignedTo ?? null,
+              dueAt: existingTask.dueAt ?? null,
+              sourceEntityType: existingTask.sourceEntityType ?? null,
+              sourceEntityId: existingTask.sourceEntityId ?? null,
+            },
+            {
+              customerId: taskPayload.customerId,
+              leadId: taskPayload.leadId,
+              taskType: taskPayload.taskType,
+              title: taskPayload.title,
+              description: taskPayload.description,
+              assignedTo: taskPayload.assignedTo,
+              dueAt: taskPayload.dueAt,
+              sourceEntityType: taskPayload.sourceEntityType,
+              sourceEntityId: taskPayload.sourceEntityId,
+            },
+          );
+          if (!samePayload) {
+            throw new ConflictException(
+              'A different customer task already exists for this meeting action',
+            );
+          }
+          task = existingTask;
+        } else {
+          task = await taskRepository.save(
+            taskRepository.create(taskPayload),
+          );
+        }
+        taskId = task.id;
+
+        const notificationKey = `${taskKey}:assigned`;
+        const notificationPayload = {
+          userId: assigneeId,
+          type: NotificationType.MEETING_ACTION_ASSIGNED,
+          title: 'New task from a sales meeting',
+          content: item.dueDate
+            ? `${item.title} · Due ${item.dueDate.toISOString().slice(0, 10)}`
+            : item.title,
+          severity: 'INFO',
+          leadId: meeting.leadId ?? null,
+          customerId,
+        };
+        const existingNotification = await notificationRepository.findOne({
+          where: { idempotencyKey: notificationKey },
+        });
+        if (existingNotification) {
+          const sameNotification = hasSamePayload(
+            {
+              userId: existingNotification.userId,
+              type: existingNotification.type,
+              title: existingNotification.title,
+              content: existingNotification.content,
+              severity: existingNotification.severity ?? 'INFO',
+              leadId: existingNotification.leadId,
+              customerId: existingNotification.customerId,
+            },
+            notificationPayload,
+          );
+          if (!sameNotification) {
+            throw new ConflictException(
+              'A different notification already exists for this meeting action',
+            );
+          }
+        } else {
+          await notificationRepository.save(
+            notificationRepository.create({
+              ...notificationPayload,
+              reviewTaskId: null,
+              idempotencyKey: notificationKey,
+              isRead: false,
+              readAt: null,
+            }),
+          );
+        }
+
+        item.assignedTo = assigneeId;
+      }
+
       item.status = dto.decision === 'CONFIRM' ? 'CONFIRMED' : 'REJECTED';
       item.requiresConfirmation = false;
       item.confirmedBy = actor.id;
-      item.confirmationNote = dto.comment ?? null;
+      item.confirmationNote = dto.comment?.trim() || null;
       const saved = await itemRepository.save(item);
       return {
         id: saved.id,
         summaryId: saved.summaryId,
         status: saved.status,
         confirmedBy: saved.confirmedBy,
+        assignedTo: saved.assignedTo ?? null,
+        taskId,
       };
     });
   }
