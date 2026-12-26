@@ -61,16 +61,14 @@
             {
               "name": "Accept",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "id": "node-4-get-customer-context",
@@ -80,7 +78,13 @@
       "position": [
         760,
         300
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -158,10 +162,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -170,7 +170,9 @@
         "jsonBody": "={{ JSON.stringify({ feedbackId: $('Code: Determine Priority/SLA').item.json.feedbackId, workflowRunId: $('Code: Determine Priority/SLA').item.json.workflowRunId, status: $('Code: Determine Priority/SLA').item.json.status, sentiment: $('Code: Determine Priority/SLA').item.json.sentiment, category: $('Code: Determine Priority/SLA').item.json.category, urgency: $('Code: Determine Priority/SLA').item.json.urgency, escalationRequired: $('Code: Determine Priority/SLA').item.json.escalationRequired, classificationMode: $('Code: Determine Priority/SLA').item.json.classificationMode, provider: $('Code: Determine Priority/SLA').item.json.provider, rawAIOutput: $('Code: Determine Priority/SLA').item.json.rawAIOutput, ...($('Code: Determine Priority/SLA').item.json.errorMessage ? { errorMessage: $('Code: Determine Priority/SLA').item.json.errorMessage } : {}) }) }}",
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "stopWorkflow",
       "id": "node-8-save-feedback",
@@ -180,7 +182,13 @@
       "position": [
         2080,
         300
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -212,10 +220,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -224,7 +228,9 @@
         "jsonBody": "={{ JSON.stringify({ customerId: $('Code: Determine Priority/SLA').item.json.customerId, taskType: 'FEEDBACK_ESCALATION', title: 'Urgent Customer Feedback: ' + $('Code: Determine Priority/SLA').item.json.category, description: $('Code: Determine Priority/SLA').item.json.escalationReason || 'Customer feedback escalated', priority: $('Code: Determine Priority/SLA').item.json.taskPriority, idempotencyKey: $('Code: Determine Priority/SLA').item.json.idempotencyKey, sourceEntityType: 'CUSTOMER_FEEDBACK', sourceEntityId: $('Code: Determine Priority/SLA').item.json.feedbackId, customerFeedbackId: $('Code: Determine Priority/SLA').item.json.feedbackId, dueAt: $('Code: Determine Priority/SLA').item.json.dueAt }) }}",
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "stopWorkflow",
       "id": "node-10-ensure-customertask",
@@ -234,7 +240,13 @@
       "position": [
         1860,
         200
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -246,10 +258,6 @@
             {
               "name": "Content-Type",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -258,7 +266,9 @@
         "jsonBody": "={{ JSON.stringify({ userId: $('HTTP Request: Get Customer Context').item.json.createdBy || $('Code: Validate Feedback Input').item.json.createdBy || null, type: 'CUSTOMER_FEEDBACK_PROCESSED', title: 'Customer Feedback Classified', message: 'Feedback has been classified as ' + $('Code: Determine Priority/SLA').item.json.sentiment + ' (' + $('Code: Determine Priority/SLA').item.json.category + ').', severity: $('Code: Determine Priority/SLA').item.json.escalationRequired ? 'HIGH' : 'INFO', customerId: $('Code: Determine Priority/SLA').item.json.customerId }) }}",
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "id": "node-11-backend-acknowledge-notify",
@@ -268,7 +278,13 @@
       "position": [
         2300,
         300
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     },
     {
       "parameters": {
@@ -280,16 +296,14 @@
             {
               "name": "Accept",
               "value": "application/json"
-            },
-            {
-              "name": "X-N8N-API-KEY",
-              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
         "options": {
           "timeout": 10000
-        }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth"
       },
       "onError": "continueRegularOutput",
       "id": "node-12-feedback-callback-log",
@@ -299,7 +313,13 @@
       "position": [
         2520,
         300
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_AFTER_IMPORT",
+          "name": "CRM Internal Webhook Header"
+        }
+      }
     }
   ],
   "connections": {
