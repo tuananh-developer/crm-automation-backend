@@ -478,6 +478,10 @@ export class RenewalService {
       .digest('hex');
     const updatedAt = new Date().toISOString();
     const contentHash = createHash('sha256').update(draftContent).digest('hex');
+    const recomputedGrounding = this.evaluateEditedDraftGrounding(
+      draftContent,
+      contract,
+    );
 
     draft.draftContent = draftContent;
     draft.status = 'PENDING_APPROVAL';
@@ -485,8 +489,7 @@ export class RenewalService {
     draft.errorMessage = null;
     draft.validationResult = {
       ...currentMeta,
-      grounded: true,
-      groundingIssues: [],
+      ...recomputedGrounding,
       consentGranted: false,
       consentEvidenceReference: null,
       templateApproved: false,
@@ -545,6 +548,96 @@ export class RenewalService {
    * and placeholder safety, and active contract policy before recording an audited
    * human attestation.
    */
+  private evaluateEditedDraftGrounding(
+    draftContent: string,
+    contract: Contract,
+  ): {
+    grounded: boolean;
+    groundingIssues: string[];
+    sourceContractId: string;
+    sourceCustomerId: string;
+    sourceAmount: number | null;
+    citedAmount: number | null;
+    amountMatches: boolean;
+  } {
+    const groundingIssues: string[] = [];
+
+    if (contract.status !== 'ACTIVE') {
+      groundingIssues.push(
+        `Contract status is ${contract.status}, expected ACTIVE`,
+      );
+    }
+    if (
+      contract.contractNumber &&
+      !draftContent.includes(contract.contractNumber)
+    ) {
+      groundingIssues.push(
+        `Draft does not reference contract number ${contract.contractNumber}`,
+      );
+    }
+    if (/\{\{.*?\}\}/.test(draftContent)) {
+      groundingIssues.push('Draft contains unresolved template placeholders');
+    }
+
+    const sourceAmount =
+      contract.amount === null || contract.amount === undefined
+        ? null
+        : Number(contract.amount);
+
+    const citedAmounts = this.extractCitedMonetaryAmounts(draftContent);
+    let citedAmount: number | null = null;
+    let amountMatches = true;
+
+    if (citedAmounts.length > 0) {
+      const mismatch = citedAmounts.find(
+        (amount) =>
+          sourceAmount === null || Math.abs(amount - sourceAmount) >= 0.005,
+      );
+      if (mismatch !== undefined) {
+        citedAmount = mismatch;
+        amountMatches = false;
+        groundingIssues.push(
+          sourceAmount === null
+            ? `Draft cites monetary amount ${mismatch} but contract has no configured amount`
+            : `Cited amount ${mismatch} does not match contract amount ${sourceAmount}`,
+        );
+      } else {
+        citedAmount = citedAmounts[0];
+        amountMatches = true;
+      }
+    }
+
+    return {
+      grounded: groundingIssues.length === 0 && amountMatches,
+      groundingIssues,
+      sourceContractId: contract.id,
+      sourceCustomerId: contract.customerId,
+      sourceAmount,
+      citedAmount,
+      amountMatches,
+    };
+  }
+
+  private extractCitedMonetaryAmounts(content: string): number[] {
+    const sanitized = content.replace(/[-_]/g, ' ');
+    const patterns = [
+      /(?:[$€£₫]|USD|VND|EUR|GBP)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
+      /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:USD|VND|EUR|GBP|dollars?|đồng)\b/gi,
+      /(?:amount|price|total|fee|value|renewal\s+(?:amount|price|fee|value))\s*[:=]?\s*(?:[$€£₫]\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
+    ];
+    const amounts: number[] = [];
+    for (const pattern of patterns) {
+      let match: RegExpExecArray | null;
+      while ((match = pattern.exec(sanitized)) !== null) {
+        const parsed = Number(match[1].replace(/,/g, ''));
+        if (Number.isFinite(parsed)) {
+          amounts.push(parsed);
+        }
+      }
+    }
+    return amounts;
+  }
+
   async approveDraft(
     draftId: string,
     dto: ApproveRenewalDraftDto,
@@ -597,7 +690,10 @@ export class RenewalService {
     // 2. Independently verify template compliance & grounding from persisted RenewalDraft & Contract
     const draftContent = draft.draftContent?.trim() ?? '';
     const existingMeta = draft.validationResult ?? {};
-    if (existingMeta.grounded === false) {
+    if (
+      existingMeta.grounded === false ||
+      existingMeta.amountMatches === false
+    ) {
       throw new BadRequestException(
         'Template verification failed: draft failed contract grounding validation',
       );
