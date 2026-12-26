@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
@@ -93,6 +94,19 @@ export class QuotesController {
     @Headers('idempotency-key') key?: string,
   ) {
     return this.service.requestDraft(dto, actor, key);
+  }
+
+  @Post('quotes/:quoteId/send')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 4, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Send an Admin-approved quote to its persisted Lead or Customer email',
+  })
+  sendQuote(
+    @Param('quoteId', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.service.sendQuote(id, actor);
   }
 
   @Post('quotes/:quoteId/approve')
