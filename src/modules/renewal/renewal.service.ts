@@ -551,6 +551,7 @@ export class RenewalService {
   private evaluateEditedDraftGrounding(
     draftContent: string,
     contract: Contract,
+    options: { requireAmountInContent?: boolean } = {},
   ): {
     grounded: boolean;
     groundingIssues: string[];
@@ -608,7 +609,10 @@ export class RenewalService {
         citedAmount = citedAmounts[0];
         amountMatches = true;
       }
-    } else if (sourceAmount !== null) {
+    } else if (
+      sourceAmount !== null &&
+      options.requireAmountInContent !== false
+    ) {
       amountMatches = false;
       groundingIssues.push(
         `Draft does not cite contract amount ${sourceAmount}`,
@@ -841,10 +845,13 @@ export class RenewalService {
       );
     }
 
+    const wasEdited = Boolean(existingMeta.editedAt);
     const liveGrounding = this.evaluateEditedDraftGrounding(
       draftContent,
       contract,
+      { requireAmountInContent: wasEdited },
     );
+    const currentSourceAmount = liveGrounding.sourceAmount;
     const storedSourceAmount =
       existingMeta.sourceAmount === null ||
       existingMeta.sourceAmount === undefined
@@ -853,11 +860,24 @@ export class RenewalService {
     const sourceAmountChanged =
       existingMeta.sourceAmount !== undefined &&
       (storedSourceAmount === null
-        ? liveGrounding.sourceAmount !== null
-        : liveGrounding.sourceAmount === null ||
-          Math.abs(storedSourceAmount - liveGrounding.sourceAmount) >= 0.005);
+        ? currentSourceAmount !== null
+        : currentSourceAmount === null ||
+          Math.abs(storedSourceAmount - currentSourceAmount) >= 0.005);
 
-    if (!liveGrounding.grounded || sourceAmountChanged) {
+    const storedCitedAmount =
+      existingMeta.citedAmount === null ||
+      existingMeta.citedAmount === undefined
+        ? null
+        : Number(existingMeta.citedAmount);
+    const storedCitedMismatch =
+      !wasEdited &&
+      currentSourceAmount !== null &&
+      existingMeta.citedAmount !== undefined &&
+      (storedCitedAmount === null ||
+        !Number.isFinite(storedCitedAmount) ||
+        Math.abs(storedCitedAmount - currentSourceAmount) >= 0.005);
+
+    if (!liveGrounding.grounded || sourceAmountChanged || storedCitedMismatch) {
       throw new BadRequestException(
         'Template verification failed: draft failed contract grounding validation',
       );
