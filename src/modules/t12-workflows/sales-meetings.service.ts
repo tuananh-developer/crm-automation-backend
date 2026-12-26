@@ -635,8 +635,8 @@ export class SalesMeetingsService {
           transcriptId: transcript.id,
           workflowRunId: run.id,
           summary: dto.summary,
-          decisions: dto.decisions ?? [],
-          risks: dto.risks ?? [],
+          decisions,
+          risks,
         }),
       );
       meeting.summaryId = summary.id;
