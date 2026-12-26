@@ -204,7 +204,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/customer-tasks' }}",
+        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1/internal/n8n/feedback/customer-tasks' }}",
         "method": "POST",
         "sendHeaders": true,
         "headerParameters": {
