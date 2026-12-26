@@ -4,11 +4,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Inject,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, In, Repository, type EntityManager } from 'typeorm';
-import { isUUID } from 'class-validator';
+import { isEmail, isUUID } from 'class-validator';
 import { Lead } from '../leads/entities/lead.entity.js';
 import { Customer } from '../customers/entities/customer.entity.js';
 import { UserRole, UserStatus } from '../users/enums/user.enum.js';
@@ -37,8 +39,33 @@ import {
 import { calculateQuotePrice } from './utils/quote-pricing.util.js';
 import { hasSameQuoteDraftPayload } from './utils/quote-idempotency.util.js';
 import { WorkflowExecutionClaimsService } from './workflow-execution-claims.service.js';
+import {
+  buildQuoteEmailHtml,
+  buildQuoteEmailText,
+} from './utils/quote-email.template.js';
 
 export const WF12_NAME = 'T12-WF12_QUOTE_PROPOSAL';
+export const QUOTE_MAIL_TRANSPORT_FACTORY = 'QUOTE_MAIL_TRANSPORT_FACTORY';
+
+const QUOTE_EMAIL_PROCESSING_LEASE_MS = 2 * 60_000;
+const MAX_QUOTE_EMAIL_DELIVERY_ATTEMPTS = 4;
+
+interface QuoteMailMessage {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+interface QuoteMailTransport {
+  sendMail(message: QuoteMailMessage): Promise<{ messageId?: string }>;
+  close(): void;
+}
+
+type QuoteMailTransportFactory = (
+  options: Record<string, unknown>,
+) => QuoteMailTransport;
 
 @Injectable()
 export class QuotesService {
@@ -62,6 +89,9 @@ export class QuotesService {
     private readonly dispatcher: N8nWorkflowDispatchService,
     private readonly config: ConfigService,
     private readonly executionClaims: WorkflowExecutionClaimsService,
+    @Optional()
+    @Inject(QUOTE_MAIL_TRANSPORT_FACTORY)
+    private readonly quoteMailTransportFactory?: QuoteMailTransportFactory,
   ) {}
 
   private requireKey(key?: string): string {
@@ -650,6 +680,329 @@ export class QuotesService {
         notificationIds: createdNotificationIds,
         reused,
       };
+    });
+  }
+
+
+  /**
+   * Send an approved quote to the email address persisted on its Lead or Customer.
+   * The quote row is claimed before contacting SMTP so repeated clicks cannot
+   * send duplicates. Ambiguous SMTP outcomes are never retried automatically.
+   */
+  async sendQuote(quoteId: string, actor: AuthenticatedUser) {
+    const claim = await this.dataSource.transaction(async (manager) => {
+      const quoteRepo = manager.getRepository(Quote);
+      const quote = await quoteRepo.findOne({
+        where: { id: quoteId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (
+        !quote ||
+        (actor.role !== UserRole.ADMIN && quote.createdBy !== actor.id)
+      ) {
+        throw new NotFoundException('Quote not found');
+      }
+      if (
+        quote.status !== 'APPROVED' &&
+        !(quote.status === 'DRAFT' && !quote.approvalRequired)
+      ) {
+        throw new BadRequestException(
+          'Only an approved quote or a quote exempt from approval can be sent to a customer',
+        );
+      }
+
+      const deliveryStatus = quote.emailDeliveryStatus ?? 'NOT_SENT';
+      if (deliveryStatus === 'SENT') {
+        return {
+          kind: 'sent' as const,
+          quoteId: quote.id,
+          status: deliveryStatus,
+          sentTo: quote.emailSentTo,
+          sentAt: quote.emailSentAt,
+          providerMessageId: quote.emailProviderMessageId,
+          attempts: quote.emailDeliveryAttempts ?? 0,
+          reused: true,
+        };
+      }
+      if (deliveryStatus === 'UNKNOWN') {
+        return {
+          kind: 'unknown' as const,
+          quoteId: quote.id,
+          status: deliveryStatus,
+          sentTo: quote.emailSentTo,
+          sentAt: quote.emailSentAt,
+          providerMessageId: quote.emailProviderMessageId,
+          attempts: quote.emailDeliveryAttempts ?? 0,
+          reused: true,
+        };
+      }
+      if (deliveryStatus === 'PROCESSING') {
+        const startedAt = quote.emailDeliveryStartedAt?.getTime() ?? 0;
+        if (
+          startedAt > 0 &&
+          Date.now() - startedAt <= QUOTE_EMAIL_PROCESSING_LEASE_MS
+        ) {
+          return {
+            kind: 'processing' as const,
+            quoteId: quote.id,
+            status: deliveryStatus,
+            sentTo: quote.emailSentTo,
+            sentAt: quote.emailSentAt,
+            providerMessageId: quote.emailProviderMessageId,
+            attempts: quote.emailDeliveryAttempts ?? 0,
+            reused: true,
+          };
+        }
+
+        quote.emailDeliveryStatus = 'UNKNOWN';
+        quote.emailLastError = 'DELIVERY_OUTCOME_UNKNOWN';
+        await quoteRepo.save(quote);
+        return {
+          kind: 'unknown' as const,
+          quoteId: quote.id,
+          status: 'UNKNOWN',
+          sentTo: quote.emailSentTo,
+          sentAt: quote.emailSentAt,
+          providerMessageId: quote.emailProviderMessageId,
+          attempts: quote.emailDeliveryAttempts ?? 0,
+          reused: true,
+        };
+      }
+      if (
+        (quote.emailDeliveryAttempts ?? 0) >=
+        MAX_QUOTE_EMAIL_DELIVERY_ATTEMPTS
+      ) {
+        return { kind: 'exhausted' as const };
+      }
+
+      let recipient = '';
+      if (quote.leadId) {
+        const lead = await manager.getRepository(Lead).findOne({
+          where: { id: quote.leadId },
+          select: { id: true, email: true },
+        });
+        recipient = lead?.email?.trim() ?? '';
+      } else if (quote.customerId) {
+        const customer = await manager.getRepository(Customer).findOne({
+          where: { id: quote.customerId },
+          select: { id: true, email: true },
+        });
+        recipient = customer?.email?.trim() ?? '';
+      }
+
+      if (!isEmail(recipient) || recipient.length > 320) {
+        throw new BadRequestException(
+          'The Lead or Customer does not have a valid email address',
+        );
+      }
+
+      const items = await manager.getRepository(QuoteItem).find({
+        where: { quoteId: quote.id },
+        order: { id: 'ASC' },
+      });
+      if (items.length === 0) {
+        throw new BadRequestException('Quote has no line items to send');
+      }
+
+      quote.emailDeliveryStatus = 'PROCESSING';
+      quote.emailDeliveryAttempts = (quote.emailDeliveryAttempts ?? 0) + 1;
+      quote.emailDeliveryStartedAt = new Date();
+      quote.emailSentTo = recipient;
+      quote.emailLastError = null;
+      await quoteRepo.save(quote);
+
+      return {
+        kind: 'send' as const,
+        quote,
+        items,
+        recipient,
+      };
+    });
+
+    if (claim.kind === 'sent' || claim.kind === 'processing' || claim.kind === 'unknown') {
+      return {
+        quoteId: claim.quoteId,
+        status: claim.status,
+        sentTo: claim.sentTo,
+        sentAt: claim.sentAt,
+        providerMessageId: claim.providerMessageId,
+        attempts: claim.attempts,
+        reused: claim.reused,
+      };
+    }
+    if (claim.kind === 'exhausted') {
+      throw new ConflictException(
+        'Quote email delivery attempts are exhausted; contact an administrator',
+      );
+    }
+
+    const quote = claim.quote;
+    let transporter: QuoteMailTransport | null = null;
+    let providerMessageId: string;
+    try {
+      transporter = this.createQuoteMailTransport();
+      const subjectTitle = quote.title.replace(/[\r\n]+/g, ' ').trim();
+      const sendResult = await transporter.sendMail({
+        from: this.requireQuoteMailConfig('SMTP_FROM_EMAIL'),
+        to: claim.recipient,
+        subject: ('Quotation: ' + subjectTitle).slice(0, 180),
+        text: buildQuoteEmailText({ ...quote, items: claim.items }),
+        html: buildQuoteEmailHtml({ ...quote, items: claim.items }),
+      });
+
+      if (!sendResult.messageId) {
+        const missingId = new Error('SMTP provider returned no message ID') as Error & {
+          code: string;
+        };
+        missingId.code = 'SMTP_MESSAGE_ID_MISSING';
+        throw missingId;
+      }
+      providerMessageId = sendResult.messageId;
+    } catch (error: unknown) {
+      const outcome = this.classifyQuoteEmailFailure(error);
+      const completed = await this.finishQuoteEmailDelivery(
+        quote.id,
+        outcome.status,
+        null,
+        outcome.code,
+      );
+      return {
+        quoteId: quote.id,
+        status: completed.emailDeliveryStatus,
+        sentTo: completed.emailSentTo,
+        sentAt: completed.emailSentAt,
+        providerMessageId: completed.emailProviderMessageId,
+        attempts: completed.emailDeliveryAttempts,
+        error: completed.emailLastError,
+        reused: false,
+      };
+    } finally {
+      transporter?.close();
+    }
+
+    // Keep the database acknowledgement outside the SMTP try/catch. If SMTP
+    // accepted the message but PostgreSQL is unavailable, leave PROCESSING so
+    // the next check reconciles it to UNKNOWN instead of permitting a resend.
+    const completed = await this.finishQuoteEmailDelivery(
+      quote.id,
+      'SENT',
+      providerMessageId,
+      null,
+    );
+    return {
+      quoteId: quote.id,
+      status: completed.emailDeliveryStatus,
+      sentTo: completed.emailSentTo,
+      sentAt: completed.emailSentAt,
+      providerMessageId: completed.emailProviderMessageId,
+      attempts: completed.emailDeliveryAttempts,
+      reused: false,
+    };
+  }
+
+  private createQuoteMailTransport(): QuoteMailTransport {
+    if (!this.quoteMailTransportFactory) {
+      throw new Error('SMTP_TRANSPORT_UNAVAILABLE');
+    }
+    const host = this.requireQuoteMailConfig('SMTP_HOST');
+    const from = this.requireQuoteMailConfig('SMTP_FROM_EMAIL');
+    const portRaw = this.config.get<string>('SMTP_PORT');
+    const port = portRaw ? Number(portRaw) : 587;
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error('SMTP_CONFIG_INVALID_PORT');
+    }
+
+    const user = this.config.get<string>('SMTP_USER');
+    const pass = this.config.get<string>('SMTP_PASS');
+    if (Boolean(user) !== Boolean(pass)) {
+      throw new Error('SMTP_CONFIG_INCOMPLETE_AUTH');
+    }
+    if (!isEmail(from)) {
+      throw new Error('SMTP_CONFIG_INVALID_FROM_ADDRESS');
+    }
+
+    const options: Record<string, unknown> = {
+      host,
+      port,
+      secure: this.config.get<string>('SMTP_SECURE') === 'true',
+      requireTLS: this.config.get<string>('SMTP_STARTTLS') === 'true',
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+      tls: { rejectUnauthorized: true },
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    };
+    if (user && pass) options.auth = { user, pass };
+    return this.quoteMailTransportFactory(options);
+  }
+
+  private requireQuoteMailConfig(key: string): string {
+    const value = this.config.get<string>(key)?.trim();
+    if (!value) throw new Error('SMTP_CONFIG_MISSING_' + key);
+    return value;
+  }
+
+  private classifyQuoteEmailFailure(error: unknown): {
+    status: 'FAILED' | 'UNKNOWN';
+    code: string;
+  } {
+    const candidate =
+      typeof error === 'object' && error !== null
+        ? (error as { code?: unknown; responseCode?: unknown })
+        : {};
+    const code = typeof candidate.code === 'string' ? candidate.code : '';
+    const responseCode =
+      typeof candidate.responseCode === 'number'
+        ? candidate.responseCode
+        : null;
+
+    if (
+      ['ETIMEDOUT', 'ECONNRESET', 'EPIPE', 'ESOCKET', 'SMTP_MESSAGE_ID_MISSING'].includes(code)
+    ) {
+      return {
+        status: 'UNKNOWN',
+        code: code || 'DELIVERY_OUTCOME_UNKNOWN',
+      };
+    }
+    if (responseCode !== null) {
+      return {
+        status: 'FAILED',
+        code: 'SMTP_' + responseCode,
+      };
+    }
+    if (['ECONNREFUSED', 'ENOTFOUND'].includes(code)) {
+      return { status: 'FAILED', code };
+    }
+    return {
+      status: 'FAILED',
+      code: code ? 'SMTP_' + code : 'SMTP_DELIVERY_FAILED',
+    };
+  }
+
+  private async finishQuoteEmailDelivery(
+    quoteId: string,
+    status: 'SENT' | 'FAILED' | 'UNKNOWN',
+    providerMessageId: string | null,
+    safeError: string | null,
+  ): Promise<Quote> {
+    return this.dataSource.transaction(async (manager) => {
+      const repository = manager.getRepository(Quote);
+      const quote = await repository.findOne({
+        where: { id: quoteId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!quote) throw new NotFoundException('Quote not found');
+      if (quote.emailDeliveryStatus !== 'PROCESSING') {
+        return quote;
+      }
+
+      quote.emailDeliveryStatus = status;
+      quote.emailProviderMessageId = providerMessageId;
+      quote.emailLastError = safeError;
+      quote.emailSentAt = status === 'SENT' ? new Date() : null;
+      return repository.save(quote);
     });
   }
 

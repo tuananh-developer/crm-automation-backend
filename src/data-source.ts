@@ -20,6 +20,7 @@ import { AddStrategicAccountMarker1820000000000 } from './database/migrations/18
 import { AddLeadSoftDelete1821000000000 } from './database/migrations/1821000000000-AddLeadSoftDelete.js';
 import { CreateCustomerFeedbackSurveysTable1822000000000 } from './database/migrations/1822000000000-CreateCustomerFeedbackSurveysTable.js';
 import { AddMeetingActionTaskAssignment1823000000000 } from './database/migrations/1823000000000-AddMeetingActionTaskAssignment.js';
+import { AddQuoteEmailDelivery1824000000000 } from './database/migrations/1824000000000-AddQuoteEmailDelivery.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const useLocalDb = process.env.USE_LOCAL_DB === 'true';
@@ -86,6 +87,7 @@ export const AppDataSource = new DataSource({
     AddLeadSoftDelete1821000000000,
     CreateCustomerFeedbackSurveysTable1822000000000,
     AddMeetingActionTaskAssignment1823000000000,
+    AddQuoteEmailDelivery1824000000000,
   ],
   migrationsTableName: 'typeorm_migrations',
 });
