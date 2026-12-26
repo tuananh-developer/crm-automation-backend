@@ -32,6 +32,7 @@ import { PaginatedResponseDto } from '../../common/index.js';
 import {
   ConvertLeadResponseDto,
   CreateLeadDto,
+  CreateLeadInteractionDto,
   LeadResponseDto,
   QueryLeadDto,
   UpdateLeadDto,
@@ -198,6 +199,17 @@ export class LeadsController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<{ success: boolean; message: string }> {
     return this.leadsService.remove(id, actor);
+  }
+
+  @Post(':id/interactions')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Record a real Lead activity', description: 'Creates a timestamped Interaction attributed to the authenticated user. Sales users can only record activities for Leads they own.' })
+  @ApiParam({ name: 'id', description: 'UUID of the lead' })
+  @ApiBody({ type: CreateLeadInteractionDto })
+  @ApiResponse({ status: 201, description: 'Lead activity recorded.' })
+  @ApiResponse({ status: 404, description: 'Lead not found or not accessible.' })
+  async createInteraction(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateLeadInteractionDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.leadsService.createInteraction(id, dto, actor);
   }
 
   @Get(':id/interactions')

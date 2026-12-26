@@ -207,6 +207,21 @@ describe('End-to-End CRM Automation Integration (UC01-UC09)', () => {
   // UC02: AI Lead Qualification
   // ─────────────────────────────────────────────────────────────────────────
   it('UC02: should qualify Lead via POST /api/v1/lead-intelligence/qualification/callback', async () => {
+    // The new evidence policy requires a real Interaction that predates the
+    // qualification run. Record the Sales discovery call through the public API.
+    const interaction = await api.post(`/api/v1/leads/${leadId}/interactions`).send({
+      type: 'CALL',
+      channel: 'PHONE',
+      subject: 'Initial qualification discovery call',
+      content: 'Discussed enterprise CRM needs, budget ownership and expected purchasing timeline.',
+    });
+    expect(interaction.status).toBe(201);
+    expect(interaction.body).toEqual(expect.objectContaining({
+      leadId,
+      type: 'CALL',
+      createdBy: testUserId,
+    }));
+
     const trigger = await api
       .post(`/api/v1/lead-intelligence/qualify/${leadId}`)
       .send({});

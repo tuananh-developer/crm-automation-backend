@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, LessThanOrEqual, Repository } from 'typeorm';
 import { LeadQualification } from './entities/lead-qualification.entity.js';
 import { LeadEnrichment } from './entities/lead-enrichment.entity.js';
 import { LeadScore } from './entities/lead-score.entity.js';
@@ -250,14 +250,23 @@ export class LeadIntelligenceService {
       }
       this.assertCallbackRunActive(workflowRun);
 
-      // 1. Create and save LeadQualification
+      // Only Interaction records that existed when this run started may support an automatic decision.
+      const interactionsAtRunStart = await this.interactionsRepository.find({ where: { leadId: lead.id, createdAt: LessThanOrEqual(workflowRun.startedAt ?? new Date()) }, select: { id: true }, take: 1 });
+      const noInteractionEvidence = interactionsAtRunStart.length === 0;
+      const effectiveStatus = noInteractionEvidence ? QualificationStatus.NEEDS_REVIEW : dto.status;
+      const effectiveReviewRequired = noInteractionEvidence || dto.confidence <= CONFIDENCE_THRESHOLD || dto.reviewRequired === true || effectiveStatus === QualificationStatus.NEEDS_REVIEW;
+      const effectiveReason = noInteractionEvidence
+        ? 'No recorded Lead interactions existed when this qualification run started. Record a real activity and run qualification again, or review this assessment manually.'
+        : dto.reason ?? null;
+
+      // Persist the backend-enforced status, not only the AI-proposed status.
       const qualification = repos.qualificationRepo.create({
         leadId: dto.leadId,
         workflowRunId: dto.workflowRunId ?? null,
-        status: dto.status,
+        status: effectiveStatus,
         intent: dto.intent ?? null,
         confidence: dto.confidence,
-        reason: dto.reason ?? null,
+        reason: effectiveReason,
         modelProvider: dto.modelProvider ?? null,
         modelName: dto.modelName ?? null,
         modelVersion: dto.modelVersion ?? null,
@@ -276,25 +285,20 @@ export class LeadIntelligenceService {
       workflowRun.finishedAt = new Date();
       workflowRun.outputPayload = {
         qualificationId: savedQualification.id,
-        status: dto.status,
+        status: effectiveStatus,
         confidence: dto.confidence,
-        reason: dto.reason,
+        reason: effectiveReason,
         intent: dto.intent,
         nextAction: dto.nextAction,
-        reviewRequired: dto.reviewRequired,
+        reviewRequired: effectiveReviewRequired,
+        hasInteractionEvidence: !noInteractionEvidence,
       };
       await repos.workflowRunRepo.save(workflowRun);
 
-      // 3. Apply Confidence Threshold Rule
-      const isConfidenceBelowThreshold = dto.confidence <= CONFIDENCE_THRESHOLD;
-      const reviewRequired =
-        isConfidenceBelowThreshold ||
-        dto.reviewRequired === true ||
-        dto.status === QualificationStatus.NEEDS_REVIEW;
-
+      // 3. Apply backend-owned confidence and evidence policy.
       let reviewTaskId: string | undefined;
 
-      if (reviewRequired) {
+      if (effectiveReviewRequired) {
         this.logger.warn(
           `Lead ${lead.id} qualification confidence (${dto.confidence}) is below threshold ${CONFIDENCE_THRESHOLD} or flagged for review. Creating ReviewTask.`,
         );
@@ -302,8 +306,7 @@ export class LeadIntelligenceService {
         // Lead stays in QUALIFYING until human review is completed
         lead.status = LeadStatus.QUALIFYING;
 
-        const reason =
-          dto.reason ||
+        const reason = effectiveReason ||
           `AI qualification confidence (${(dto.confidence * 100).toFixed(1)}%) is below required threshold (80%). Manual review required.`;
 
         // A ReviewTask belongs to one WorkflowRun. Reuse only a pending task
@@ -350,9 +353,9 @@ export class LeadIntelligenceService {
         }
       } else {
         // Automatic acceptance
-        if (dto.status === QualificationStatus.QUALIFIED) {
+        if (effectiveStatus === QualificationStatus.QUALIFIED) {
           lead.status = LeadStatus.QUALIFIED;
-        } else if (dto.status === QualificationStatus.DISQUALIFIED) {
+        } else if (effectiveStatus === QualificationStatus.DISQUALIFIED) {
           lead.status = LeadStatus.LOST;
         }
         this.logger.log(
@@ -365,7 +368,7 @@ export class LeadIntelligenceService {
       return {
         qualification: savedQualification,
         leadStatus: lead.status,
-        reviewRequired,
+        reviewRequired: effectiveReviewRequired,
         reviewTaskId,
       };
     };
