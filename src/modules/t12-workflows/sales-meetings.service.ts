@@ -119,6 +119,17 @@ export class SalesMeetingsService {
     rawKey?: string,
   ) {
     this.assertTranscriptExternalProcessingAllowed();
+    if (dto.scheduledAt) {
+      const meetingDate = new Date(dto.scheduledAt);
+      if (!Number.isFinite(meetingDate.getTime())) {
+        throw new BadRequestException('Meeting date/time must be a valid date');
+      }
+      if (meetingDate.getTime() > Date.now()) {
+        throw new BadRequestException(
+          'Meeting date/time cannot be in the future when analyzing a transcript',
+        );
+      }
+    }
     const key = 'WF11:' + actor.id + ':' + this.requireKey(rawKey);
     const safeTranscript = redactMeetingTranscript(dto.transcript);
     if (safeTranscript.length < 20 || safeTranscript.length > 120000) {

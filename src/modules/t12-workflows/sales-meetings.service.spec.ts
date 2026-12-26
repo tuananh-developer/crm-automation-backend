@@ -823,6 +823,7 @@ describe('SalesMeetingsService persistence idempotency', () => {
       transcript:
         'The customer reviewed the enterprise proposal and agreed to the next delivery steps.',
       meetingPurpose: 'Contact: Nguyen Van An, alice@example.com',
+      scheduledAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
       sourceType: 'MEETING_TRANSCRIPT',
     };
     const actor: AuthenticatedUser = {
@@ -839,7 +840,11 @@ describe('SalesMeetingsService persistence idempotency', () => {
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(repositories.WorkflowRun.save).toHaveBeenCalled();
-    expect(repositories.SalesMeeting.save).toHaveBeenCalled();
+    expect(repositories.SalesMeeting.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scheduledAt: expect.any(Date),
+      }),
+    );
     expect(dispatcher.enqueue).toHaveBeenCalledWith(
       manager,
       'N8N_BASE_URL',
@@ -857,6 +862,62 @@ describe('SalesMeetingsService persistence idempotency', () => {
       status: WorkflowStatus.PENDING,
       reused: false,
     });
+  });
+
+  it('rejects future meeting dates before persisting or dispatching transcript analysis', async () => {
+    const dto: StartSalesMeetingDto = {
+      leadId: 'lead-1',
+      attendeeIds: [],
+      transcript: 'The customer discussed the proposal and the delivery timeline.',
+      scheduledAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      sourceType: 'MEETING_TRANSCRIPT',
+    };
+    const actor: AuthenticatedUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: UserRole.SALES,
+      status: UserStatus.ACTIVE,
+      lastLoginAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await expect(
+      service.request(dto, actor, 'meeting-key-future'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(repositories.WorkflowRun.findOne).not.toHaveBeenCalled();
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(dispatcher.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid meeting date values before persisting or dispatching transcript analysis', async () => {
+    const dto: StartSalesMeetingDto = {
+      leadId: 'lead-1',
+      attendeeIds: [],
+      transcript: 'The customer discussed the proposal and the delivery timeline.',
+      scheduledAt: 'not-a-date',
+      sourceType: 'MEETING_TRANSCRIPT',
+    };
+    const actor: AuthenticatedUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: UserRole.SALES,
+      status: UserStatus.ACTIVE,
+      lastLoginAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await expect(
+      service.request(dto, actor, 'meeting-key-invalid'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(repositories.WorkflowRun.findOne).not.toHaveBeenCalled();
+    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(dispatcher.enqueue).not.toHaveBeenCalled();
   });
 
   it('blocks new transcript processing in production until policy is explicitly enabled', async () => {
