@@ -93,13 +93,6 @@ export class ConversationActionItem {
   @JoinColumn({ name: 'owner_attendee_id' })
   assignedUser?: User | null;
 
-  get assignedTo(): string | null {
-    return this.ownerAttendeeId;
-  }
-  set assignedTo(value: string | null) {
-    this.ownerAttendeeId = value;
-  }
-
   get dueAt(): Date | null {
     return this.dueDate;
   }
