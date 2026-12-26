@@ -66,6 +66,7 @@ describe('SalesMeetingsService persistence idempotency', () => {
       WorkflowRun: makeRepository('run-1'),
       Lead: makeRepository('lead-1'),
       Customer: makeRepository('customer-1'),
+      CustomerTask: makeRepository('task-1'),
       User: makeRepository('user-1'),
       SalesMeeting: makeRepository('meeting-1'),
       ConversationTranscript: makeRepository('transcript-1'),
@@ -528,6 +529,95 @@ describe('SalesMeetingsService persistence idempotency', () => {
     repositories.ConversationActionItem.findOne.mockResolvedValue({
       id: 'action-1',
       summaryId: 'summary-1',
+      workflowRunId: 'run-1',
+      title: 'Send proposal',
+      description: 'Send the updated proposal',
+      ownerAttendeeId: null,
+      assignedTo: null,
+      dueDate: null,
+      evidence: 'Customer requested a proposal',
+      confidence: 0.9,
+      status: 'PENDING_CONFIRMATION',
+      requiresConfirmation: true,
+      confirmedBy: null,
+      confirmationNote: null,
+    });
+    repositories.ConversationSummary.findOne.mockResolvedValue({
+      id: 'summary-1',
+      meetingId: 'meeting-1',
+    });
+    repositories.SalesMeeting.findOne.mockResolvedValue({ ...meeting });
+    repositories.Customer.findOne.mockResolvedValue({ id: 'customer-1' });
+    repositories.User.findOne.mockResolvedValue({ id: 'attendee-1', status: UserStatus.ACTIVE });
+
+    const actor: AuthenticatedUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: UserRole.SALES,
+      status: UserStatus.ACTIVE,
+      lastLoginAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const dto: ConfirmMeetingActionItemDto = {
+      decision: 'CONFIRM',
+      assignedTo: 'attendee-1',
+      comment: 'Approved',
+    };
+    const result = await service.confirmActionItem('action-1', dto, actor);
+
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(repositories.ConversationActionItem.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'action-1' },
+        lock: { mode: 'pessimistic_write' },
+      }),
+    );
+    expect(repositories.ConversationActionItem.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'CONFIRMED',
+        requiresConfirmation: false,
+        confirmedBy: 'owner-1',
+        confirmationNote: 'Approved',
+      }),
+    );
+    expect(repositories.CustomerTask.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 'customer-1',
+        leadId: null,
+        taskType: 'MEETING_ACTION',
+        title: 'Send proposal',
+        status: 'OPEN',
+        assignedTo: 'attendee-1',
+        sourceEntityType: 'ConversationActionItem',
+        sourceEntityId: 'action-1',
+        idempotencyKey: 'wf11:action-item:action-1',
+      }),
+    );
+    expect(repositories.Notification.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'attendee-1',
+        type: 'MEETING_ACTION_ASSIGNED',
+        customerId: 'customer-1',
+        idempotencyKey: 'wf11:action-item:action-1:assigned',
+      }),
+    );
+    expect(result).toMatchObject({
+      id: 'action-1',
+      status: 'CONFIRMED',
+      confirmedBy: 'owner-1',
+      assignedTo: 'attendee-1',
+      taskId: 'task-1',
+    });
+  });
+
+  it('rejects an action item without creating a CustomerTask or assignment notification', async () => {
+    repositories.ConversationActionItem.findOne.mockResolvedValue({
+      id: 'action-rejected',
+      summaryId: 'summary-1',
+      workflowRunId: 'run-1',
+      title: 'Review budget',
       status: 'PENDING_CONFIRMATION',
       requiresConfirmation: true,
       confirmedBy: null,
@@ -549,32 +639,53 @@ describe('SalesMeetingsService persistence idempotency', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const dto: ConfirmMeetingActionItemDto = {
-      decision: 'CONFIRM',
-      comment: 'Approved',
-    };
-    const result = await service.confirmActionItem('action-1', dto, actor);
+    const result = await service.confirmActionItem(
+      'action-rejected',
+      { decision: 'REJECT', comment: 'Not agreed' },
+      actor,
+    );
 
-    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(repositories.ConversationActionItem.findOne).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: 'action-1' },
-        lock: { mode: 'pessimistic_write' },
-      }),
-    );
-    expect(repositories.ConversationActionItem.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'CONFIRMED',
-        requiresConfirmation: false,
-        confirmedBy: 'owner-1',
-        confirmationNote: 'Approved',
-      }),
-    );
+    expect(repositories.CustomerTask.save).not.toHaveBeenCalled();
+    expect(repositories.Notification.save).not.toHaveBeenCalled();
     expect(result).toMatchObject({
-      id: 'action-1',
-      status: 'CONFIRMED',
-      confirmedBy: 'owner-1',
+      id: 'action-rejected',
+      status: 'REJECTED',
+      taskId: null,
     });
+  });
+
+  it('requires an active assignee before confirming an action item', async () => {
+    repositories.ConversationActionItem.findOne.mockResolvedValue({
+      id: 'action-unassigned',
+      summaryId: 'summary-1',
+      workflowRunId: 'run-1',
+      title: 'Arrange follow-up',
+      status: 'PENDING_CONFIRMATION',
+      requiresConfirmation: true,
+      ownerAttendeeId: null,
+      assignedTo: null,
+    });
+    repositories.ConversationSummary.findOne.mockResolvedValue({
+      id: 'summary-1',
+      meetingId: 'meeting-1',
+    });
+    repositories.SalesMeeting.findOne.mockResolvedValue({ ...meeting });
+
+    const actor: AuthenticatedUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: UserRole.SALES,
+      status: UserStatus.ACTIVE,
+      lastLoginAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await expect(
+      service.confirmActionItem('action-unassigned', { decision: 'CONFIRM' }, actor),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repositories.CustomerTask.save).not.toHaveBeenCalled();
   });
 
   it('commits meeting notifications and terminal workflow state in one transaction', async () => {
