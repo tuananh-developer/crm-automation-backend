@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import * as nodemailer from 'nodemailer';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { Lead } from '../leads/entities/lead.entity.js';
@@ -26,7 +27,7 @@ import { QuoteItem } from './entities/quote-item.entity.js';
 import { QuoteApproval } from './entities/quote-approval.entity.js';
 import { NextBestActionsService } from './next-best-actions.service.js';
 import { SalesMeetingsService } from './sales-meetings.service.js';
-import { QuotesService } from './quotes.service.js';
+import { QUOTE_MAIL_TRANSPORT_FACTORY, QuotesService } from './quotes.service.js';
 import { ConversationsService } from './conversations.service.js';
 import { ConversationsController } from './conversations.controller.js';
 import { NextBestActionsController } from './next-best-actions.controller.js';
@@ -88,6 +89,22 @@ const ENTITIES = [
     SalesMeetingsService,
     QuotesService,
     WorkflowExecutionClaimsService,
+    {
+      provide: QUOTE_MAIL_TRANSPORT_FACTORY,
+      useFactory: () => (options: Record<string, unknown>) => {
+        const transporter = nodemailer.createTransport(options as never);
+        return {
+          sendMail: (message: {
+            from: string;
+            to: string;
+            subject: string;
+            text: string;
+            html: string;
+          }) => transporter.sendMail(message),
+          close: () => transporter.close(),
+        };
+      },
+    },
   ],
   exports: [
     ConversationsService,
