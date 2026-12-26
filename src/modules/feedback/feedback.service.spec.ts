@@ -1338,6 +1338,12 @@ describe('FeedbackService', () => {
         (n: any) => n.name === 'HTTP Request: Ensure CustomerTask',
       );
       expect(ensureTaskNode).toBeDefined();
+      expect(String(ensureTaskNode.parameters.url)).toContain(
+        '/api/v1/internal/n8n/feedback/customer-tasks',
+      );
+      expect(String(ensureTaskNode.parameters.url)).not.toContain(
+        '/api/v1/customer-tasks',
+      );
       expect(ensureTaskNode.onError).toBe('stopWorkflow');
       expect(ensureTaskNode.onError).not.toBe('continueRegularOutput');
 
