@@ -726,7 +726,16 @@ export class QuotesService {
         };
       }
       if (deliveryStatus === 'UNKNOWN') {
-        return { kind: 'unknown' as const };
+        return {
+          kind: 'unknown' as const,
+          quoteId: quote.id,
+          status: deliveryStatus,
+          sentTo: quote.emailSentTo,
+          sentAt: quote.emailSentAt,
+          providerMessageId: quote.emailProviderMessageId,
+          attempts: quote.emailDeliveryAttempts ?? 0,
+          reused: true,
+        };
       }
       if (deliveryStatus === 'PROCESSING') {
         const startedAt = quote.emailDeliveryStartedAt?.getTime() ?? 0;
@@ -734,13 +743,31 @@ export class QuotesService {
           startedAt > 0 &&
           Date.now() - startedAt <= QUOTE_EMAIL_PROCESSING_LEASE_MS
         ) {
-          return { kind: 'processing' as const };
+          return {
+            kind: 'processing' as const,
+            quoteId: quote.id,
+            status: deliveryStatus,
+            sentTo: quote.emailSentTo,
+            sentAt: quote.emailSentAt,
+            providerMessageId: quote.emailProviderMessageId,
+            attempts: quote.emailDeliveryAttempts ?? 0,
+            reused: true,
+          };
         }
 
         quote.emailDeliveryStatus = 'UNKNOWN';
         quote.emailLastError = 'DELIVERY_OUTCOME_UNKNOWN';
         await quoteRepo.save(quote);
-        return { kind: 'unknown' as const };
+        return {
+          kind: 'unknown' as const,
+          quoteId: quote.id,
+          status: 'UNKNOWN',
+          sentTo: quote.emailSentTo,
+          sentAt: quote.emailSentAt,
+          providerMessageId: quote.emailProviderMessageId,
+          attempts: quote.emailDeliveryAttempts ?? 0,
+          reused: true,
+        };
       }
       if (
         (quote.emailDeliveryAttempts ?? 0) >=
@@ -794,13 +821,8 @@ export class QuotesService {
     });
 
     if (claim.kind === 'sent') return claim;
-    if (claim.kind === 'processing') {
-      throw new ConflictException('Quote email delivery is already processing');
-    }
-    if (claim.kind === 'unknown') {
-      throw new ConflictException(
-        'Quote email delivery outcome is unknown. Verify the recipient mailbox before attempting another send.',
-      );
+    if (claim.kind === 'processing' || claim.kind === 'unknown') {
+      return claim;
     }
     if (claim.kind === 'exhausted') {
       throw new ConflictException(
