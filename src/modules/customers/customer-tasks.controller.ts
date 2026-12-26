@@ -1,5 +1,5 @@
 import {
-  Body, ConflictException, Controller, Get, NotFoundException, Param,
+  BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Param,
   ParseUUIDPipe, Patch, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import { UserRole, UserStatus } from '../users/enums/user.enum.js';
 import { User } from '../users/entities/user.entity.js';
 import { Customer } from './entities/customer.entity.js';
+import { Lead } from '../leads/entities/lead.entity.js';
 import { CustomerTask, CustomerTaskStatus } from './entities/customer-task.entity.js';
 import { CustomerChurnAssessment } from './entities/customer-churn-assessment.entity.js';
 import { CreateCustomerTaskDto } from './dto/create-customer-task.dto.js';
@@ -24,6 +25,8 @@ export class CustomerTasksController {
     private readonly tasks: Repository<CustomerTask>,
     @InjectRepository(Customer)
     private readonly customers: Repository<Customer>,
+    @InjectRepository(Lead)
+    private readonly leads: Repository<Lead>,
     @InjectRepository(CustomerChurnAssessment)
     private readonly assessments: Repository<CustomerChurnAssessment>,
     @InjectRepository(User)
@@ -34,6 +37,7 @@ export class CustomerTasksController {
   async list(
     @CurrentUser() actor: AuthenticatedUser,
     @Query('customerId') customerId?: string,
+    @Query('leadId') leadId?: string,
     @Query('status') status?: string,
     @Query('taskType') taskType?: string,
     @Query('page') pageValue?: string,
@@ -44,17 +48,22 @@ export class CustomerTasksController {
     const qb = this.tasks.createQueryBuilder('task')
       .leftJoinAndSelect('task.customer', 'customer')
       .leftJoinAndSelect('task.assignedUser', 'assignee')
+      .leftJoinAndSelect('task.lead', 'lead')
       .leftJoin('customer.convertedLeads', 'convertedLead')
       .orderBy('task.createdAt', 'DESC');
     if (customerId) {
       await this.getAccessibleCustomer(customerId, actor);
       qb.andWhere('task.customerId = :customerId', { customerId });
     }
+    if (leadId) {
+      await this.getAccessibleLead(leadId, actor);
+      qb.andWhere('task.leadId = :leadId', { leadId });
+    }
     if (status) qb.andWhere('task.status = :status', { status });
     if (taskType) qb.andWhere('task.taskType = :taskType', { taskType });
     if (actor.role === UserRole.SALES) {
       qb.andWhere(
-        '(customer.createdBy = :actorId OR convertedLead.ownerId = :actorId OR convertedLead.convertedBy = :actorId)',
+        '(customer.createdBy = :actorId OR convertedLead.ownerId = :actorId OR convertedLead.convertedBy = :actorId OR lead.ownerId = :actorId OR lead.convertedBy = :actorId OR task.createdBy = :actorId OR task.assignedTo = :actorId)',
         { actorId: actor.id },
       );
     }
@@ -74,8 +83,18 @@ export class CustomerTasksController {
     @Body() dto: CreateCustomerTaskDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
-    const customer = await this.getAccessibleCustomer(dto.customerId, actor);
+    if (!dto.customerId && !dto.leadId) {
+      throw new BadRequestException('A customerId or leadId is required to create a task');
+    }
+    const customer = dto.customerId
+      ? await this.getAccessibleCustomer(dto.customerId, actor)
+      : null;
+    const lead = dto.leadId ? await this.getAccessibleLead(dto.leadId, actor) : null;
+    if (customer && lead && lead.convertedCustomerId !== customer.id) {
+      throw new BadRequestException('The selected customer is not linked to the selected lead');
+    }
     if (dto.assessmentId) {
+      if (!customer) throw new BadRequestException('An assessment-linked task requires a customer');
       const assessment = await this.assessments.findOne({
         where: { id: dto.assessmentId, customerId: customer.id },
       });
@@ -85,7 +104,8 @@ export class CustomerTasksController {
 
     const key = dto.idempotencyKey?.trim() || randomUUID();
     const normalized = {
-      customerId: customer.id,
+      customerId: customer?.id ?? lead?.convertedCustomerId ?? null,
+      leadId: lead?.id ?? null,
       assessmentId: dto.assessmentId ?? null,
       taskType: dto.taskType ?? 'RETENTION',
       title: dto.title?.trim() || 'Customer Task',
@@ -101,7 +121,8 @@ export class CustomerTasksController {
     const existing = await this.tasks.findOne({ where: { idempotencyKey: key } });
     if (existing) {
       const samePayload =
-        existing.customerId === normalized.customerId &&
+        (existing.customerId ?? null) === normalized.customerId &&
+        (existing.leadId ?? null) === normalized.leadId &&
         existing.assessmentId === normalized.assessmentId &&
         existing.taskType === normalized.taskType &&
         existing.title === normalized.title &&
@@ -136,10 +157,10 @@ export class CustomerTasksController {
   ) {
     const task = await this.tasks.findOne({
       where: { id: taskId },
-      relations: { customer: { convertedLeads: true }, assignedUser: true },
+      relations: { customer: { convertedLeads: true }, lead: true, assignedUser: true },
     });
     if (!task) throw new NotFoundException('Customer task not found');
-    this.assertAccessibleCustomerEntity(task.customer, actor);
+    this.assertAccessibleTaskEntity(task, actor);
     if (dto.assignedTo) await this.assertActiveAssignee(dto.assignedTo);
 
     if (dto.status !== undefined) {
@@ -152,6 +173,39 @@ export class CustomerTasksController {
     if (dto.dueAt !== undefined) task.dueAt = dto.dueAt ? new Date(dto.dueAt) : null;
     if (dto.notes !== undefined) task.notes = dto.notes;
     return this.tasks.save(task);
+  }
+
+  private async getAccessibleLead(
+    leadId: string,
+    actor: AuthenticatedUser,
+  ): Promise<Lead> {
+    const lead = await this.leads.findOne({ where: { id: leadId } });
+    if (!lead) throw new NotFoundException('Lead not found');
+    if (actor.role === UserRole.SALES && lead.ownerId !== actor.id && lead.convertedBy !== actor.id) {
+      throw new NotFoundException('Lead task not found');
+    }
+    return lead;
+  }
+
+  private assertAccessibleTaskEntity(
+    task: CustomerTask,
+    actor: AuthenticatedUser,
+  ): void {
+    const ownsCustomer = Boolean(
+      task.customer && (
+        task.customer.createdBy === actor.id ||
+        task.customer.convertedLeads?.some(
+          (lead) => lead.ownerId === actor.id || lead.convertedBy === actor.id,
+        )
+      ),
+    );
+    const ownsLead = Boolean(task.lead && (task.lead.ownerId === actor.id || task.lead.convertedBy === actor.id));
+    if (
+      actor.role === UserRole.SALES &&
+      !ownsCustomer && !ownsLead && task.createdBy !== actor.id && task.assignedTo !== actor.id
+    ) {
+      throw new NotFoundException('Customer task not found');
+    }
   }
 
   private async getAccessibleCustomer(
