@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { Customer } from './customer.entity.js';
+import type { Lead } from '../../leads/entities/lead.entity.js';
 import type { CustomerChurnAssessment } from './customer-churn-assessment.entity.js';
 import type { User } from '../../users/entities/user.entity.js';
 import type { CustomerFeedback } from '../../feedback/entities/customer-feedback.entity.js';
@@ -39,8 +40,11 @@ export class CustomerTask {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'customer_id', type: 'uuid' })
-  customerId!: string;
+  @Column({ name: 'customer_id', type: 'uuid', nullable: true })
+  customerId!: string | null;
+
+  @Column({ name: 'lead_id', type: 'uuid', nullable: true })
+  leadId!: string | null;
 
   @Column({ name: 'assessment_id', type: 'uuid', nullable: true })
   assessmentId!: string | null;
@@ -138,9 +142,13 @@ export class CustomerTask {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
 
-  @ManyToOne('Customer', { onDelete: 'CASCADE' })
+  @ManyToOne('Customer', { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'customer_id' })
-  customer?: Customer;
+  customer?: Customer | null;
+
+  @ManyToOne('Lead', { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'lead_id' })
+  lead?: Lead | null;
 
   @ManyToOne('CustomerChurnAssessment', 'tasks', {
     nullable: true,
