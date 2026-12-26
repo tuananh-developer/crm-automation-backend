@@ -842,7 +842,7 @@ export class QuotesService {
     let providerMessageId: string;
     try {
       transporter = this.createQuoteMailTransport();
-      const subjectTitle = quote.title.replace(/[\\r\\n]+/g, ' ').trim();
+      const subjectTitle = quote.title.replace(/[\r\n]+/g, ' ').trim();
       const sendResult = await transporter.sendMail({
         from: this.requireQuoteMailConfig('SMTP_FROM_EMAIL'),
         to: claim.recipient,
