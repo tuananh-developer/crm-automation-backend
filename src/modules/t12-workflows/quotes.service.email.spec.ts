@@ -43,10 +43,10 @@ describe('QuotesService email delivery', () => {
     } as Quote;
 
     quoteRepo = {
-      findOne: jest.fn().mockImplementation(async () => quote),
-      save: jest.fn().mockImplementation(async (value) => {
+      findOne: jest.fn().mockImplementation(() => Promise.resolve(quote)),
+      save: jest.fn().mockImplementation((value) => {
         Object.assign(quote, value);
-        return quote;
+        return Promise.resolve(quote);
       }),
     };
     leadRepo = {
@@ -197,7 +197,7 @@ describe('QuotesService email delivery', () => {
     const originalTransaction = dataSource.transaction.getMockImplementation();
     if (!originalTransaction) throw new Error('Missing transaction mock');
 
-    dataSource.transaction.mockImplementation(async (callback) => {
+    dataSource.transaction.mockImplementation((callback) => {
       if (dataSource.transaction.mock.calls.length === 2) {
         throw new Error('PostgreSQL unavailable after SMTP acceptance');
       }
