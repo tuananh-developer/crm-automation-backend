@@ -123,7 +123,7 @@ describe('QuotesService email delivery', () => {
       to: 'buyer@example.com',
       subject: 'Quotation: CRM proposal',
       text: expect.stringContaining('110.000'),
-      html: expect.stringContaining('CRM proposal'),
+      html: expect.stringContaining('CRM QUOTATION'),
     }));
     expect(result).toMatchObject({
       quoteId,
