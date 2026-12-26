@@ -832,10 +832,11 @@ export class QuotesService {
 
     const quote = claim.quote;
     let transporter: QuoteMailTransport | null = null;
+    let providerMessageId: string;
     try {
       transporter = this.createQuoteMailTransport();
       const subjectTitle = quote.title.replace(/[\\r\\n]+/g, ' ').trim();
-      const messageId = await transporter.sendMail({
+      const sendResult = await transporter.sendMail({
         from: this.requireQuoteMailConfig('SMTP_FROM_EMAIL'),
         to: claim.recipient,
         subject: ('Approved quotation: ' + subjectTitle).slice(0, 180),
@@ -843,29 +844,14 @@ export class QuotesService {
         html: buildQuoteEmailHtml({ ...quote, items: claim.items }),
       });
 
-      if (!messageId.messageId) {
+      if (!sendResult.messageId) {
         const missingId = new Error('SMTP provider returned no message ID') as Error & {
           code: string;
         };
         missingId.code = 'SMTP_MESSAGE_ID_MISSING';
         throw missingId;
       }
-
-      const completed = await this.finishQuoteEmailDelivery(
-        quote.id,
-        'SENT',
-        messageId.messageId,
-        null,
-      );
-      return {
-        quoteId: quote.id,
-        status: completed.emailDeliveryStatus,
-        sentTo: completed.emailSentTo,
-        sentAt: completed.emailSentAt,
-        providerMessageId: completed.emailProviderMessageId,
-        attempts: completed.emailDeliveryAttempts,
-        reused: false,
-      };
+      providerMessageId = sendResult.messageId;
     } catch (error: unknown) {
       const outcome = this.classifyQuoteEmailFailure(error);
       const completed = await this.finishQuoteEmailDelivery(
@@ -887,6 +873,25 @@ export class QuotesService {
     } finally {
       transporter?.close();
     }
+
+    // Keep the database acknowledgement outside the SMTP try/catch. If SMTP
+    // accepted the message but PostgreSQL is unavailable, leave PROCESSING so
+    // the next check reconciles it to UNKNOWN instead of permitting a resend.
+    const completed = await this.finishQuoteEmailDelivery(
+      quote.id,
+      'SENT',
+      providerMessageId,
+      null,
+    );
+    return {
+      quoteId: quote.id,
+      status: completed.emailDeliveryStatus,
+      sentTo: completed.emailSentTo,
+      sentAt: completed.emailSentAt,
+      providerMessageId: completed.emailProviderMessageId,
+      attempts: completed.emailDeliveryAttempts,
+      reused: false,
+    };
   }
 
   private createQuoteMailTransport(): QuoteMailTransport {
