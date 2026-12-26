@@ -121,7 +121,7 @@ describe('QuotesService email delivery', () => {
 
     expect(mailTransport.sendMail).toHaveBeenCalledWith(expect.objectContaining({
       to: 'buyer@example.com',
-      subject: 'Approved quotation: CRM proposal',
+      subject: 'Quotation: CRM proposal',
       text: expect.stringContaining('110.000'),
       html: expect.stringContaining('CRM proposal'),
     }));
