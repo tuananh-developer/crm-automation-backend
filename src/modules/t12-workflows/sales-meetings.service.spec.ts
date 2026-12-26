@@ -335,6 +335,60 @@ describe('SalesMeetingsService persistence idempotency', () => {
     });
   });
 
+  it('recovers explicit decisions and risks when the n8n callback sends nested empty arrays', async () => {
+    const decision = 'Proceed with a technical feasibility assessment before approving the full integration.';
+    const risk = 'ERP vendor API compatibility has not been confirmed and could delay implementation or increase costs.';
+    const redactedText = [
+      'Meeting: CRM Integration Discovery',
+      '',
+      'Decision:',
+      decision,
+      '',
+      'Risk:',
+      risk,
+    ].join('\n');
+
+    repositories.SalesMeeting.findOne.mockResolvedValue({
+      ...meeting,
+      transcriptId: 'transcript-1',
+    });
+    repositories.WorkflowRun.findOne.mockResolvedValue({
+      ...workflowRun,
+      n8nExecutionId: 'execution-1',
+      claimExpiresAt: new Date(Date.now() + 60_000),
+    });
+    repositories.ConversationTranscript.findOne.mockResolvedValue({
+      id: 'transcript-1',
+      meetingId: 'meeting-1',
+      workflowRunId: 'run-1',
+      redactedText,
+    });
+    repositories.ConversationSummary.findOne.mockResolvedValue(null);
+
+    await service.saveSummary('meeting-1', {
+      workflowRunId: 'run-1',
+      n8nExecutionId: 'execution-1',
+      transcriptId: 'transcript-1',
+      summary: 'CRM and ERP integration feasibility review.',
+      decisions: [[]] as unknown as SaveMeetingSummaryDto['decisions'],
+      risks: [[]] as unknown as SaveMeetingSummaryDto['risks'],
+      idempotencyKey: 'run-1',
+    });
+
+    expect(repositories.ConversationSummary.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decisions: [{
+          text: decision,
+          evidence: 'Decision: ' + decision,
+        }],
+        risks: [{
+          text: risk,
+          evidence: 'Risk: ' + risk,
+        }],
+      }),
+    );
+  });
+
   it('rejects a summary callback from an execution that no longer owns the lease', async () => {
     repositories.SalesMeeting.findOne.mockResolvedValue({
       ...meeting,
