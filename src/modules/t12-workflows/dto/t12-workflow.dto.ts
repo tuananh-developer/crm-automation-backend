@@ -618,6 +618,11 @@ export class ConfirmMeetingActionItemDto {
   @IsString()
   @MaxLength(2000)
   comment?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Active workspace user to assign the created task to.' })
+  @IsOptional()
+  @IsUUID()
+  assignedTo?: string;
 }
 
 
