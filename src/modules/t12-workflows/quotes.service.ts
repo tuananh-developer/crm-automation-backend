@@ -820,9 +820,16 @@ export class QuotesService {
       };
     });
 
-    if (claim.kind === 'sent') return claim;
-    if (claim.kind === 'processing' || claim.kind === 'unknown') {
-      return claim;
+    if (claim.kind === 'sent' || claim.kind === 'processing' || claim.kind === 'unknown') {
+      return {
+        quoteId: claim.quoteId,
+        status: claim.status,
+        sentTo: claim.sentTo,
+        sentAt: claim.sentAt,
+        providerMessageId: claim.providerMessageId,
+        attempts: claim.attempts,
+        reused: claim.reused,
+      };
     }
     if (claim.kind === 'exhausted') {
       throw new ConflictException(
@@ -839,7 +846,7 @@ export class QuotesService {
       const sendResult = await transporter.sendMail({
         from: this.requireQuoteMailConfig('SMTP_FROM_EMAIL'),
         to: claim.recipient,
-        subject: ('Approved quotation: ' + subjectTitle).slice(0, 180),
+        subject: ('Quotation: ' + subjectTitle).slice(0, 180),
         text: buildQuoteEmailText({ ...quote, items: claim.items }),
         html: buildQuoteEmailHtml({ ...quote, items: claim.items }),
       });
