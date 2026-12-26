@@ -105,7 +105,7 @@ describe('QuotesService email delivery', () => {
           SMTP_FROM_EMAIL: 'quotes@example.test',
           SMTP_PORT: '587',
           SMTP_STARTTLS: 'true',
-        }[key])),
+        } as Record<string, string>)[key]),
       } as never,
       {} as never,
       jest.fn().mockReturnValue(mailTransport),
