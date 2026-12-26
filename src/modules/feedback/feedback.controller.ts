@@ -192,12 +192,12 @@ export class FeedbackController {
     return this.feedbackService.handleCallback(dto);
   }
 
-  @Post('customer-tasks')
+  @Post('internal/n8n/feedback/customer-tasks')
   @UseGuards(N8nAuthGuard)
   @ApiOperation({
-    summary: 'Create or ensure operational CustomerTask (idempotent)',
+    summary: 'Create or ensure operational CustomerTask for WF14 (idempotent)',
     description:
-      'Creates an operational CustomerTask or returns the existing task if idempotencyKey matches.',
+      'Internal n8n route that creates an operational CustomerTask or returns the existing task if idempotencyKey matches. Separated from JWT-guarded POST /api/v1/customer-tasks to avoid route collision.',
   })
   @ApiBody({ type: CreateCustomerTaskDto })
   async ensureCustomerTask(@Body() dto: CreateCustomerTaskDto) {
