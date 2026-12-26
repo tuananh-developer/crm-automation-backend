@@ -13,6 +13,7 @@ describe('QuotesService email delivery', () => {
   let leadRepo: { findOne: jest.Mock };
   let customerRepo: { findOne: jest.Mock };
   let lineRepo: { find: jest.Mock };
+  let dataSource: { transaction: jest.Mock };
   let mailTransport: { sendMail: jest.Mock; close: jest.Mock };
   let service: QuotesService;
 
@@ -77,7 +78,7 @@ describe('QuotesService email delivery', () => {
         throw new Error('Unexpected repository: ' + entity.name);
       }),
     };
-    const dataSource = {
+    dataSource = {
       transaction: jest.fn((callback: (value: typeof manager) => Promise<unknown>) =>
         callback(manager),
       ),
@@ -154,6 +155,63 @@ describe('QuotesService email delivery', () => {
     } as never)).rejects.toBeInstanceOf(NotFoundException);
 
     expect(mailTransport.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('returns PROCESSING for an active delivery claim without sending a second email', async () => {
+    quote.emailDeliveryStatus = 'PROCESSING';
+    quote.emailDeliveryStartedAt = new Date();
+
+    const result = await service.sendQuote(quoteId, {
+      id: 'sales-1',
+      role: UserRole.SALES,
+    } as never);
+
+    expect(result).toMatchObject({
+      status: 'PROCESSING',
+      reused: true,
+      sentTo: null,
+    });
+    expect(mailTransport.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('marks an expired in-flight delivery UNKNOWN without resending it', async () => {
+    quote.emailDeliveryStatus = 'PROCESSING';
+    quote.emailDeliveryAttempts = 1;
+    quote.emailDeliveryStartedAt = new Date(Date.now() - 5 * 60_000);
+
+    const result = await service.sendQuote(quoteId, {
+      id: 'sales-1',
+      role: UserRole.SALES,
+    } as never);
+
+    expect(result).toMatchObject({
+      status: 'UNKNOWN',
+      reused: true,
+      attempts: 1,
+    });
+    expect(quote.emailLastError).toBe('DELIVERY_OUTCOME_UNKNOWN');
+    expect(mailTransport.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('does not convert a lost DB acknowledgement after SMTP acceptance into a retryable failure', async () => {
+    const originalTransaction = dataSource.transaction.getMockImplementation();
+    if (!originalTransaction) throw new Error('Missing transaction mock');
+
+    dataSource.transaction.mockImplementation(async (callback) => {
+      if (dataSource.transaction.mock.calls.length === 2) {
+        throw new Error('PostgreSQL unavailable after SMTP acceptance');
+      }
+      return originalTransaction(callback);
+    });
+
+    await expect(service.sendQuote(quoteId, {
+      id: 'sales-1',
+      role: UserRole.SALES,
+    } as never)).rejects.toThrow('PostgreSQL unavailable after SMTP acceptance');
+
+    expect(mailTransport.sendMail).toHaveBeenCalledTimes(1);
+    expect(quote.emailDeliveryStatus).toBe('PROCESSING');
+    expect(quote.emailLastError).toBeNull();
   });
 
   it('does not send a quote twice after a persisted SENT receipt', async () => {
