@@ -23,7 +23,7 @@ describe('QuotesService email delivery', () => {
       createdBy: 'sales-1',
       leadId: 'lead-1',
       customerId: null,
-      title: 'CRM proposal',
+      title: 'CRM\nproposal',
       executiveSummary: 'Summary',
       body: 'Proposal body',
       currency: 'VND',
