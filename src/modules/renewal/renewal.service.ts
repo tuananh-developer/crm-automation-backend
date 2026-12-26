@@ -584,7 +584,10 @@ export class RenewalService {
         ? null
         : Number(contract.amount);
 
-    const citedAmounts = this.extractCitedMonetaryAmounts(draftContent);
+    const citedAmounts = this.extractCitedMonetaryAmounts(
+      draftContent,
+      contract.contractNumber,
+    );
     let citedAmount: number | null = null;
     let amountMatches = true;
 
@@ -605,6 +608,61 @@ export class RenewalService {
         citedAmount = citedAmounts[0];
         amountMatches = true;
       }
+    } else if (sourceAmount !== null) {
+      amountMatches = false;
+      groundingIssues.push(
+        `Draft does not cite contract amount ${sourceAmount}`,
+      );
+    }
+
+    const citedDates = this.extractCitedDates(draftContent);
+    if (citedDates.length > 0) {
+      const allowedDates = new Set(
+        [contract.startDate, contract.endDate, contract.renewalDate]
+          .filter(Boolean)
+          .map((d) => new Date(d as Date | string).toISOString().slice(0, 10)),
+      );
+      const mismatchedDate = citedDates.find((d) => !allowedDates.has(d));
+      if (mismatchedDate) {
+        groundingIssues.push(
+          `Cited date ${mismatchedDate} does not match authoritative contract dates`,
+        );
+      }
+    }
+
+    if (
+      /\b\d+(?:\.\d+)?\s*%\s*(?:off|discount)\b|\bdiscount\s*(?:of\s*)?\d+(?:\.\d+)?\s*%/i.test(
+        draftContent,
+      )
+    ) {
+      groundingIssues.push(
+        'Draft includes unverified discount claim not present on contract',
+      );
+    }
+
+    const durationMatch = draftContent.match(
+      /\b(\d+)\s*[-\s]?(month|months|year|years)\b/i,
+    );
+    if (durationMatch) {
+      if (!contract.startDate || !contract.endDate) {
+        groundingIssues.push(
+          'Draft includes duration claim that cannot be verified without contract start and end dates',
+        );
+      } else {
+        const start = new Date(contract.startDate);
+        const end = new Date(contract.endDate);
+        const diffDays = Math.round(
+          (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+        );
+        const qty = Number(durationMatch[1]);
+        const unit = durationMatch[2].toLowerCase();
+        const expectedDays = unit.startsWith('year') ? qty * 365 : qty * 30;
+        if (Math.abs(diffDays - expectedDays) > 35) {
+          groundingIssues.push(
+            `Cited duration (${durationMatch[0]}) does not match contract term`,
+          );
+        }
+      }
     }
 
     return {
@@ -618,24 +676,108 @@ export class RenewalService {
     };
   }
 
-  private extractCitedMonetaryAmounts(content: string): number[] {
-    const sanitized = content.replace(/[-_]/g, ' ');
-    const patterns = [
-      /(?:[$€£₫]|USD|VND|EUR|GBP)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
-      /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:USD|VND|EUR|GBP|dollars?|đồng)\b/gi,
-      /(?:amount|price|total|fee|value|renewal\s+(?:amount|price|fee|value))\s*[:=]?\s*(?:[$€£₫]\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
+  private extractCitedMonetaryAmounts(
+    content: string,
+    contractNumber?: string | null,
+  ): number[] {
+    let sanitized = contractNumber
+      ? content.split(contractNumber).join(' ')
+      : content;
+    sanitized = sanitized
+      .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+      .replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, ' ')
+      .replace(/[-_]/g, ' ');
+    const patterns: Array<{ regex: RegExp; isVndHint: boolean }> = [
+      {
+        regex: /(?:[$€£])\s*([0-9][0-9.,]*)/gi,
+        isVndHint: false,
+      },
+      {
+        regex: /(?:₫|VNĐ|VND)\s*([0-9][0-9.,]*)/gi,
+        isVndHint: true,
+      },
+      {
+        regex: /(?:USD|EUR|GBP)\s*([0-9][0-9.,]*)/gi,
+        isVndHint: false,
+      },
+      {
+        regex: /([0-9][0-9.,]*)\s*(?:₫|VNĐ|VND|đồng|đ)(?![A-Za-z0-9])/gi,
+        isVndHint: true,
+      },
+      {
+        regex: /([0-9][0-9.,]*)\s*(?:USD|EUR|GBP|dollars?)\b/gi,
+        isVndHint: false,
+      },
+      {
+        regex:
+          /(?:amount|price|total|fee|value|renewal\s+(?:amount|price|fee|value))\s*[:=]?\s*(?:[$€£₫]\s*)?([0-9][0-9.,]*)(?![0-9.,])(?!\s*(?:₫|VNĐ|VND|đồng|đ|USD|EUR|GBP|dollars?))/gi,
+        isVndHint: false,
+      },
     ];
     const amounts: number[] = [];
-    for (const pattern of patterns) {
+    for (const { regex, isVndHint } of patterns) {
       let match: RegExpExecArray | null;
-      while ((match = pattern.exec(sanitized)) !== null) {
-        const parsed = Number(match[1].replace(/,/g, ''));
-        if (Number.isFinite(parsed)) {
+      while ((match = regex.exec(sanitized)) !== null) {
+        const parsed = this.parseLocalizedMonetaryNumber(match[1], isVndHint);
+        if (parsed !== null && Number.isFinite(parsed)) {
           amounts.push(parsed);
         }
       }
     }
     return amounts;
+  }
+
+  private parseLocalizedMonetaryNumber(
+    rawInput: string,
+    isVnd: boolean,
+  ): number | null {
+    const raw = rawInput.replace(/[.,]+$/, '');
+    if (!raw) return null;
+
+    if (isVnd) {
+      if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) {
+        return Number(raw.replace(/\./g, ''));
+      }
+      if (/^\d{1,3}(?:,\d{3})+$/.test(raw)) {
+        return Number(raw.replace(/,/g, ''));
+      }
+      if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)) {
+        return Number(raw.replace(/\./g, '').replace(',', '.'));
+      }
+      return Number(raw.replace(/[.,]/g, ''));
+    }
+
+    if (/^\d{1,3}(?:\.\d{3}){2,}$/.test(raw)) {
+      return Number(raw.replace(/\./g, ''));
+    }
+    if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)) {
+      return Number(raw.replace(/\./g, '').replace(',', '.'));
+    }
+    return Number(raw.replace(/,/g, ''));
+  }
+
+  private extractCitedDates(content: string): string[] {
+    const dates: string[] = [];
+    const isoRegex = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+    let match: RegExpExecArray | null;
+    while ((match = isoRegex.exec(content)) !== null) {
+      const iso = `${match[1]}-${match[2]}-${match[3]}`;
+      if (!Number.isNaN(Date.parse(iso))) {
+        dates.push(iso);
+      }
+    }
+
+    const dmyRegex = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g;
+    while ((match = dmyRegex.exec(content)) !== null) {
+      const day = match[1].padStart(2, '0');
+      const month = match[2].padStart(2, '0');
+      const year = match[3];
+      const iso = `${year}-${month}-${day}`;
+      if (!Number.isNaN(Date.parse(iso))) {
+        dates.push(iso);
+      }
+    }
+    return dates;
   }
 
   async approveDraft(
@@ -694,6 +836,28 @@ export class RenewalService {
       existingMeta.grounded === false ||
       existingMeta.amountMatches === false
     ) {
+      throw new BadRequestException(
+        'Template verification failed: draft failed contract grounding validation',
+      );
+    }
+
+    const liveGrounding = this.evaluateEditedDraftGrounding(
+      draftContent,
+      contract,
+    );
+    const storedSourceAmount =
+      existingMeta.sourceAmount === null ||
+      existingMeta.sourceAmount === undefined
+        ? null
+        : Number(existingMeta.sourceAmount);
+    const sourceAmountChanged =
+      existingMeta.sourceAmount !== undefined &&
+      (storedSourceAmount === null
+        ? liveGrounding.sourceAmount !== null
+        : liveGrounding.sourceAmount === null ||
+          Math.abs(storedSourceAmount - liveGrounding.sourceAmount) >= 0.005);
+
+    if (!liveGrounding.grounded || sourceAmountChanged) {
       throw new BadRequestException(
         'Template verification failed: draft failed contract grounding validation',
       );
