@@ -11,9 +11,13 @@ import {
 } from 'class-validator';
 
 export class CreateCustomerTaskDto {
+  @IsOptional()
   @IsUUID()
-  @IsNotEmpty()
-  customerId!: string;
+  customerId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  leadId?: string;
 
   @IsOptional()
   @IsUUID()
