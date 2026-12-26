@@ -47,7 +47,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1' }}/internal/n8n/segments",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL || $env.CRM_BACKEND_URL || 'http://localhost:3000').replace(/\\/+$/, '').replace(/\\/api\\/v1$/, '')) + '/api/v1' }}/internal/n8n/segments",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -130,7 +130,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1' }}/internal/n8n/segments/{{ $json.id }}/workflow-runs",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL || $env.CRM_BACKEND_URL || 'http://localhost:3000').replace(/\\/+$/, '').replace(/\\/api\\/v1$/, '')) + '/api/v1' }}/internal/n8n/segments/{{ $json.id }}/workflow-runs",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -185,7 +185,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1' }}/internal/n8n/segments/{{ $json.segmentId }}/evaluate-all",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL || $env.CRM_BACKEND_URL || 'http://localhost:3000').replace(/\\/+$/, '').replace(/\\/api\\/v1$/, '')) + '/api/v1' }}/internal/n8n/segments/{{ $json.segmentId }}/evaluate-all",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ assignmentType: 'RULE' }) }}",
@@ -307,7 +307,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\/+$/, '') + '/api/v1' }}/internal/n8n/segments/{{ $json.segmentId }}/workflow-callback",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL || $env.CRM_BACKEND_URL || 'http://localhost:3000').replace(/\\/+$/, '').replace(/\\/api\\/v1$/, '')) + '/api/v1' }}/internal/n8n/segments/{{ $json.segmentId }}/workflow-callback",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ workflowRunId: $json.workflowRunId, segmentId: $json.segmentId, segmentName: $json.segmentName, status: 'SUCCESS', statistics: { total: $json.total, processed: $json.processed, matched: $json.matched, unmatched: $json.unmatched, matchRate: $json.matchRate }, aiInsights: $json.aiInsights, rejectedInsights: $json.rejectedInsights, anomalyDetected: $json.matched === 0 }) }}",
@@ -344,7 +344,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.BACKEND_INTERNAL_URL.replace(/\\\\/+$/, '') + '/api/v1/notifications/internal/create' }}",
+        "url": "={{ (($env.BACKEND_INTERNAL_URL || $env.CRM_BACKEND_URL || 'http://localhost:3000').replace(/\\/+$/, '').replace(/\\/api\\/v1$/, '')) + '/api/v1/notifications/internal/create' }}",
         "options": {
           "timeout": 15000
         },

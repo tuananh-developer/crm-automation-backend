@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '../../common/types/auth.interface.js';
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -357,13 +358,19 @@ export class SegmentsService {
     }
     this.assertCustomerAccess(customer, actor);
 
-    if (dto.assignmentType === SegmentAssignmentType.AI) {
+    const aiConfig =
+      dto.assignmentType === SegmentAssignmentType.AI
+        ? this.resolveAiConfig()
+        : null;
+    if (dto.assignmentType === SegmentAssignmentType.AI && !aiConfig) {
       throw new BadRequestException(
         'AI segmentation is not configured for this backend',
       );
     }
 
-    const evaluation = this.evaluateRule(segment, customer);
+    const evaluation = aiConfig
+      ? await this.evaluateWithAi(segment, customer, aiConfig)
+      : this.evaluateRule(segment, customer);
 
     const existing = await this.customerSegmentsRepository.findOne({
       where: {
@@ -377,7 +384,7 @@ export class SegmentsService {
 
       assignment.customerId = customer.id;
       assignment.segmentId = segment.id;
-      assignment.assignmentType = SegmentAssignmentType.RULE;
+      assignment.assignmentType = dto.assignmentType;
       assignment.confidence = evaluation.confidence;
       assignment.assignedReason = evaluation.reason;
       assignment.assignedAt = new Date();
@@ -409,7 +416,7 @@ export class SegmentsService {
       customerName: customer.name,
       segmentId: segment.id,
       segmentName: segment.name,
-      assignmentType: SegmentAssignmentType.RULE,
+      assignmentType: dto.assignmentType,
       confidence: evaluation.confidence,
       assignmentReason: evaluation.reason,
       assignedAt: new Date(),
@@ -425,7 +432,11 @@ export class SegmentsService {
   ): Promise<EvaluateSegmentBulkResponseDto> {
     const segment = await this.getSegmentForEvaluation(segmentId);
 
-    if (dto.assignmentType === SegmentAssignmentType.AI) {
+    const aiConfig =
+      dto.assignmentType === SegmentAssignmentType.AI
+        ? this.resolveAiConfig()
+        : null;
+    if (dto.assignmentType === SegmentAssignmentType.AI && !aiConfig) {
       throw new BadRequestException(
         'AI segmentation is not configured for this backend',
       );
@@ -484,8 +495,37 @@ export class SegmentsService {
       const toSave: CustomerSegment[] = [];
       const toRemove: CustomerSegment[] = [];
 
-      for (const customer of batch) {
-        const evaluation = this.evaluateRule(segment, customer);
+      const evaluations: Array<{
+        customer: Customer;
+        evaluation: { matched: boolean; confidence: number; reason: string };
+      }> = [];
+
+      if (aiConfig) {
+        const AI_CONCURRENCY = 5;
+        for (let idx = 0; idx < batch.length; idx += AI_CONCURRENCY) {
+          const chunk = batch.slice(idx, idx + AI_CONCURRENCY);
+          const chunkResults = await Promise.all(
+            chunk.map(async (customer) => ({
+              customer,
+              evaluation: await this.evaluateWithAi(
+                segment,
+                customer,
+                aiConfig,
+              ),
+            })),
+          );
+          evaluations.push(...chunkResults);
+        }
+      } else {
+        for (const customer of batch) {
+          evaluations.push({
+            customer,
+            evaluation: this.evaluateRule(segment, customer),
+          });
+        }
+      }
+
+      for (const { customer, evaluation } of evaluations) {
         const existing = existingMap.get(customer.id);
 
         if (evaluation.matched) {
@@ -496,7 +536,7 @@ export class SegmentsService {
 
           assignment.customerId = customer.id;
           assignment.segmentId = segment.id;
-          assignment.assignmentType = SegmentAssignmentType.RULE;
+          assignment.assignmentType = dto.assignmentType;
           assignment.confidence = evaluation.confidence;
           assignment.assignedReason = evaluation.reason;
           assignment.assignedAt = new Date();
@@ -624,6 +664,230 @@ export class SegmentsService {
       matched,
       confidence: matched ? 1 : 0,
       reason: reasons.join('; '),
+    };
+  }
+
+  private resolveAiConfig(): {
+    provider: string;
+    model: string;
+    apiKey: string;
+    baseUrl: string;
+    format: 'openai' | 'anthropic';
+  } | null {
+    const get = (key: string): string =>
+      this.configService?.get<string>(key)?.trim() ?? '';
+
+    const aliases: Record<string, string> = {
+      google: 'gemini',
+      claude: 'anthropic',
+    };
+    const providerKeys: Record<string, string> = {
+      openrouter: get('OPENROUTER_API_KEY'),
+      openai: get('OPENAI_API_KEY'),
+      gemini: get('GEMINI_API_KEY'),
+      deepseek: get('DEEPSEEK_API_KEY'),
+      anthropic: get('ANTHROPIC_API_KEY'),
+    };
+    const configuredKeys = Object.entries(providerKeys).filter(
+      ([, value]) => value.length > 0,
+    );
+    const configuredProvider = get('AI_PROVIDER').toLowerCase();
+    const customApiKey = get('AI_API_KEY');
+
+    const provider =
+      aliases[configuredProvider] ||
+      configuredProvider ||
+      (customApiKey
+        ? 'custom'
+        : configuredKeys.length === 1
+          ? configuredKeys[0][0]
+          : '');
+    if (!provider) {
+      return null;
+    }
+
+    const apiKey = customApiKey || providerKeys[provider] || '';
+    const model =
+      get('AI_MODEL') || (provider === 'gemini' ? get('GEMINI_MODEL') : '');
+    if (!apiKey || !model) {
+      return null;
+    }
+
+    const formatRaw = (
+      get('AI_API_FORMAT') ||
+      (provider === 'anthropic' ? 'anthropic' : 'openai')
+    ).toLowerCase();
+    if (formatRaw !== 'openai' && formatRaw !== 'anthropic') {
+      return null;
+    }
+
+    const defaultBases: Record<string, string> = {
+      openrouter: 'https://openrouter.ai/api/v1',
+      openai: 'https://api.openai.com/v1',
+      gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      deepseek: 'https://api.deepseek.com',
+      anthropic: 'https://api.anthropic.com/v1',
+    };
+    const baseUrl = (
+      get('AI_BASE_URL') ||
+      defaultBases[provider] ||
+      ''
+    ).replace(/\/+$/, '');
+    if (!baseUrl) {
+      return null;
+    }
+
+    return {
+      provider,
+      model,
+      apiKey,
+      baseUrl,
+      format: formatRaw,
+    };
+  }
+
+  private async evaluateWithAi(
+    segment: Segment,
+    customer: Customer,
+    aiConfig: {
+      provider: string;
+      model: string;
+      apiKey: string;
+      baseUrl: string;
+      format: 'openai' | 'anthropic';
+    },
+  ): Promise<{ matched: boolean; confidence: number; reason: string }> {
+    const systemPrompt =
+      'You are a CRM customer segmentation evaluator. Decide whether the customer belongs to the segment using ONLY the provided segment definition and customer data. Return ONLY a valid JSON object: {"matched": boolean, "confidence": number (0..1), "reason": string}. Do not include markdown fences or extra text.';
+
+    const customerSnapshot = {
+      id: customer.id,
+      name: customer.name,
+      companyName: customer.companyName ?? null,
+      jobTitle: customer.jobTitle ?? null,
+      industry: customer.industry ?? null,
+      companySize: customer.companySize ?? null,
+      status: customer.status ?? null,
+      isStrategic: customer.isStrategic,
+      convertedLeadsCount: customer.convertedLeads?.length ?? 0,
+    };
+
+    const userPrompt = JSON.stringify({
+      segment: {
+        id: segment.id,
+        name: segment.name,
+        description: segment.description ?? null,
+        criteria: segment.criteria,
+      },
+      customer: customerSnapshot,
+    });
+
+    const endpoint =
+      aiConfig.baseUrl +
+      (aiConfig.format === 'anthropic' ? '/messages' : '/chat/completions');
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${aiConfig.apiKey}`,
+    };
+    if (aiConfig.format === 'anthropic') {
+      headers['x-api-key'] = aiConfig.apiKey;
+      headers['anthropic-version'] =
+        this.configService?.get<string>('ANTHROPIC_VERSION')?.trim() ||
+        '2023-06-01';
+    }
+
+    const body =
+      aiConfig.format === 'anthropic'
+        ? {
+            model: aiConfig.model,
+            max_tokens: 1024,
+            system: systemPrompt,
+            messages: [{ role: 'user', content: userPrompt }],
+          }
+        : {
+            model: aiConfig.model,
+            temperature: 0.1,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+          };
+
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (error) {
+      throw new BadGatewayException(
+        `AI segmentation request failed: ${error instanceof Error ? error.message : 'network error'}`,
+      );
+    }
+
+    if (!response.ok) {
+      throw new BadGatewayException(
+        `AI segmentation provider returned HTTP ${response.status}`,
+      );
+    }
+
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      content?: Array<{ text?: string }>;
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText =
+      payload.choices?.[0]?.message?.content ??
+      payload.content?.[0]?.text ??
+      payload.candidates?.[0]?.content?.parts?.[0]?.text ??
+      '';
+
+    const cleaned = rawText
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    let parsed: {
+      matched?: unknown;
+      confidence?: unknown;
+      reason?: unknown;
+    };
+    try {
+      parsed = JSON.parse(cleaned) as {
+        matched?: unknown;
+        confidence?: unknown;
+        reason?: unknown;
+      };
+    } catch {
+      throw new BadGatewayException(
+        'AI segmentation provider returned invalid JSON',
+      );
+    }
+
+    if (typeof parsed.matched !== 'boolean') {
+      throw new BadGatewayException(
+        'AI segmentation provider returned missing matched boolean',
+      );
+    }
+
+    const rawConfidence = Number(parsed.confidence);
+    const confidence = Number.isFinite(rawConfidence)
+      ? Math.min(1, Math.max(0, rawConfidence))
+      : parsed.matched
+        ? 0.75
+        : 0.25;
+    const reason =
+      typeof parsed.reason === 'string' && parsed.reason.trim().length > 0
+        ? parsed.reason.trim()
+        : 'AI segmentation evaluation';
+
+    return {
+      matched: parsed.matched,
+      confidence,
+      reason,
     };
   }
 
