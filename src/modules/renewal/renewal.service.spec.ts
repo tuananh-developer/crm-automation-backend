@@ -338,8 +338,7 @@ describe('RenewalService', () => {
         customerId: 'customer-edit-1',
         status: 'APPROVED',
         idempotencyKey: 'renewal-draft-v2-c-edit-1-2027-01-08',
-        draftContent:
-          'Subject: Old subject\n\nOld content for CTR-EDIT-001.',
+        draftContent: 'Subject: Old subject\n\nOld content for CTR-EDIT-001.',
         validationResult: {
           grounded: true,
           consentGranted: true,
@@ -391,6 +390,8 @@ describe('RenewalService', () => {
       expect(updated.status).toBe('PENDING_APPROVAL');
       expect(updated.draftContent).toContain('Updated renewal');
       expect(updated.validationResult).toMatchObject({
+        grounded: true,
+        groundingIssues: [],
         consentGranted: false,
         consentEvidenceReference: null,
         templateApproved: false,
@@ -405,6 +406,243 @@ describe('RenewalService', () => {
           action: 'RENEWAL_DRAFT_EDITED',
           entityId: 'draft-edit-1',
         }),
+      );
+    });
+
+    it('marks edited draft ungrounded and blocks approval when cited amount conflicts with contract amount', async () => {
+      const admin = {
+        id: 'admin-1',
+        email: 'admin@crm.local',
+        role: UserRole.ADMIN,
+      } as unknown as AuthenticatedUser;
+      const draftRecord = {
+        id: 'draft-edit-mismatch',
+        contractId: 'c-edit-2',
+        customerId: 'customer-edit-2',
+        status: 'PENDING_APPROVAL',
+        idempotencyKey: 'renewal-draft-v2-c-edit-2-2027-02-01',
+        draftContent:
+          'Subject: Renewal for CTR-EDIT-002\n\nAnnual renewal for $12,000.00.',
+        validationResult: {
+          grounded: true,
+          sourceAmount: 12000,
+          citedAmount: 12000,
+          amountMatches: true,
+        },
+      } as unknown as RenewalDraft;
+
+      draftRepo.findOne.mockResolvedValue(draftRecord);
+      draftRepo.save.mockImplementation((value) => {
+        Object.assign(draftRecord, value);
+        return Promise.resolve(draftRecord);
+      });
+      contractRepo.findOne.mockResolvedValue({
+        id: 'c-edit-2',
+        customerId: 'customer-edit-2',
+        contractNumber: 'CTR-EDIT-002',
+        amount: 12000,
+        status: 'ACTIVE',
+      } as unknown as Contract);
+      customerRepo.findOne.mockResolvedValue({
+        id: 'customer-edit-2',
+        email: 'customer2@example.com',
+        status: 'ACTIVE',
+        createdBy: 'sales-owner-1',
+      } as unknown as Customer);
+      customerTaskRepo.findOne.mockResolvedValue(null);
+
+      const editedMismatch = await service.updateDraft(
+        'draft-edit-mismatch',
+        {
+          draftContent:
+            'Subject: Renewal for CTR-EDIT-002\n\nUpdated renewal fee is $9,999.00 for CTR-EDIT-002.',
+        },
+        admin,
+      );
+
+      expect(editedMismatch.validationResult).toMatchObject({
+        grounded: false,
+        sourceAmount: 12000,
+        citedAmount: 9999,
+        amountMatches: false,
+      });
+      expect(
+        (editedMismatch.validationResult as { groundingIssues?: string[] })
+          .groundingIssues?.length,
+      ).toBeGreaterThan(0);
+
+      await expect(
+        service.approveDraft(
+          'draft-edit-mismatch',
+          {
+            consentGranted: true,
+            consentEvidenceReference: 'consent-ref-2',
+            templateApproved: true,
+            policyApproved: true,
+          },
+          admin,
+        ),
+      ).rejects.toThrow(
+        'Template verification failed: draft failed contract grounding validation',
+      );
+
+      const editedFixed = await service.updateDraft(
+        'draft-edit-mismatch',
+        {
+          draftContent:
+            'Subject: Renewal for CTR-EDIT-002\n\nUpdated renewal fee is $12,000.00 for CTR-EDIT-002.',
+        },
+        admin,
+      );
+
+      expect(editedFixed.validationResult).toMatchObject({
+        grounded: true,
+        groundingIssues: [],
+        sourceAmount: 12000,
+        citedAmount: 12000,
+        amountMatches: true,
+      });
+    });
+
+    it('parses localized VND formats (12.000 ₫ and 12.000 VND) accurately and rejects omitted or conflicting renewal terms', async () => {
+      const admin = {
+        id: 'admin-1',
+        email: 'admin@crm.local',
+        role: UserRole.ADMIN,
+      } as unknown as AuthenticatedUser;
+      const draftRecord = {
+        id: 'draft-vnd-1',
+        contractId: 'c-vnd-1',
+        customerId: 'customer-vnd-1',
+        status: 'PENDING_APPROVAL',
+        idempotencyKey: 'renewal-draft-vnd-1',
+        draftContent: 'Initial',
+        validationResult: { grounded: false },
+      } as unknown as RenewalDraft;
+
+      draftRepo.findOne.mockResolvedValue(draftRecord);
+      draftRepo.save.mockImplementation((value) => {
+        Object.assign(draftRecord, value);
+        return Promise.resolve(draftRecord);
+      });
+      contractRepo.findOne.mockResolvedValue({
+        id: 'c-vnd-1',
+        customerId: 'customer-vnd-1',
+        contractNumber: 'CTR-VND-001',
+        amount: 12000,
+        startDate: '2026-01-01',
+        endDate: '2027-01-01',
+        renewalDate: '2027-01-01',
+        status: 'ACTIVE',
+      } as unknown as Contract);
+      customerRepo.findOne.mockResolvedValue({
+        id: 'customer-vnd-1',
+        email: 'vnd@example.com',
+        status: 'ACTIVE',
+        createdBy: 'sales-owner-1',
+      } as unknown as Customer);
+      customerTaskRepo.findOne.mockResolvedValue(null);
+
+      // 1. Suffix ₫ and VND dot-thousands format match 12000
+      const vndMatched = await service.updateDraft(
+        'draft-vnd-1',
+        {
+          draftContent:
+            'Subject: CTR-VND-001\n\nRenewal for CTR-VND-001 ending 01/01/2027: fee 12.000 ₫ (12.000 VND).',
+        },
+        admin,
+      );
+      expect(vndMatched.validationResult).toMatchObject({
+        grounded: true,
+        groundingIssues: [],
+        sourceAmount: 12000,
+        citedAmount: 12000,
+        amountMatches: true,
+      });
+
+      // 2. Omitting amount when contract.amount is configured fails closed
+      const omittedAmount = await service.updateDraft(
+        'draft-vnd-1',
+        {
+          draftContent:
+            'Subject: CTR-VND-001\n\nPlease approve renewal for CTR-VND-001.',
+        },
+        admin,
+      );
+      expect(omittedAmount.validationResult).toMatchObject({
+        grounded: false,
+        amountMatches: false,
+      });
+
+      // 3. Conflicting renewal date, duration, or unverified discount fails closed
+      const badTerms = await service.updateDraft(
+        'draft-vnd-1',
+        {
+          draftContent:
+            'Subject: CTR-VND-001\n\nRenewal for CTR-VND-001 at 12.000 ₫ for 24-month term on 2028-05-01 with 20% discount.',
+        },
+        admin,
+      );
+      expect(badTerms.validationResult).toMatchObject({
+        grounded: false,
+      });
+      expect(
+        (badTerms.validationResult as { groundingIssues?: string[] })
+          .groundingIssues?.length,
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    it('revalidates against current Contract row at approveDraft and rejects if Contract changed after edit', async () => {
+      const admin = {
+        id: 'admin-1',
+        email: 'admin@crm.local',
+        role: UserRole.ADMIN,
+      } as unknown as AuthenticatedUser;
+      const draftRecord = {
+        id: 'draft-stale-1',
+        contractId: 'c-stale-1',
+        customerId: 'customer-stale-1',
+        status: 'PENDING_APPROVAL',
+        idempotencyKey: 'renewal-draft-stale-1',
+        draftContent:
+          'Subject: CTR-STALE-001\n\nRenewal for CTR-STALE-001 at $12,000.00.',
+        validationResult: {
+          grounded: true,
+          sourceAmount: 12000,
+          citedAmount: 12000,
+          amountMatches: true,
+        },
+      } as unknown as RenewalDraft;
+
+      draftRepo.findOne.mockResolvedValue(draftRecord);
+      // Contract amount was changed to 15000 after updateDraft
+      contractRepo.findOne.mockResolvedValue({
+        id: 'c-stale-1',
+        customerId: 'customer-stale-1',
+        contractNumber: 'CTR-STALE-001',
+        amount: 15000,
+        status: 'ACTIVE',
+      } as unknown as Contract);
+      customerRepo.findOne.mockResolvedValue({
+        id: 'customer-stale-1',
+        email: 'stale@example.com',
+        status: 'ACTIVE',
+        createdBy: 'sales-owner-1',
+      } as unknown as Customer);
+
+      await expect(
+        service.approveDraft(
+          'draft-stale-1',
+          {
+            consentGranted: true,
+            consentEvidenceReference: 'consent-ref-stale',
+            templateApproved: true,
+            policyApproved: true,
+          },
+          admin,
+        ),
+      ).rejects.toThrow(
+        'Template verification failed: draft failed contract grounding validation',
       );
     });
   });
@@ -768,7 +1006,7 @@ describe('RenewalService', () => {
       expect(approved.eligibilityReason).toBe('OK');
       expect(approved.validationResult).toMatchObject({
         consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+        consentEvidenceReference: 'consent-record-test-001',
         templateApproved: true,
         policyApproved: true,
         approvedBy: 'sales-owner-1',
@@ -817,7 +1055,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+            consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },
@@ -846,7 +1084,7 @@ describe('RenewalService', () => {
           'd-1',
           {
             consentGranted: true,
-          consentEvidenceReference: 'consent-record-test-001',
+            consentEvidenceReference: 'consent-record-test-001',
             templateApproved: true,
             policyApproved: true,
           },

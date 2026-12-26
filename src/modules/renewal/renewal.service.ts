@@ -380,8 +380,8 @@ export class RenewalService {
       sourceAmount === null
         ? citedAmount === null
         : citedAmount !== null &&
-        Number.isFinite(citedAmount) &&
-        Math.abs(citedAmount - sourceAmount) < 0.005;
+          Number.isFinite(citedAmount) &&
+          Math.abs(citedAmount - sourceAmount) < 0.005;
 
     // Strip caller-forged consent/template/policy/approval flags. Grounding is
     // fail-closed and requires both workflow grounding and amount verification.
@@ -441,8 +441,7 @@ export class RenewalService {
     const contract = await this.getContract(draft.contractId, actor);
     const currentMeta = draft.validationResult ?? {};
     const existingClaim = currentMeta.deliveryClaim as
-      | RenewalDeliveryClaim
-      | undefined;
+      RenewalDeliveryClaim | undefined;
 
     if (
       ['SENT', 'PROCESSING', 'UNKNOWN'].includes(draft.status) ||
@@ -459,7 +458,10 @@ export class RenewalService {
         'Email subject and body must contain at least 10 characters',
       );
     }
-    if (contract.contractNumber && !draftContent.includes(contract.contractNumber)) {
+    if (
+      contract.contractNumber &&
+      !draftContent.includes(contract.contractNumber)
+    ) {
       throw new BadRequestException(
         `Email content must reference contract number ${contract.contractNumber}`,
       );
@@ -475,9 +477,11 @@ export class RenewalService {
       .update(draft.draftContent ?? '')
       .digest('hex');
     const updatedAt = new Date().toISOString();
-    const contentHash = createHash('sha256')
-      .update(draftContent)
-      .digest('hex');
+    const contentHash = createHash('sha256').update(draftContent).digest('hex');
+    const recomputedGrounding = this.evaluateEditedDraftGrounding(
+      draftContent,
+      contract,
+    );
 
     draft.draftContent = draftContent;
     draft.status = 'PENDING_APPROVAL';
@@ -485,6 +489,7 @@ export class RenewalService {
     draft.errorMessage = null;
     draft.validationResult = {
       ...currentMeta,
+      ...recomputedGrounding,
       consentGranted: false,
       consentEvidenceReference: null,
       templateApproved: false,
@@ -543,6 +548,242 @@ export class RenewalService {
    * and placeholder safety, and active contract policy before recording an audited
    * human attestation.
    */
+  private evaluateEditedDraftGrounding(
+    draftContent: string,
+    contract: Contract,
+    options: { requireAmountInContent?: boolean } = {},
+  ): {
+    grounded: boolean;
+    groundingIssues: string[];
+    sourceContractId: string;
+    sourceCustomerId: string;
+    sourceAmount: number | null;
+    citedAmount: number | null;
+    amountMatches: boolean;
+  } {
+    const groundingIssues: string[] = [];
+
+    if (contract.status !== 'ACTIVE') {
+      groundingIssues.push(
+        `Contract status is ${contract.status}, expected ACTIVE`,
+      );
+    }
+    if (
+      contract.contractNumber &&
+      !draftContent.includes(contract.contractNumber)
+    ) {
+      groundingIssues.push(
+        `Draft does not reference contract number ${contract.contractNumber}`,
+      );
+    }
+    if (/\{\{.*?\}\}/.test(draftContent)) {
+      groundingIssues.push('Draft contains unresolved template placeholders');
+    }
+
+    const sourceAmount =
+      contract.amount === null || contract.amount === undefined
+        ? null
+        : Number(contract.amount);
+
+    const citedAmounts = this.extractCitedMonetaryAmounts(
+      draftContent,
+      contract.contractNumber,
+    );
+    let citedAmount: number | null = null;
+    let amountMatches = true;
+
+    if (citedAmounts.length > 0) {
+      const mismatch = citedAmounts.find(
+        (amount) =>
+          sourceAmount === null || Math.abs(amount - sourceAmount) >= 0.005,
+      );
+      if (mismatch !== undefined) {
+        citedAmount = mismatch;
+        amountMatches = false;
+        groundingIssues.push(
+          sourceAmount === null
+            ? `Draft cites monetary amount ${mismatch} but contract has no configured amount`
+            : `Cited amount ${mismatch} does not match contract amount ${sourceAmount}`,
+        );
+      } else {
+        citedAmount = citedAmounts[0];
+        amountMatches = true;
+      }
+    } else if (
+      sourceAmount !== null &&
+      options.requireAmountInContent !== false
+    ) {
+      amountMatches = false;
+      groundingIssues.push(
+        `Draft does not cite contract amount ${sourceAmount}`,
+      );
+    }
+
+    const citedDates = this.extractCitedDates(draftContent);
+    if (citedDates.length > 0) {
+      const allowedDates = new Set(
+        [contract.startDate, contract.endDate, contract.renewalDate]
+          .filter(Boolean)
+          .map((d) => new Date(d as Date | string).toISOString().slice(0, 10)),
+      );
+      const mismatchedDate = citedDates.find((d) => !allowedDates.has(d));
+      if (mismatchedDate) {
+        groundingIssues.push(
+          `Cited date ${mismatchedDate} does not match authoritative contract dates`,
+        );
+      }
+    }
+
+    if (
+      /\b\d+(?:\.\d+)?\s*%\s*(?:off|discount)\b|\bdiscount\s*(?:of\s*)?\d+(?:\.\d+)?\s*%/i.test(
+        draftContent,
+      )
+    ) {
+      groundingIssues.push(
+        'Draft includes unverified discount claim not present on contract',
+      );
+    }
+
+    const durationMatch = draftContent.match(
+      /\b(\d+)\s*[-\s]?(month|months|year|years)\b/i,
+    );
+    if (durationMatch) {
+      if (!contract.startDate || !contract.endDate) {
+        groundingIssues.push(
+          'Draft includes duration claim that cannot be verified without contract start and end dates',
+        );
+      } else {
+        const start = new Date(contract.startDate);
+        const end = new Date(contract.endDate);
+        const diffDays = Math.round(
+          (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+        );
+        const qty = Number(durationMatch[1]);
+        const unit = durationMatch[2].toLowerCase();
+        const expectedDays = unit.startsWith('year') ? qty * 365 : qty * 30;
+        if (Math.abs(diffDays - expectedDays) > 35) {
+          groundingIssues.push(
+            `Cited duration (${durationMatch[0]}) does not match contract term`,
+          );
+        }
+      }
+    }
+
+    return {
+      grounded: groundingIssues.length === 0 && amountMatches,
+      groundingIssues,
+      sourceContractId: contract.id,
+      sourceCustomerId: contract.customerId,
+      sourceAmount,
+      citedAmount,
+      amountMatches,
+    };
+  }
+
+  private extractCitedMonetaryAmounts(
+    content: string,
+    contractNumber?: string | null,
+  ): number[] {
+    let sanitized = contractNumber
+      ? content.split(contractNumber).join(' ')
+      : content;
+    sanitized = sanitized
+      .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+      .replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, ' ')
+      .replace(/[-_]/g, ' ');
+    const patterns: Array<{ regex: RegExp; isVndHint: boolean }> = [
+      {
+        regex: /(?:[$€£])\s*([0-9][0-9.,]*)/gi,
+        isVndHint: false,
+      },
+      {
+        regex: /(?:₫|VNĐ|VND)\s*([0-9][0-9.,]*)/gi,
+        isVndHint: true,
+      },
+      {
+        regex: /(?:USD|EUR|GBP)\s*([0-9][0-9.,]*)/gi,
+        isVndHint: false,
+      },
+      {
+        regex: /([0-9][0-9.,]*)\s*(?:₫|VNĐ|VND|đồng|đ)(?![A-Za-z0-9])/gi,
+        isVndHint: true,
+      },
+      {
+        regex: /([0-9][0-9.,]*)\s*(?:USD|EUR|GBP|dollars?)\b/gi,
+        isVndHint: false,
+      },
+      {
+        regex:
+          /(?:amount|price|total|fee|value|renewal\s+(?:amount|price|fee|value))\s*[:=]?\s*(?:[$€£₫]\s*)?([0-9][0-9.,]*)(?![0-9.,])(?!\s*(?:₫|VNĐ|VND|đồng|đ|USD|EUR|GBP|dollars?))/gi,
+        isVndHint: false,
+      },
+    ];
+    const amounts: number[] = [];
+    for (const { regex, isVndHint } of patterns) {
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(sanitized)) !== null) {
+        const parsed = this.parseLocalizedMonetaryNumber(match[1], isVndHint);
+        if (parsed !== null && Number.isFinite(parsed)) {
+          amounts.push(parsed);
+        }
+      }
+    }
+    return amounts;
+  }
+
+  private parseLocalizedMonetaryNumber(
+    rawInput: string,
+    isVnd: boolean,
+  ): number | null {
+    const raw = rawInput.replace(/[.,]+$/, '');
+    if (!raw) return null;
+
+    if (isVnd) {
+      if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) {
+        return Number(raw.replace(/\./g, ''));
+      }
+      if (/^\d{1,3}(?:,\d{3})+$/.test(raw)) {
+        return Number(raw.replace(/,/g, ''));
+      }
+      if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)) {
+        return Number(raw.replace(/\./g, '').replace(',', '.'));
+      }
+      return Number(raw.replace(/[.,]/g, ''));
+    }
+
+    if (/^\d{1,3}(?:\.\d{3}){2,}$/.test(raw)) {
+      return Number(raw.replace(/\./g, ''));
+    }
+    if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)) {
+      return Number(raw.replace(/\./g, '').replace(',', '.'));
+    }
+    return Number(raw.replace(/,/g, ''));
+  }
+
+  private extractCitedDates(content: string): string[] {
+    const dates: string[] = [];
+    const isoRegex = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+    let match: RegExpExecArray | null;
+    while ((match = isoRegex.exec(content)) !== null) {
+      const iso = `${match[1]}-${match[2]}-${match[3]}`;
+      if (!Number.isNaN(Date.parse(iso))) {
+        dates.push(iso);
+      }
+    }
+
+    const dmyRegex = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g;
+    while ((match = dmyRegex.exec(content)) !== null) {
+      const day = match[1].padStart(2, '0');
+      const month = match[2].padStart(2, '0');
+      const year = match[3];
+      const iso = `${year}-${month}-${day}`;
+      if (!Number.isNaN(Date.parse(iso))) {
+        dates.push(iso);
+      }
+    }
+    return dates;
+  }
+
   async approveDraft(
     draftId: string,
     dto: ApproveRenewalDraftDto,
@@ -595,7 +836,48 @@ export class RenewalService {
     // 2. Independently verify template compliance & grounding from persisted RenewalDraft & Contract
     const draftContent = draft.draftContent?.trim() ?? '';
     const existingMeta = draft.validationResult ?? {};
-    if (existingMeta.grounded === false) {
+    if (
+      existingMeta.grounded === false ||
+      existingMeta.amountMatches === false
+    ) {
+      throw new BadRequestException(
+        'Template verification failed: draft failed contract grounding validation',
+      );
+    }
+
+    const wasEdited = Boolean(existingMeta.editedAt);
+    const liveGrounding = this.evaluateEditedDraftGrounding(
+      draftContent,
+      contract,
+      { requireAmountInContent: wasEdited },
+    );
+    const currentSourceAmount = liveGrounding.sourceAmount;
+    const storedSourceAmount =
+      existingMeta.sourceAmount === null ||
+      existingMeta.sourceAmount === undefined
+        ? null
+        : Number(existingMeta.sourceAmount);
+    const sourceAmountChanged =
+      existingMeta.sourceAmount !== undefined &&
+      (storedSourceAmount === null
+        ? currentSourceAmount !== null
+        : currentSourceAmount === null ||
+          Math.abs(storedSourceAmount - currentSourceAmount) >= 0.005);
+
+    const storedCitedAmount =
+      existingMeta.citedAmount === null ||
+      existingMeta.citedAmount === undefined
+        ? null
+        : Number(existingMeta.citedAmount);
+    const storedCitedMismatch =
+      !wasEdited &&
+      currentSourceAmount !== null &&
+      existingMeta.citedAmount !== undefined &&
+      (storedCitedAmount === null ||
+        !Number.isFinite(storedCitedAmount) ||
+        Math.abs(storedCitedAmount - currentSourceAmount) >= 0.005);
+
+    if (!liveGrounding.grounded || sourceAmountChanged || storedCitedMismatch) {
       throw new BadRequestException(
         'Template verification failed: draft failed contract grounding validation',
       );
@@ -1062,8 +1344,11 @@ export class RenewalService {
       const storedContent =
         draft.draftContent?.trim() ||
         `Dear ${customer.name}, your contract ${contract.contractNumber} is due for renewal.`;
-      const subjectMatch = /^Subject:\s*(.+)\r?\n(?:\r?\n)?/i.exec(storedContent);
-      const subject = subjectMatch?.[1]?.trim() ||
+      const subjectMatch = /^Subject:\s*(.+)\r?\n(?:\r?\n)?/i.exec(
+        storedContent,
+      );
+      const subject =
+        subjectMatch?.[1]?.trim() ||
         `Contract Renewal Proposal — ${contract.contractNumber}`;
       const bodyText = subjectMatch
         ? storedContent.slice(subjectMatch[0].length).trim()
