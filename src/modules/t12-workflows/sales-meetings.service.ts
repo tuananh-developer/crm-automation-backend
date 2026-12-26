@@ -485,9 +485,7 @@ export class SalesMeetingsService {
         if (text) findings.push({ text, evidence: text });
         continue;
       }
-      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-        continue;
-      }
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
 
       const source = candidate as Record<string, unknown>;
       const textField = fields.find(
@@ -506,11 +504,51 @@ export class SalesMeetingsService {
       findings.push(normalized);
     }
 
-    // The redacted transcript is the source of truth for explicitly-labelled
-    // findings. Recover these when an n8n callback accidentally wraps the
-    // arrays (for example, [[]]) or omits model findings.
+    // Recover explicit labels from the redacted source transcript when a
+    // callback omits them or wraps its arrays (for example, [[]]).
     const labels = kind === 'decision' ? 'Decisions?' : 'Risks?';
-    const marker = new RegExp('^\\s*(?:[-*]\\s*)?' + labels + '\\s*:\\s*(.*)
+    const marker = new RegExp('^\\s*(?:[-*]\\s*)?' + labels + '\\s*:\\s*(.*)$', 'i');
+    const sectionMarker = /^\s*(?:Decision|Decisions|Risk|Risks|Action items?|Requirements|Participants|Meeting|Customer|Sales Representative)\s*:/i;
+    const transcriptFindings: Array<Record<string, unknown>> = [];
+    let current: string[] = [];
+
+    const flush = () => {
+      const text = current.join(' ').replace(/\s+/g, ' ').trim();
+      if (text) {
+        transcriptFindings.push({
+          text,
+          evidence: (kind === 'decision' ? 'Decision: ' : 'Risk: ') + text,
+        });
+      }
+      current = [];
+    };
+
+    for (const line of String(transcript || '').split(/\r?\n/)) {
+      const match = line.match(marker);
+      if (match) {
+        flush();
+        current = match[1].trim() ? [match[1].trim()] : [];
+        continue;
+      }
+      if (!current.length) continue;
+      if (!line.trim() || sectionMarker.test(line)) {
+        flush();
+        continue;
+      }
+      current.push(line.trim());
+    }
+    flush();
+
+    const seen = new Set<string>();
+    return [...findings, ...transcriptFindings].filter((item) => {
+      const key = String(item.text || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  async saveSummary(meetingId: string, dto: SaveMeetingSummaryDto) {
     if (dto.idempotencyKey !== dto.workflowRunId) {
       throw new BadRequestException('idempotencyKey must equal workflowRunId');
     }
@@ -557,434 +595,6 @@ export class SalesMeetingsService {
         summary: dto.summary,
         decisions,
         risks,
-      };
-
-      if (existing) {
-        const existingPayload = {
-          transcriptId: existing.transcriptId,
-          summary: existing.summary,
-          decisions: existing.decisions ?? [],
-          risks: existing.risks ?? [],
-        };
-        if (!hasSamePayload(existingPayload, payload)) {
-          throw new ConflictException(
-            'Summary idempotency key was already used with different content',
-          );
-        }
-        if (meeting.summaryId && meeting.summaryId !== existing.id) {
-          throw new ConflictException(
-            'Meeting already references a different summary',
-          );
-        }
-        if (!meeting.summaryId) {
-          meeting.summaryId = existing.id;
-          await manager.getRepository(SalesMeeting).save(meeting);
-        }
-        return {
-          id: existing.id,
-          meetingId,
-          workflowRunId: run.id,
-          reused: true,
-        };
-      }
-
-      const summary = await summaryRepository.save(
-        summaryRepository.create({
-          meetingId,
-          transcriptId: transcript.id,
-          workflowRunId: run.id,
-          summary: dto.summary,
-          decisions: dto.decisions ?? [],
-          risks: dto.risks ?? [],
-        }),
-      );
-      meeting.summaryId = summary.id;
-      await manager.getRepository(SalesMeeting).save(meeting);
-      return {
-        id: summary.id,
-        meetingId,
-        workflowRunId: run.id,
-        reused: false,
-      };
-    });
-  }
-
-  async saveActionItems(summaryId: string, dto: SaveMeetingActionItemsDto) {
-    if (dto.idempotencyKey !== dto.workflowRunId) {
-      throw new BadRequestException('idempotencyKey must equal workflowRunId');
-    }
-
-    return this.dataSource.transaction(async (manager) => {
-      const summaryRepository = manager.getRepository(ConversationSummary);
-      const itemRepository = manager.getRepository(ConversationActionItem);
-      const summaryReference = await summaryRepository.findOne({
-        where: { id: summaryId, workflowRunId: dto.workflowRunId },
-      });
-      if (!summaryReference) {
-        throw new NotFoundException('Meeting summary not found');
-      }
-      if (!summaryReference.meetingId) {
-        throw new NotFoundException('Meeting not found');
-      }
-
-      // Match the shared callback lock order: Meeting -> WorkflowRun -> Summary.
-      const { meeting, run } = await this.getMeetingRunForUpdate(
-        manager,
-        summaryReference.meetingId,
-        dto.workflowRunId,
-      );
-      this.renewOwnedExecutionLease(run, dto.n8nExecutionId);
-      await manager.getRepository(WorkflowRun).save(run);
-
-      const summary = await summaryRepository.findOne({
-        where: { id: summaryId, workflowRunId: dto.workflowRunId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!summary) {
-        throw new NotFoundException('Meeting summary not found');
-      }
-
-      const attendeeSet = new Set(meeting.attendeeIds);
-      const result: Array<{
-        id: string;
-        title: string;
-        status: string;
-        requiresConfirmation: boolean;
-      }> = [];
-
-      for (let i = 0; i < dto.actionItems.length; i++) {
-        const input = dto.actionItems[i];
-        if (input.ownerAttendeeId && !attendeeSet.has(input.ownerAttendeeId)) {
-          throw new BadRequestException('Action item owner must be an attendee');
-        }
-
-        const idempotencyKey = `wf11:${dto.workflowRunId}:action:${i}`;
-        const payload = {
-          summaryId,
-          workflowRunId: dto.workflowRunId,
-          title: input.title,
-          description: input.description ?? null,
-          ownerAttendeeId: input.ownerAttendeeId ?? null,
-          dueDate: input.dueDate ? new Date(input.dueDate) : null,
-          evidence: input.evidence ?? null,
-          confidence: input.confidence,
-          requiresConfirmation: true,
-        };
-
-        let item = await itemRepository.findOne({
-          where: { idempotencyKey },
-        });
-        if (item) {
-          const existingPayload = {
-            summaryId: item.summaryId,
-            workflowRunId: item.workflowRunId,
-            title: item.title,
-            description: item.description,
-            ownerAttendeeId: item.ownerAttendeeId,
-            dueDate: item.dueDate,
-            evidence: item.evidence,
-            confidence: Number(item.confidence),
-          };
-          const comparablePayload = {
-            summaryId: payload.summaryId,
-            workflowRunId: payload.workflowRunId,
-            title: payload.title,
-            description: payload.description,
-            ownerAttendeeId: payload.ownerAttendeeId,
-            dueDate: payload.dueDate,
-            evidence: payload.evidence,
-            confidence: Number(payload.confidence),
-          };
-          if (
-            !hasSamePayload(existingPayload, comparablePayload)
-          ) {
-            throw new ConflictException(
-              'Action item idempotency key was already used with different content',
-            );
-          }
-        } else {
-          item = await itemRepository.save(
-            itemRepository.create({
-              ...payload,
-              idempotencyKey,
-              status: 'PENDING_CONFIRMATION',
-            }),
-          );
-        }
-
-        result.push({
-          id: item.id,
-          title: item.title,
-          status: item.status,
-          requiresConfirmation: item.requiresConfirmation,
-        });
-      }
-
-      return {
-        summaryId,
-        workflowRunId: dto.workflowRunId,
-        actionItems: result,
-      };
-    });
-  }
-
-  async getForUser(meetingId: string, actor: AuthenticatedUser) {
-    const meeting = await this.meetings.findOne({ where: { id: meetingId } });
-    if (!meeting) throw new NotFoundException('Sales meeting not found');
-    const isParticipant =
-      meeting.ownerId === actor.id || meeting.attendeeIds.includes(actor.id);
-    if (actor.role !== UserRole.ADMIN && !isParticipant)
-      throw new NotFoundException('Sales meeting not found');
-    const [summary, transcript, actionItems] = await Promise.all([
-      meeting.summaryId
-        ? this.summaries.findOne({ where: { id: meeting.summaryId } })
-        : Promise.resolve(null),
-      meeting.transcriptId
-        ? this.transcripts.findOne({
-            where: { id: meeting.transcriptId },
-            select: {
-              id: true,
-              sourceType: true,
-              redactionMode: true,
-              contentHash: true,
-              createdAt: true,
-            },
-          })
-        : Promise.resolve(null),
-      meeting.summaryId
-        ? this.actionItems.find({
-            where: { summaryId: meeting.summaryId },
-            order: { createdAt: 'ASC' },
-          })
-        : Promise.resolve([]),
-    ]);
-    return { meeting, transcript, summary, actionItems };
-  }
-
-  async confirmActionItem(
-    actionItemId: string,
-    dto: ConfirmMeetingActionItemDto,
-    actor: AuthenticatedUser,
-  ) {
-    return this.dataSource.transaction(async (manager) => {
-      const itemRepository = manager.getRepository(ConversationActionItem);
-      const summaryRepository = manager.getRepository(ConversationSummary);
-      const meetingRepository = manager.getRepository(SalesMeeting);
-
-      const item = await itemRepository.findOne({
-        where: { id: actionItemId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!item) {
-        throw new NotFoundException('Meeting action item not found');
-      }
-
-      const summary = await summaryRepository.findOne({
-        where: { id: item.summaryId },
-      });
-      const meeting = summary
-        ? await meetingRepository.findOne({
-            where: { id: summary.meetingId ?? '' },
-          })
-        : null;
-      if (!meeting) throw new NotFoundException('Meeting not found');
-
-      const isParticipant =
-        meeting.ownerId === actor.id || meeting.attendeeIds.includes(actor.id);
-      if (actor.role !== UserRole.ADMIN && !isParticipant) {
-        throw new NotFoundException('Meeting action item not found');
-      }
-      if (item.status !== 'PENDING_CONFIRMATION') {
-        throw new ConflictException(
-          'Meeting action item has already been confirmed or rejected',
-        );
-      }
-
-      item.status = dto.decision === 'CONFIRM' ? 'CONFIRMED' : 'REJECTED';
-      item.requiresConfirmation = false;
-      item.confirmedBy = actor.id;
-      item.confirmationNote = dto.comment ?? null;
-      const saved = await itemRepository.save(item);
-      return {
-        id: saved.id,
-        summaryId: saved.summaryId,
-        status: saved.status,
-        confirmedBy: saved.confirmedBy,
-      };
-    });
-  }
-
-  async notify(dto: NotifyMeetingDto) {
-    if (dto.idempotencyKey !== dto.workflowRunId) {
-      throw new BadRequestException(
-        'idempotencyKey must equal workflowRunId',
-      );
-    }
-
-    return this.dataSource.transaction(async (manager) => {
-      const { meeting, run } = await this.getMeetingRunForUpdate(
-        manager,
-        dto.meetingId,
-        dto.workflowRunId,
-        true,
-      );
-      this.renewOwnedExecutionLease(run, dto.n8nExecutionId, true);
-      if (
-        ![
-          WorkflowStatus.PENDING,
-          WorkflowStatus.RUNNING,
-          WorkflowStatus.SUCCESS,
-        ].includes(run.status)
-      ) {
-        throw new ConflictException(
-          'A failed or cancelled meeting workflow cannot send completion notifications',
-        );
-      }
-      const summary = await manager.getRepository(ConversationSummary).findOne({
-        where: { id: dto.summaryId, workflowRunId: run.id },
-      });
-      if (!summary || meeting.summaryId !== summary.id) {
-        throw new NotFoundException('Meeting summary not found');
-      }
-      if (dto.attendeeIds.some((id) => !meeting.attendeeIds.includes(id))) {
-        throw new BadRequestException(
-          'Notification recipients must be meeting attendees',
-        );
-      }
-
-      const recipientIds = [
-        ...new Set([meeting.ownerId, ...dto.attendeeIds]),
-      ];
-      const notificationRepository = manager.getRepository(Notification);
-      const existing = await notificationRepository.find({
-        where: recipientIds.map((userId) => ({
-          userId,
-          idempotencyKey: `wf11:${run.id}:${userId}`,
-        })),
-      });
-      const byUser = new Set(existing.map((item) => item.userId));
-
-      for (const userId of recipientIds) {
-        if (byUser.has(userId)) continue;
-        await notificationRepository.save(
-          notificationRepository.create({
-            userId,
-            type: NotificationType.MEETING_SUMMARY_AVAILABLE,
-            title: 'Meeting summary available',
-            content: 'A meeting summary and action items are ready for review.',
-            leadId: meeting.leadId,
-            customerId: meeting.customerId,
-            reviewTaskId: null,
-            isRead: false,
-            readAt: null,
-            idempotencyKey: `wf11:${run.id}:${userId}`,
-          }),
-        );
-      }
-
-      meeting.status = 'COMPLETED';
-      meeting.notificationSentAt = meeting.notificationSentAt ?? new Date();
-      run.status = WorkflowStatus.SUCCESS;
-      run.finishedAt = run.finishedAt ?? new Date();
-      run.claimExpiresAt = null;
-      run.outputPayload = {
-        ...(run.outputPayload ?? {}),
-        transcriptId: meeting.transcriptId,
-        summaryId: summary.id,
-        notificationsCreatedFor: recipientIds,
-      };
-      await manager.getRepository(SalesMeeting).save(meeting);
-      await manager.getRepository(WorkflowRun).save(run);
-
-      return {
-        success: true,
-        meetingId: meeting.id,
-        summaryId: summary.id,
-        notifiedUserIds: recipientIds,
-        reused: existing.length === recipientIds.length,
-      };
-    });
-  }
-
-}
-, 'i');
-    const sectionMarker = /^\\s*(?:Decision|Decisions|Risk|Risks|Action items?|Requirements|Participants|Meeting|Customer|Sales Representative)\\s*:/i;
-    const transcriptFindings: Array<Record<string, unknown>> = [];
-    let current: string[] = [];
-
-    const flush = () => {
-      const text = current.join(' ').replace(/\\s+/g, ' ').trim();
-      if (text) {
-        transcriptFindings.push({
-          text,
-          evidence: (kind === 'decision' ? 'Decision: ' : 'Risk: ') + text,
-        });
-      }
-      current = [];
-    };
-
-    for (const line of String(transcript || '').split(/\\r?\\n/)) {
-      const match = line.match(marker);
-      if (match) {
-        flush();
-        current = match[1].trim() ? [match[1].trim()] : [];
-        continue;
-      }
-      if (!current.length) continue;
-      if (!line.trim() || sectionMarker.test(line)) {
-        flush();
-        continue;
-      }
-      current.push(line.trim());
-    }
-    flush();
-
-    const seen = new Set<string>();
-    return [...findings, ...transcriptFindings].filter((item) => {
-      const key = String(item.text || '').toLocaleLowerCase().replace(/\\s+/g, ' ').trim();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }
-
-  async saveSummary(meetingId: string, dto: SaveMeetingSummaryDto) {
-    if (dto.idempotencyKey !== dto.workflowRunId) {
-      throw new BadRequestException('idempotencyKey must equal workflowRunId');
-    }
-
-    return this.dataSource.transaction(async (manager) => {
-      const { meeting, run } = await this.getMeetingRunForUpdate(
-        manager,
-        meetingId,
-        dto.workflowRunId,
-      );
-      this.renewOwnedExecutionLease(run, dto.n8nExecutionId);
-      await manager.getRepository(WorkflowRun).save(run);
-      if (!meeting.transcriptId || meeting.transcriptId !== dto.transcriptId) {
-        throw new ConflictException('Transcript must be saved before summary');
-      }
-
-      const transcript = await manager.getRepository(ConversationTranscript).findOne({
-        where: {
-          id: dto.transcriptId,
-          workflowRunId: run.id,
-          meetingId: meeting.id,
-        },
-      });
-      if (!transcript) {
-        throw new NotFoundException('Transcript not found for meeting');
-      }
-
-      const summaryRepository = manager.getRepository(ConversationSummary);
-      const existing = await summaryRepository.findOne({
-        where: { workflowRunId: run.id },
-      });
-      const payload = {
-        transcriptId: transcript.id,
-        summary: dto.summary,
-        decisions: dto.decisions ?? [],
-        risks: dto.risks ?? [],
       };
 
       if (existing) {
