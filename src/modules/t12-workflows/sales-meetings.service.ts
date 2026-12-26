@@ -493,7 +493,9 @@ export class SalesMeetingsService {
       );
       if (!textField) continue;
 
-      const text = (source[textField] as string).trim();
+      const rawText = source[textField];
+      if (typeof rawText !== 'string') continue;
+      const text = rawText.trim();
       const evidence = typeof source.evidence === 'string' && source.evidence.trim()
         ? source.evidence.trim()
         : text;
@@ -544,7 +546,8 @@ export class SalesMeetingsService {
 
     const seen = new Set<string>();
     return [...findings, ...transcriptFindings].filter((item) => {
-      const key = String(item.text || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      const itemText = typeof item.text === 'string' ? item.text : '';
+      const key = itemText.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
