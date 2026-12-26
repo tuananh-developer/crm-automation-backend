@@ -329,6 +329,27 @@ describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
     expect(builder).toContain('Backend-redacted transcript is missing');
   });
 
+  it('caps WF11 OpenRouter reasoning and requires strict meeting-analysis JSON', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
+    );
+    const aiRequest = wf11.nodes.find(
+      (node) => node.name === 'HTTP Request: AI Meeting Analysis',
+    )?.parameters?.jsonBody ?? '';
+    const parser = wf11.nodes.find(
+      (node) => node.name === 'Code: Parse and Validate Meeting Output',
+    )?.parameters?.jsCode ?? '';
+
+    expect(aiRequest).toContain("reasoning: { effort: 'low', max_tokens: 1024, exclude: true }");
+    expect(aiRequest).toContain('max_tokens: 4096');
+    expect(aiRequest).toContain("type: 'json_schema'");
+    expect(aiRequest).toContain("name: 'wf11_meeting_analysis'");
+    expect(aiRequest).toContain('provider: { require_parameters: true }');
+    expect(aiRequest).toContain('"ownerAttendeeId":{"type":["string","null"]}');
+    expect(parser).toContain('finish_reason=length');
+    expect(() => compileFunction(parser)).not.toThrow();
+  });
+
   it('uses n8n execution metadata in every WF12 backend callback', () => {
     const wf12 = readWorkflow(
       'integrations/n8n/workflows/wf12-quote-proposal.json',
