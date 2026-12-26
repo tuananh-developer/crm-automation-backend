@@ -703,9 +703,12 @@ export class QuotesService {
       ) {
         throw new NotFoundException('Quote not found');
       }
-      if (quote.status !== 'APPROVED') {
+      if (
+        quote.status !== 'APPROVED' &&
+        !(quote.status === 'DRAFT' && !quote.approvalRequired)
+      ) {
         throw new BadRequestException(
-          'Only an Admin-approved quote can be sent to a customer',
+          'Only an approved quote or a quote exempt from approval can be sent to a customer',
         );
       }
 
