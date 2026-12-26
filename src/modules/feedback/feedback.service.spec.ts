@@ -1287,6 +1287,39 @@ describe('FeedbackService', () => {
       expect(validResult[0].json.feedbackId).toBe('fb-1');
     });
 
+    it('1b. uses the shared HTTP Header Auth credential for every backend request', () => {
+      const expectedCredential = {
+        httpHeaderAuth: {
+          id: 'CONFIGURE_AFTER_IMPORT',
+          name: 'CRM Internal Webhook Header',
+        },
+      };
+      const backendRequestNames = [
+        'HTTP Request: Get Customer Context',
+        'HTTP Request: Save Feedback',
+        'HTTP Request: Ensure CustomerTask',
+        'HTTP Request: Backend Acknowledge/Notify',
+        'HTTP Request: Feedback Callback/Log',
+      ];
+
+      for (const name of backendRequestNames) {
+        const node = workflowJson.nodes.find((n: any) => n.name === name);
+        expect(node).toBeDefined();
+        expect(node.parameters.authentication).toBe('predefinedCredentialType');
+        expect(node.parameters.nodeCredentialType).toBe('httpHeaderAuth');
+        expect(node.credentials).toEqual(expectedCredential);
+        expect(node.parameters.sendHeaders).toBe(true);
+        expect(
+          node.parameters.headerParameters?.parameters?.some(
+            (header: any) => header.name.toLowerCase() === 'x-n8n-api-key',
+          ),
+        ).toBe(false);
+        expect(
+          JSON.stringify(node.parameters.headerParameters?.parameters ?? []),
+        ).not.toContain('$env.N8N_API_KEY');
+      }
+    });
+
     it('2. configures Ensure CustomerTask fail-fast and places Save Feedback after escalation work', () => {
       const saveFeedbackNode = workflowJson.nodes.find(
         (n: any) => n.name === 'HTTP Request: Save Feedback',
