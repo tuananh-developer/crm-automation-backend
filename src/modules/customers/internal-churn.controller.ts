@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -87,6 +88,9 @@ export class InternalCustomerTasksController {
   @Post()
   @ApiOperation({ summary: 'Create or reuse an idempotent customer task' })
   create(@Body() dto: CreateCustomerTaskDto): Promise<CustomerTask | null> {
+    if (!dto.customerId) {
+      throw new BadRequestException('customerId is required for an internal customer task');
+    }
     return this.customersService.createCustomerTask({
       customerId: dto.customerId,
       assessmentId: dto.assessmentId ?? null,
