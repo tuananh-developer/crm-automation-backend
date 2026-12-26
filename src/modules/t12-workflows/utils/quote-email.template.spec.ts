@@ -40,7 +40,7 @@ describe('Quote email template', () => {
     const text = buildQuoteEmailText(quote);
 
     expect(text).toContain('CRM package');
-    expect(text).toContain('Quantity 2');
+    expect(text).toContain('quantity 2');
     expect(text).toContain('Subtotal:');
     expect(text).toContain('Total:');
     expect(text).toContain('110.000');
