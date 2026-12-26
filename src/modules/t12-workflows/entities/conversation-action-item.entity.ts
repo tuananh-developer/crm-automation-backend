@@ -51,6 +51,9 @@ export class ConversationActionItem {
   @Column({ name: 'owner_attendee_id', type: 'uuid', nullable: true })
   ownerAttendeeId!: string | null;
 
+  @Column({ name: 'assigned_to', type: 'uuid', nullable: true })
+  assignedTo!: string | null;
+
   @Column({ name: 'due_date', type: 'timestamptz', nullable: true })
   dueDate!: Date | null;
 
