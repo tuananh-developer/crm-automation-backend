@@ -449,6 +449,22 @@ describe('Tuấn Anh WF01/WF08/WF10/WF11/WF12 exports', () => {
     }
   });
 
+  it('normalizes WF11 decision and risk arrays before persisting the meeting summary', () => {
+    const wf11 = readWorkflow(
+      'integrations/n8n/workflows/wf11-sales-meeting.json',
+    );
+    const body = wf11.nodes.find(
+      (node) => node.name === 'HTTP Request: Save Meeting Summary',
+    )?.parameters?.jsonBody ?? '';
+
+    expect(body).toContain("$node['Code: Parse and Validate Meeting Output'].json");
+    expect(body).toContain('value.flat(Infinity)');
+    expect(body).toContain("decisions: normalizeFindings(analysis.decisions, 'decision')");
+    expect(body).toContain("risks: normalizeFindings(analysis.risks, 'risk')");
+    expect(body).not.toContain('decisions: $json.meetingAnalysis.decisions');
+    expect(body).not.toContain('risks: $json.meetingAnalysis.risks');
+  });
+
   it('extracts explicit Decision and Risk transcript labels as structured findings', () => {
     const wf11 = readWorkflow(
       'integrations/n8n/workflows/wf11-sales-meeting.json',

@@ -468,6 +468,93 @@ export class SalesMeetingsService {
     });
   }
 
+  private normalizeSummaryFindings(
+    value: unknown,
+    transcript: string,
+    kind: 'decision' | 'risk',
+  ): Array<Record<string, unknown>> {
+    const fields = kind === 'decision'
+      ? ['text', 'decision', 'description', 'title', 'summary']
+      : ['text', 'risk', 'description', 'title', 'reason', 'finding', 'summary'];
+    const candidates: unknown[] = Array.isArray(value) ? value.flat(Infinity) : [];
+    const findings: Array<Record<string, unknown>> = [];
+
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string') {
+        const text = candidate.trim();
+        if (text) findings.push({ text, evidence: text });
+        continue;
+      }
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+
+      const source = candidate as Record<string, unknown>;
+      const textField = fields.find((field) => {
+        const value = source[field];
+        return typeof value === 'string' && value.trim().length > 0;
+      });
+      if (!textField) continue;
+
+      const rawText = source[textField];
+      if (typeof rawText !== 'string') continue;
+      const text = rawText.trim();
+      const evidence = typeof source.evidence === 'string' && source.evidence.trim()
+        ? source.evidence.trim()
+        : text;
+      const normalized: Record<string, unknown> = { ...source, text, evidence };
+      if (kind === 'risk' && typeof source.confidence === 'number') {
+        normalized.confidence = Math.min(1, Math.max(0, source.confidence));
+      }
+      findings.push(normalized);
+    }
+
+    // Recover explicit labels from the redacted source transcript when a
+    // callback omits them or wraps its arrays (for example, [[]]).
+    const labels = kind === 'decision' ? 'Decisions?' : 'Risks?';
+    const marker = new RegExp('^\\s*(?:[-*]\\s*)?' + labels + '\\s*:\\s*(.*)$', 'i');
+    const sectionMarker = /^\s*(?:Decision|Decisions|Risk|Risks|Action items?|Requirements|Participants|Meeting|Customer|Sales Representative)\s*:/i;
+    const transcriptFindings: Array<Record<string, unknown>> = [];
+    let current: string[] = [];
+    let collecting = false;
+
+    const flush = () => {
+      const text = current.join(' ').replace(/\s+/g, ' ').trim();
+      if (text) {
+        transcriptFindings.push({
+          text,
+          evidence: (kind === 'decision' ? 'Decision: ' : 'Risk: ') + text,
+        });
+      }
+      current = [];
+      collecting = false;
+    };
+
+    for (const line of String(transcript || '').split(/\r?\n/)) {
+      const match = line.match(marker);
+      if (match) {
+        flush();
+        collecting = true;
+        if (match[1].trim()) current = [match[1].trim()];
+        continue;
+      }
+      if (!collecting) continue;
+      if (!line.trim() || sectionMarker.test(line)) {
+        flush();
+        continue;
+      }
+      current.push(line.trim());
+    }
+    flush();
+
+    const seen = new Set<string>();
+    return [...findings, ...transcriptFindings].filter((item) => {
+      const itemText = typeof item.text === 'string' ? item.text : '';
+      const key = itemText.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   async saveSummary(meetingId: string, dto: SaveMeetingSummaryDto) {
     if (dto.idempotencyKey !== dto.workflowRunId) {
       throw new BadRequestException('idempotencyKey must equal workflowRunId');
@@ -500,11 +587,21 @@ export class SalesMeetingsService {
       const existing = await summaryRepository.findOne({
         where: { workflowRunId: run.id },
       });
+      const decisions = this.normalizeSummaryFindings(
+        dto.decisions,
+        transcript.redactedText,
+        'decision',
+      );
+      const risks = this.normalizeSummaryFindings(
+        dto.risks,
+        transcript.redactedText,
+        'risk',
+      );
       const payload = {
         transcriptId: transcript.id,
         summary: dto.summary,
-        decisions: dto.decisions ?? [],
-        risks: dto.risks ?? [],
+        decisions,
+        risks,
       };
 
       if (existing) {
@@ -542,8 +639,8 @@ export class SalesMeetingsService {
           transcriptId: transcript.id,
           workflowRunId: run.id,
           summary: dto.summary,
-          decisions: dto.decisions ?? [],
-          risks: dto.risks ?? [],
+          decisions,
+          risks,
         }),
       );
       meeting.summaryId = summary.id;
