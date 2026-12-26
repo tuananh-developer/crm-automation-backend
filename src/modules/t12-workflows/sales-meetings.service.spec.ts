@@ -612,6 +612,72 @@ describe('SalesMeetingsService persistence idempotency', () => {
     });
   });
 
+  it('creates a Lead-linked CustomerTask when a meeting is not yet converted to a Customer', async () => {
+    repositories.ConversationActionItem.findOne.mockResolvedValue({
+      id: 'action-lead',
+      summaryId: 'summary-1',
+      workflowRunId: 'run-1',
+      title: 'Send lead proposal',
+      description: 'Send the proposal to the lead',
+      status: 'PENDING_CONFIRMATION',
+      requiresConfirmation: true,
+      ownerAttendeeId: null,
+      assignedTo: null,
+      dueDate: null,
+      evidence: 'Lead asked for a proposal',
+      confidence: 0.7,
+    });
+    repositories.ConversationSummary.findOne.mockResolvedValue({
+      id: 'summary-1',
+      meetingId: 'meeting-1',
+    });
+    repositories.SalesMeeting.findOne.mockResolvedValue({
+      ...meeting,
+      customerId: null,
+      leadId: 'lead-1',
+    });
+    repositories.Lead.findOne.mockResolvedValue({
+      id: 'lead-1',
+      convertedCustomerId: null,
+    });
+    repositories.User.findOne.mockResolvedValue({
+      id: 'assignee-1',
+      status: UserStatus.ACTIVE,
+    });
+
+    const actor: AuthenticatedUser = {
+      id: 'owner-1',
+      name: 'Owner',
+      email: 'owner@example.com',
+      role: UserRole.SALES,
+      status: UserStatus.ACTIVE,
+      lastLoginAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const result = await service.confirmActionItem(
+      'action-lead',
+      { decision: 'CONFIRM', assignedTo: 'assignee-1' },
+      actor,
+    );
+
+    expect(repositories.Customer.findOne).not.toHaveBeenCalled();
+    expect(repositories.CustomerTask.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: null,
+        leadId: 'lead-1',
+        assignedTo: 'assignee-1',
+        taskType: 'MEETING_ACTION',
+      }),
+    );
+    expect(result).toMatchObject({
+      status: 'CONFIRMED',
+      taskId: 'task-1',
+      assignedTo: 'assignee-1',
+    });
+  });
+
   it('rejects an action item without creating a CustomerTask or assignment notification', async () => {
     repositories.ConversationActionItem.findOne.mockResolvedValue({
       id: 'action-rejected',
