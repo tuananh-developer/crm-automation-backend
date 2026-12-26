@@ -1001,6 +1001,7 @@ export class SalesMeetingsService {
               type: existingNotification.type,
               title: existingNotification.title,
               content: existingNotification.content,
+              severity: existingNotification.severity ?? 'INFO',
               leadId: existingNotification.leadId,
               customerId: existingNotification.customerId,
             },
