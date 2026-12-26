@@ -73,6 +73,27 @@ export class Quote {
   @Column({ name: 'rejection_reason', type: 'text', nullable: true })
   rejectionReason!: string | null;
 
+  @Column({ name: 'email_delivery_status', type: 'varchar', length: 24, default: 'NOT_SENT' })
+  emailDeliveryStatus!: 'NOT_SENT' | 'PROCESSING' | 'SENT' | 'FAILED' | 'UNKNOWN';
+
+  @Column({ name: 'email_delivery_attempts', type: 'integer', default: 0 })
+  emailDeliveryAttempts!: number;
+
+  @Column({ name: 'email_delivery_started_at', type: 'timestamptz', nullable: true })
+  emailDeliveryStartedAt!: Date | null;
+
+  @Column({ name: 'email_sent_to', type: 'varchar', length: 320, nullable: true })
+  emailSentTo!: string | null;
+
+  @Column({ name: 'email_sent_at', type: 'timestamptz', nullable: true })
+  emailSentAt!: Date | null;
+
+  @Column({ name: 'email_provider_message_id', type: 'varchar', length: 255, nullable: true })
+  emailProviderMessageId!: string | null;
+
+  @Column({ name: 'email_last_error', type: 'varchar', length: 100, nullable: true })
+  emailLastError!: string | null;
+
   @Column({ name: 'pricing_snapshot', type: 'jsonb' })
   pricingSnapshot!: Record<string, unknown>;
 
