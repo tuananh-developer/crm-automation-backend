@@ -58,12 +58,21 @@ export class AddMeetingActionTaskAssignment1823000000000 implements MigrationInt
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    const leadOnlyTasks = await queryRunner.query(`
+    const leadOnlyTasksResult: unknown = await queryRunner.query(`
       SELECT COUNT(*)::int AS count
       FROM "customer_tasks"
       WHERE "customer_id" IS NULL AND "lead_id" IS NOT NULL
     `);
-    if (Number(leadOnlyTasks?.[0]?.count ?? 0) > 0) {
+    const firstLeadOnlyTask: unknown = Array.isArray(leadOnlyTasksResult)
+      ? leadOnlyTasksResult[0]
+      : null;
+    const leadOnlyTaskCount =
+      firstLeadOnlyTask !== null &&
+      typeof firstLeadOnlyTask === 'object' &&
+      'count' in firstLeadOnlyTask
+        ? Number(firstLeadOnlyTask.count)
+        : 0;
+    if (Number.isFinite(leadOnlyTaskCount) && leadOnlyTaskCount > 0) {
       throw new Error(
         'Cannot revert meeting action task migration while lead-only customer tasks exist.',
       );
